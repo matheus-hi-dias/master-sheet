@@ -3,7 +3,11 @@ import { Check, Copy, Download, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@master-sheet/ui/button';
 import { cn } from '../../../lib/utils';
 import { parseTemplateStructure } from '../lib/structureImport';
-import { issueMessageKey, type TemplateStructure } from '@master-sheet/contracts';
+import {
+  formatIssuePath,
+  issueMessageKey,
+  type TemplateStructure,
+} from '@master-sheet/contracts';
 import { translate } from '../../../lib/i18n/pt-BR';
 
 type ModalMode = 'import' | 'export';
@@ -31,7 +35,11 @@ export function JsonModal({
     const result = parseTemplateStructure(text);
     if (!result.ok) {
       setErrors(
-        result.issues.map((issue) => translate(issueMessageKey(issue.code))),
+        result.issues.map((issue) => {
+          const path = formatIssuePath(issue.path);
+          const message = translate(issueMessageKey(issue.code));
+          return path ? `${path}: ${message}` : message;
+        }),
       );
       return;
     }
