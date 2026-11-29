@@ -14,6 +14,7 @@ Load these on a need-to-know basis for the task at hand (do not preload all of t
 - **Active / archived changes:** `openspec/changes/` — proposals, designs, and task breakdowns for work in progress.
 - **Design system & screens:** `docs/design-system.md`, `docs/screens/*.md` — visual tokens, components, and per-screen UX for Web and Mobile.
 - **API contracts:** `docs/api/contracts.md` — reconciled REST endpoint tables (routes, DTOs, guards, throttles).
+- **Roadmap:** `docs/roadmap.md` — planned phases, dependencies, and deferred scope.
 - **Workspace conventions:** [`README.md` § Workspace conventions](README.md#workspace-conventions) — scopes, task contract, config inheritance, and install layout.
 
 ## Environment State & Migrations
@@ -113,7 +114,7 @@ When creating or modifying a feature:
 
 ### Concurrent Change Drafts
 
-Multiple OpenSpec changes may coexist under `openspec/changes/`. Active drafts use a `pN-` prefix and each `proposal.md` carries a `Depends on:` line. **Only the change currently being applied is authoritative**; all other active changes are drafts that may still evolve. Do not implement tasks from another draft, and do not let a draft override the persistent capability specs in `openspec/specs/`.
+Multiple OpenSpec changes may coexist under `openspec/changes/`. Execution order and cross-change dependencies are tracked in `docs/roadmap.md` (a `pN-` directory prefix is not required), and each `proposal.md` may carry a `Depends on:` line when applicable. **Only the change currently being applied is authoritative**; all other active changes are drafts that may still evolve. Do not implement tasks from another draft, and do not let a draft override the persistent capability specs in `openspec/specs/`.
 
 ## Review Stance
 

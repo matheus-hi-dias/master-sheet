@@ -147,6 +147,7 @@ Status values:
 ## Documentation
 
 - API endpoint tables: [`docs/api/contracts.md`](docs/api/contracts.md)
+- Roadmap: [`docs/roadmap.md`](docs/roadmap.md)
 - Design system and screens: [`docs/design-system.md`](docs/design-system.md), [`docs/screens/`](docs/screens/)
 - Capability specs: [`openspec/specs/`](openspec/specs/)
 - Active changes: [`openspec/changes/`](openspec/changes/)
