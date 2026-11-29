@@ -18,6 +18,8 @@ const PACKAGE_COLON_LIST_RE = /^packages\/\s*:\s*(.+)$/;
 const PACKAGE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const SUBSET_MARKER_RE = /^<!--\s*package-inventory:\s*subset\s*-->$/;
 const TABLE_SEPARATOR_RE = /^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?$/;
+const TABLE_PACKAGE_CELL_RE =
+  /^`?packages\/([A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9_-]|[A-Za-z0-9])`?$/;
 
 function readDirectories(directory) {
   if (!existsSync(directory)) {
@@ -132,7 +134,8 @@ function extractTablePackageNames(line) {
   const names = [];
 
   for (const cell of cells) {
-    for (const match of cell.matchAll(PACKAGE_TOKEN_RE)) {
+    const match = cell.trim().match(TABLE_PACKAGE_CELL_RE);
+    if (match) {
       names.push(match[1]);
     }
   }
@@ -180,8 +183,9 @@ export function readInventories(source) {
       }
     }
 
-    if (rowCount >= 2) {
+    if (rowCount >= 1) {
       inventories.push({
+        kind: 'table',
         names,
         count: rowCount,
         isSubset: isSubsetMarkerBefore(lines, start),
@@ -211,6 +215,7 @@ export function readInventories(source) {
       block = null;
       blockStart = -1;
       inventories.push({
+        kind: 'list',
         names: entry.names,
         count: entry.names.length,
         isSubset: isSubsetMarkerBefore(lines, i),
@@ -222,6 +227,7 @@ export function readInventories(source) {
       block = [];
       blockStart = i;
       inventories.push({
+        kind: 'block',
         names: block,
         count: 0,
         isSubset: isSubsetMarkerBefore(lines, blockStart),
@@ -233,11 +239,14 @@ export function readInventories(source) {
 
   return inventories
     .map((inventory) => ({
+      kind: inventory.kind,
       names: inventory.names,
       count: inventory.count > 0 ? inventory.count : inventory.names.length,
       isSubset: inventory.isSubset,
     }))
-    .filter((inventory) => inventory.count >= 2);
+    .filter((inventory) =>
+      inventory.kind === 'block' ? inventory.count >= 2 : inventory.count >= 1,
+    );
 }
 
 function describe(names) {

@@ -188,3 +188,39 @@ test('fails when zero inventories are checked or README lacks a complete invento
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('rejects incomplete 1-row tables and 1-item colon lists unless marked as subset', () => {
+  const rootUnmarked = createFixtureRepo({
+    agents: [
+      '| concern | owner |',
+      '| --- | --- |',
+      '| schemas | `packages/contracts` |',
+      '',
+      'packages/: contracts',
+      '',
+    ].join('\n'),
+  });
+  try {
+    const result = verifyInstructionsRoot(rootUnmarked);
+    const agentErrors = result.errors.filter((e) => e.startsWith('AGENTS.md:'));
+    assert.equal(agentErrors.length, 2);
+  } finally {
+    rmSync(rootUnmarked, { recursive: true, force: true });
+  }
+
+  const rootMarked = createFixtureRepo({
+    agents: [
+      '<!-- package-inventory: subset -->',
+      '| concern | owner |',
+      '| --- | --- |',
+      '| schemas | `packages/contracts` |',
+      '',
+    ].join('\n'),
+  });
+  try {
+    const result = verifyInstructionsRoot(rootMarked);
+    assert.deepEqual(result.errors, []);
+  } finally {
+    rmSync(rootMarked, { recursive: true, force: true });
+  }
+});
