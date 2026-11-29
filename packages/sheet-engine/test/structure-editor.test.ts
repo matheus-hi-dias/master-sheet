@@ -13,7 +13,6 @@ import {
   createTab,
   dependencyCandidates,
   fieldLabelMap,
-  genId,
   isAutoId,
   moveField,
   moveSection,
@@ -234,15 +233,6 @@ test('isAutoId detects auto-derived ids including deduplicated variants', () => 
   assert.equal(isAutoId('forca', 'Força'), true);
   assert.equal(isAutoId('forca_2', 'Força'), true);
   assert.equal(isAutoId('f_x7k9qm', 'Força'), false);
-});
-
-// ---------------------------------------------------------------------------
-// genId
-// ---------------------------------------------------------------------------
-
-test('genId produces a prefixed random id', () => {
-  const id = genId('tab');
-  assert.match(id, /^tab_[a-z0-9]{6}$/);
 });
 
 // ---------------------------------------------------------------------------

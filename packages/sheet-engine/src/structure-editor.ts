@@ -3,6 +3,7 @@ import { validateTemplateStructure } from './validation';
 import {
   NUMERIC_FIELD_TYPES,
   collectFields,
+  collectFieldsFromList,
   type FieldDefinition,
   type FieldType,
   type SectionDefinition,
@@ -57,10 +58,6 @@ export function isAutoId(id: string, label: string): boolean {
 
   const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`^${escaped}_\\d+$`).test(id);
-}
-
-export function genId(prefix: string): string {
-  return `${prefix}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
 export function createField(
@@ -124,6 +121,46 @@ function updateTabs(
   return { ...structure, tabs: updater(structure.tabs) };
 }
 
+function moveItemById<T extends { id: string }>(
+  items: T[],
+  id: string,
+  direction: -1 | 1,
+): T[] {
+  const index = items.findIndex((item) => item.id === id);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= items.length) {
+    return items;
+  }
+  const clone = [...items];
+  const [moved] = clone.splice(index, 1);
+  clone.splice(target, 0, moved);
+  return clone;
+}
+
+function updateTab(
+  structure: TemplateStructure,
+  tabId: string,
+  updater: (tab: TabDefinition) => TabDefinition,
+): TemplateStructure {
+  return updateTabs(structure, (tabs) =>
+    tabs.map((tab) => (tab.id === tabId ? updater(tab) : tab)),
+  );
+}
+
+function updateSection(
+  structure: TemplateStructure,
+  tabId: string,
+  sectionId: string,
+  updater: (section: SectionDefinition) => SectionDefinition,
+): TemplateStructure {
+  return updateTab(structure, tabId, (tab) => ({
+    ...tab,
+    sections: tab.sections.map((section) =>
+      section.id === sectionId ? updater(section) : section,
+    ),
+  }));
+}
+
 export function addTab(
   structure: TemplateStructure,
   tab: TabDefinition,
@@ -136,9 +173,7 @@ export function renameTab(
   tabId: string,
   label: string,
 ): TemplateStructure {
-  return updateTabs(structure, (tabs) =>
-    tabs.map((tab) => (tab.id === tabId ? { ...tab, label } : tab)),
-  );
+  return updateTab(structure, tabId, (tab) => ({ ...tab, label }));
 }
 
 export function removeTab(
@@ -155,15 +190,7 @@ export function moveTab(
   tabId: string,
   direction: -1 | 1,
 ): TemplateStructure {
-  return updateTabs(structure, (tabs) => {
-    const index = tabs.findIndex((tab) => tab.id === tabId);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= tabs.length) return tabs;
-    const clone = [...tabs];
-    const [moved] = clone.splice(index, 1);
-    clone.splice(target, 0, moved);
-    return clone;
-  });
+  return updateTabs(structure, (tabs) => moveItemById(tabs, tabId, direction));
 }
 
 export function addSection(
@@ -171,11 +198,10 @@ export function addSection(
   tabId: string,
   section: SectionDefinition,
 ): TemplateStructure {
-  return updateTabs(structure, (tabs) =>
-    tabs.map((tab) =>
-      tab.id === tabId ? { ...tab, sections: [...tab.sections, section] } : tab,
-    ),
-  );
+  return updateTab(structure, tabId, (tab) => ({
+    ...tab,
+    sections: [...tab.sections, section],
+  }));
 }
 
 export function patchSection(
@@ -184,18 +210,10 @@ export function patchSection(
   sectionId: string,
   patch: Partial<SectionDefinition>,
 ): TemplateStructure {
-  return updateTabs(structure, (tabs) =>
-    tabs.map((tab) =>
-      tab.id === tabId
-        ? {
-            ...tab,
-            sections: tab.sections.map((section) =>
-              section.id === sectionId ? { ...section, ...patch } : section,
-            ),
-          }
-        : tab,
-    ),
-  );
+  return updateSection(structure, tabId, sectionId, (section) => ({
+    ...section,
+    ...patch,
+  }));
 }
 
 export function removeSection(
@@ -203,18 +221,10 @@ export function removeSection(
   tabId: string,
   sectionId: string,
 ): TemplateStructure {
-  return updateTabs(structure, (tabs) =>
-    tabs.map((tab) =>
-      tab.id === tabId
-        ? {
-            ...tab,
-            sections: tab.sections.filter(
-              (section) => section.id !== sectionId,
-            ),
-          }
-        : tab,
-    ),
-  );
+  return updateTab(structure, tabId, (tab) => ({
+    ...tab,
+    sections: tab.sections.filter((section) => section.id !== sectionId),
+  }));
 }
 
 export function moveSection(
@@ -223,20 +233,10 @@ export function moveSection(
   sectionId: string,
   direction: -1 | 1,
 ): TemplateStructure {
-  return updateTabs(structure, (tabs) =>
-    tabs.map((tab) => {
-      if (tab.id !== tabId) return tab;
-      const index = tab.sections.findIndex(
-        (section) => section.id === sectionId,
-      );
-      const target = index + direction;
-      if (index < 0 || target < 0 || target >= tab.sections.length) return tab;
-      const clone = [...tab.sections];
-      const [moved] = clone.splice(index, 1);
-      clone.splice(target, 0, moved);
-      return { ...tab, sections: clone };
-    }),
-  );
+  return updateTab(structure, tabId, (tab) => ({
+    ...tab,
+    sections: moveItemById(tab.sections, sectionId, direction),
+  }));
 }
 
 export function addField(
@@ -245,20 +245,10 @@ export function addField(
   sectionId: string,
   field: FieldDefinition,
 ): TemplateStructure {
-  return updateTabs(structure, (tabs) =>
-    tabs.map((tab) =>
-      tab.id === tabId
-        ? {
-            ...tab,
-            sections: tab.sections.map((section) =>
-              section.id === sectionId
-                ? { ...section, fields: [...section.fields, field] }
-                : section,
-            ),
-          }
-        : tab,
-    ),
-  );
+  return updateSection(structure, tabId, sectionId, (section) => ({
+    ...section,
+    fields: [...section.fields, field],
+  }));
 }
 
 export function replaceField(
@@ -268,25 +258,12 @@ export function replaceField(
   fieldId: string,
   field: FieldDefinition,
 ): TemplateStructure {
-  return updateTabs(structure, (tabs) =>
-    tabs.map((tab) =>
-      tab.id === tabId
-        ? {
-            ...tab,
-            sections: tab.sections.map((section) =>
-              section.id === sectionId
-                ? {
-                    ...section,
-                    fields: section.fields.map((candidate) =>
-                      candidate.id === fieldId ? field : candidate,
-                    ),
-                  }
-                : section,
-            ),
-          }
-        : tab,
+  return updateSection(structure, tabId, sectionId, (section) => ({
+    ...section,
+    fields: section.fields.map((candidate) =>
+      candidate.id === fieldId ? field : candidate,
     ),
-  );
+  }));
 }
 
 export function removeField(
@@ -295,25 +272,10 @@ export function removeField(
   sectionId: string,
   fieldId: string,
 ): TemplateStructure {
-  return updateTabs(structure, (tabs) =>
-    tabs.map((tab) =>
-      tab.id === tabId
-        ? {
-            ...tab,
-            sections: tab.sections.map((section) =>
-              section.id === sectionId
-                ? {
-                    ...section,
-                    fields: section.fields.filter(
-                      (field) => field.id !== fieldId,
-                    ),
-                  }
-                : section,
-            ),
-          }
-        : tab,
-    ),
-  );
+  return updateSection(structure, tabId, sectionId, (section) => ({
+    ...section,
+    fields: section.fields.filter((field) => field.id !== fieldId),
+  }));
 }
 
 export function moveField(
@@ -323,29 +285,10 @@ export function moveField(
   fieldId: string,
   direction: -1 | 1,
 ): TemplateStructure {
-  return updateTabs(structure, (tabs) =>
-    tabs.map((tab) =>
-      tab.id === tabId
-        ? {
-            ...tab,
-            sections: tab.sections.map((section) => {
-              if (section.id !== sectionId) return section;
-              const index = section.fields.findIndex(
-                (field) => field.id === fieldId,
-              );
-              const target = index + direction;
-              if (index < 0 || target < 0 || target >= section.fields.length) {
-                return section;
-              }
-              const clone = [...section.fields];
-              const [moved] = clone.splice(index, 1);
-              clone.splice(target, 0, moved);
-              return { ...section, fields: clone };
-            }),
-          }
-        : tab,
-    ),
-  );
+  return updateSection(structure, tabId, sectionId, (section) => ({
+    ...section,
+    fields: moveItemById(section.fields, fieldId, direction),
+  }));
 }
 
 function collectTopLevelFields(
@@ -357,11 +300,7 @@ function collectTopLevelFields(
 }
 
 export function collectAllFields(fields: FieldDefinition[]): FieldDefinition[] {
-  return collectFields({
-    system: '',
-    version: 1,
-    tabs: [{ id: '', label: '', sections: [{ id: '', title: '', fields }] }],
-  });
+  return collectFieldsFromList(fields);
 }
 
 export function collectAllIds(structure: TemplateStructure): string[] {
