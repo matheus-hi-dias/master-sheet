@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import {
   existsSync,
@@ -56,30 +57,54 @@ function resolveJscpdBin() {
   return resolve(dirname(pkgJsonPath), binRel);
 }
 
-function toPosixRelative(root, filePath) {
-  const abs = resolve(root, filePath);
+export function toPosixRelative(root, filePath) {
+  const stripped = String(filePath ?? '').replace(/^\\\\\?\\/, '');
+  const abs = resolve(root, stripped);
   return relative(root, abs).split(sep).join('/');
+}
+
+export function computeCloneId(firstFile, secondFile, fragment) {
+  const [a, b] = [firstFile, secondFile].sort((x, y) => x.localeCompare(y));
+  const normalizedFragment = String(fragment ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return createHash('sha1')
+    .update(`${a}\0${b}\0${normalizedFragment}`)
+    .digest('hex')
+    .slice(0, 12);
 }
 
 function summarizeReport(root, report) {
   const duplicates = Array.isArray(report?.duplicates) ? report.duplicates : [];
   const clones = duplicates
-    .map((entry) => ({
-      firstFile: toPosixRelative(root, entry.firstFile?.name ?? ''),
-      secondFile: toPosixRelative(root, entry.secondFile?.name ?? ''),
-      lines: Number(entry.lines ?? 0),
-      tokens: Number(entry.tokens ?? 0),
-    }))
+    .map((entry) => {
+      const rawA = toPosixRelative(root, entry.firstFile?.name ?? '');
+      const rawB = toPosixRelative(root, entry.secondFile?.name ?? '');
+      const [firstFile, secondFile] = [rawA, rawB].sort((x, y) =>
+        x.localeCompare(y),
+      );
+
+      return {
+        id: computeCloneId(firstFile, secondFile, entry.fragment ?? ''),
+        firstFile,
+        secondFile,
+        lines: Number(entry.lines ?? 0),
+        tokens: Number(entry.tokens ?? 0),
+      };
+    })
     .sort((a, b) => {
       const firstCmp = a.firstFile.localeCompare(b.firstFile);
       if (firstCmp !== 0) return firstCmp;
       const secondCmp = a.secondFile.localeCompare(b.secondFile);
       if (secondCmp !== 0) return secondCmp;
-      return b.lines - a.lines;
+      const lineCmp = b.lines - a.lines;
+      if (lineCmp !== 0) return lineCmp;
+      return a.id.localeCompare(b.id);
     });
 
   const totalStats = report?.statistics?.total;
-  const cloneCount = Number(totalStats?.clones ?? clones.length);
+  const cloneCount = clones.length;
   const duplicatedLines = Number(
     totalStats?.duplicatedLines ??
       clones.reduce((sum, item) => sum + item.lines, 0),
@@ -103,6 +128,7 @@ function runJscpd(root) {
   try {
     const args = [
       jscpdBin,
+      '--absolute',
       '--min-tokens',
       String(MIN_TOKENS),
       '--min-lines',
@@ -140,72 +166,168 @@ function runJscpd(root) {
   }
 }
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const baselinePath = join(root, 'scripts', 'duplication.baseline.json');
-const updateBaseline = process.argv.includes('--update-baseline');
+export function buildNextBaseline(observedClones, previousBaseline) {
+  const reasonQueuesById = new Map();
+  if (Array.isArray(previousBaseline?.clones)) {
+    for (const entry of previousBaseline.clones) {
+      if (
+        typeof entry?.id === 'string' &&
+        typeof entry?.reason === 'string' &&
+        entry.reason.trim().length > 0
+      ) {
+        const list = reasonQueuesById.get(entry.id) ?? [];
+        list.push(entry.reason.trim());
+        reasonQueuesById.set(entry.id, list);
+      }
+    }
+  }
 
-const summary = runJscpd(root);
+  const clones = observedClones.map((clone) => {
+    const queue = reasonQueuesById.get(clone.id);
+    const reason = queue && queue.length > 0 ? queue.shift() : '';
+    return {
+      id: clone.id,
+      firstFile: clone.firstFile,
+      secondFile: clone.secondFile,
+      lines: clone.lines,
+      tokens: clone.tokens,
+      reason,
+    };
+  });
 
-if (updateBaseline) {
-  const nextBaseline = {
+  return {
     minTokens: MIN_TOKENS,
     minLines: MIN_LINES,
-    maxClones: summary.cloneCount,
-    maxDuplicatedLines: summary.duplicatedLines,
-    clones: summary.clones,
+    expectedCount: clones.length,
+    clones,
   };
-  writeFileSync(
-    baselinePath,
-    `${JSON.stringify(nextBaseline, null, 2)}\n`,
-    'utf8',
-  );
-  console.log(
-    `Updated scripts/duplication.baseline.json (${summary.cloneCount} clone(s), ${summary.duplicatedLines} duplicated line(s)).`,
-  );
-} else {
-  if (!existsSync(baselinePath)) {
+}
+
+export function compareClones(observedClones, baseline) {
+  const errors = [];
+  const newClones = [];
+  const staleEntries = [];
+  const missingReasonEntries = [];
+
+  if (
+    typeof baseline?.expectedCount !== 'number' ||
+    !Array.isArray(baseline?.clones)
+  ) {
+    errors.push(
+      'scripts/duplication.baseline.json must declare numeric "expectedCount" and a "clones" array. Run `node scripts/check-duplication.mjs --update-baseline`.',
+    );
+    return { errors, newClones, staleEntries, missingReasonEntries };
+  }
+
+  if (baseline.clones.length !== baseline.expectedCount) {
+    errors.push(
+      `scripts/duplication.baseline.json expectedCount (${baseline.expectedCount}) does not match clones.length (${baseline.clones.length}).`,
+    );
+  }
+
+  const baselineById = new Map();
+  for (const entry of baseline.clones) {
+    if (typeof entry?.id !== 'string' || entry.id.trim().length === 0) {
+      errors.push(
+        `Baseline clone entry (${entry?.firstFile ?? '?'} <-> ${entry?.secondFile ?? '?'}) is missing a non-empty "id". Run --update-baseline.`,
+      );
+      continue;
+    }
+
+    if (typeof entry.reason !== 'string' || entry.reason.trim().length === 0) {
+      missingReasonEntries.push(entry);
+      errors.push(
+        `Baseline clone ${entry.id} (${entry.firstFile} <-> ${entry.secondFile}) is missing a non-empty "reason".`,
+      );
+    }
+
+    const bucket = baselineById.get(entry.id) ?? [];
+    bucket.push(entry);
+    baselineById.set(entry.id, bucket);
+  }
+
+  const observedById = new Map();
+  for (const clone of observedClones) {
+    const bucket = observedById.get(clone.id) ?? [];
+    bucket.push(clone);
+    observedById.set(clone.id, bucket);
+  }
+
+  for (const [id, observedList] of observedById.entries()) {
+    const baseList = baselineById.get(id) ?? [];
+    const extraCount = observedList.length - baseList.length;
+    if (extraCount > 0) {
+      for (let i = 0; i < extraCount; i += 1) {
+        const clone = observedList[baseList.length + i];
+        newClones.push(clone);
+        errors.push(
+          `New unbaselined clone ${clone.id}: ${clone.firstFile} <-> ${clone.secondFile} (${clone.lines} lines, ${clone.tokens} tokens). Extract shared logic into packages/ instead of copy-pasting.`,
+        );
+      }
+    }
+  }
+
+  for (const [id, baseList] of baselineById.entries()) {
+    const observedList = observedById.get(id) ?? [];
+    const staleCount = baseList.length - observedList.length;
+    if (staleCount > 0) {
+      for (let i = 0; i < staleCount; i += 1) {
+        const entry = baseList[observedList.length + i];
+        staleEntries.push(entry);
+        errors.push(
+          `Stale duplication baseline entry ${entry.id} (${entry.firstFile} <-> ${entry.secondFile}): clone no longer exists — remove it from scripts/duplication.baseline.json and decrement expectedCount.`,
+        );
+      }
+    }
+  }
+
+  return { errors, newClones, staleEntries, missingReasonEntries };
+}
+
+const isDirectExecution =
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectExecution) {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const baselinePath = join(root, 'scripts', 'duplication.baseline.json');
+  const updateBaseline = process.argv.includes('--update-baseline');
+
+  const summary = runJscpd(root);
+
+  if (updateBaseline) {
+    const previousBaseline = existsSync(baselinePath)
+      ? JSON.parse(readFileSync(baselinePath, 'utf8'))
+      : null;
+    const nextBaseline = buildNextBaseline(summary.clones, previousBaseline);
+    writeFileSync(
+      baselinePath,
+      `${JSON.stringify(nextBaseline, null, 2)}\n`,
+      'utf8',
+    );
+    const missingReasons = nextBaseline.clones.filter(
+      (entry) => entry.reason.trim().length === 0,
+    ).length;
+    console.log(
+      `Updated scripts/duplication.baseline.json (${nextBaseline.expectedCount} clone(s), ${missingReasons} needing a reason).`,
+    );
+  } else if (!existsSync(baselinePath)) {
     console.error(
       'error: scripts/duplication.baseline.json is missing. Run `node scripts/check-duplication.mjs --update-baseline`.',
     );
     process.exitCode = 1;
   } else {
     const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
-    const errors = [];
+    const result = compareClones(summary.clones, baseline);
 
-    if (
-      typeof baseline.maxClones !== 'number' ||
-      typeof baseline.maxDuplicatedLines !== 'number'
-    ) {
-      errors.push(
-        'scripts/duplication.baseline.json must declare numeric "maxClones" and "maxDuplicatedLines".',
-      );
-    } else {
-      if (summary.cloneCount > baseline.maxClones) {
-        errors.push(
-          `Duplication clone count increased from baseline ${baseline.maxClones} to ${summary.cloneCount}. Extract shared logic into packages/ instead of copy-pasting across apps.`,
-        );
-      }
-
-      if (summary.duplicatedLines > baseline.maxDuplicatedLines) {
-        errors.push(
-          `Duplicated line count increased from baseline ${baseline.maxDuplicatedLines} to ${summary.duplicatedLines}. Extract shared logic into packages/ instead of copy-pasting across apps.`,
-        );
-      }
-    }
-
-    if (errors.length > 0) {
-      for (const error of errors) {
+    if (result.errors.length > 0) {
+      for (const error of result.errors) {
         console.error(`error: ${error}`);
-      }
-      for (const clone of summary.clones) {
-        console.error(
-          `  clone: ${clone.firstFile} <-> ${clone.secondFile} (${clone.lines} lines, ${clone.tokens} tokens)`,
-        );
       }
       process.exitCode = 1;
     } else {
       console.log(
-        `Duplication check OK (${summary.cloneCount}/${baseline.maxClones} clone(s), ${summary.duplicatedLines}/${baseline.maxDuplicatedLines} duplicated line(s)).`,
+        `Duplication check OK (${summary.cloneCount}/${baseline.expectedCount} reasoned clone(s), ${summary.duplicatedLines} duplicated line(s)).`,
       );
     }
   }

@@ -57,6 +57,11 @@ function createFixtureMonorepo() {
       test: 'jest',
     },
   });
+  writeFileSync(
+    join(root, 'apps', 'web', 'src', 'index.ts'),
+    'export const webReady = true;\n',
+    'utf8',
+  );
 
   return root;
 }
@@ -179,6 +184,67 @@ test('fails when @master-sheet/* packages form a dependency cycle', () => {
         error.includes('Circular @master-sheet/* dependency detected'),
       ),
       `Expected cycle error, got: ${JSON.stringify(result.errors)}`,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('scans mobile-style app directories without src/ and rejects cross-app imports', () => {
+  const root = createFixtureMonorepo();
+  try {
+    mkdirSync(join(root, 'apps', 'mobile', 'app'), { recursive: true });
+    writeJson(join(root, 'apps', 'mobile', 'package.json'), {
+      name: '@master-sheet/mobile',
+      private: true,
+      scripts: {
+        lint: 'eslint .',
+        'check-types': 'tsc --noEmit',
+        test: 'jest',
+      },
+    });
+    writeFileSync(
+      join(root, 'apps', 'mobile', 'app', 'screen.tsx'),
+      "import { something } from '@master-sheet/web';\nexport const x = something;\n",
+      'utf8',
+    );
+
+    const result = verifyWorkspaceRoot(root);
+    assert.ok(
+      result.errors.some(
+        (error) =>
+          error.includes('apps/mobile/app/screen.tsx') &&
+          error.includes('must not import from "@master-sheet/web"'),
+      ),
+      `Expected cross-app import error in mobile, got: ${JSON.stringify(result.errors)}`,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('fails when an application yields zero source files to scan', () => {
+  const root = createFixtureMonorepo();
+  try {
+    mkdirSync(join(root, 'apps', 'mobile'), { recursive: true });
+    writeJson(join(root, 'apps', 'mobile', 'package.json'), {
+      name: '@master-sheet/mobile',
+      private: true,
+      scripts: {
+        lint: 'eslint .',
+        'check-types': 'tsc --noEmit',
+        test: 'jest',
+      },
+    });
+
+    const result = verifyWorkspaceRoot(root);
+    assert.ok(
+      result.errors.some(
+        (error) =>
+          error.includes('apps/mobile') &&
+          error.includes('no source files found to scan'),
+      ),
+      `Expected empty source scan error, got: ${JSON.stringify(result.errors)}`,
     );
   } finally {
     rmSync(root, { recursive: true, force: true });

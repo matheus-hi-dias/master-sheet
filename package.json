@@ -17,7 +17,7 @@
     "check:web-bundle": "node scripts/check-web-bundle.mjs",
     "check:export-overlap": "node scripts/check-export-overlap.mjs",
     "check:duplication": "node scripts/check-duplication.mjs",
-    "test:scripts": "node --test scripts/verify-workspace.test.mjs",
+    "test:scripts": "node --test scripts/verify-workspace.test.mjs scripts/verify-instructions.test.mjs scripts/check-duplication.test.mjs",
     "verify:design-system": "pnpm tokens:check && pnpm check:token-drift && pnpm check:shared-primitives",
     "verify:workspace": "node scripts/verify-workspace.mjs",
     "verify:instructions": "node scripts/verify-instructions.mjs",

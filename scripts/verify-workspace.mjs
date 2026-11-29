@@ -58,9 +58,13 @@ const SKIPPED_DIRECTORIES = new Set([
   'node_modules',
   'dist',
   'dist-test',
+  'build',
   'coverage',
   '.expo',
   '.turbo',
+  'android',
+  'ios',
+  'generated',
 ]);
 
 const FORBIDDEN_SHARED_IMPORTS = [
@@ -222,15 +226,6 @@ function deriveRuntimeSharedPackages(root, addError) {
     } else {
       runtimeSharedPackages.add(workspacePath);
     }
-
-    if (
-      !runtimeSharedPackages.has(workspacePath) &&
-      !configOnlyPackages.has(workspacePath)
-    ) {
-      addError(
-        `${workspacePath}: package directory is neither a runtime shared package nor classified as configuration-only.`,
-      );
-    }
   }
 
   return { runtimeSharedPackages, configOnlyPackages };
@@ -245,7 +240,10 @@ function listSourceFiles(dir) {
 
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (!SKIPPED_DIRECTORIES.has(entry.name)) {
+      if (
+        !entry.name.startsWith('.') &&
+        !SKIPPED_DIRECTORIES.has(entry.name)
+      ) {
         files.push(...listSourceFiles(join(dir, entry.name)));
       }
       continue;
@@ -452,7 +450,14 @@ function verifyBoundaries(
     return;
   }
 
-  const sourceFiles = listSourceFiles(join(dir, 'src'));
+  const sourceFiles = listSourceFiles(dir);
+
+  if (sourceFiles.length === 0) {
+    addError(
+      `${workspacePath}: no source files found to scan for import boundaries.`,
+    );
+    return;
+  }
 
   for (const file of sourceFiles) {
     const filePath = relativeWorkspacePath(root, file);
