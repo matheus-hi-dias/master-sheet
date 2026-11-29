@@ -9,10 +9,12 @@ import {
 } from '@master-sheet/sheet-engine/formula';
 import {
   FIELD_TYPE_CODES,
+  fieldTypeMessageKey,
   type FieldDefinition,
   type FieldType,
 } from '@master-sheet/contracts';
 import { createField, slugify, type DepCandidate } from '@master-sheet/sheet-engine/structure-editor';
+import { translate } from '../../../lib/i18n/pt-BR';
 
 interface FieldConfigFormProps {
   field: FieldDefinition;
@@ -246,7 +248,7 @@ export function FieldConfigForm({
           >
             {FIELD_TYPE_CODES.filter((t) => t !== 'repeater').map((type) => (
               <option key={type} value={type}>
-                {type}
+                {translate(fieldTypeMessageKey(type))}
               </option>
             ))}
           </select>
@@ -427,7 +429,7 @@ function TypeSelector({
       >
         {FIELD_TYPE_CODES.filter((type) => type !== 'repeater').map((type) => (
           <option key={type} value={type}>
-            {type}
+            {translate(fieldTypeMessageKey(type))}
           </option>
         ))}
       </select>
@@ -503,10 +505,10 @@ function ChildEditor({
           {index + 1}.
         </span>
         <span className="text-[12px] font-bold text-text-main">
-          {child.label || child.type}
+          {child.label || translate(fieldTypeMessageKey(child.type))}
         </span>
         <span className="ml-auto text-[10px] font-bold uppercase tracking-widest text-gold">
-          {child.type}
+          {translate(fieldTypeMessageKey(child.type))}
           {propExtra}
         </span>
       </button>

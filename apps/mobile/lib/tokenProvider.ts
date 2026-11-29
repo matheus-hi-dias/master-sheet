@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import {
   createSessionEmitter,
+  isAuthRejectionError,
   singleFlight,
   type SessionListener,
   type TokenProvider,
@@ -77,8 +78,10 @@ export function createMobileTokenProvider(
       const session = await options.refreshRequest(refreshToken);
       await setSession(session);
       return true;
-    } catch {
-      await clearSession();
+    } catch (error) {
+      if (isAuthRejectionError(error)) {
+        await clearSession();
+      }
       return false;
     }
   });

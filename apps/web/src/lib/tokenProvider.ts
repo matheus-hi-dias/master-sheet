@@ -1,5 +1,6 @@
 import {
   createSessionEmitter,
+  isAuthRejectionError,
   singleFlight,
   type SessionListener,
   type TokenProvider,
@@ -28,9 +29,11 @@ export function createWebTokenProvider(
       accessToken = session.access_token;
       emitter.notify(session);
       return true;
-    } catch {
-      accessToken = null;
-      emitter.notify(null);
+    } catch (error) {
+      if (isAuthRejectionError(error)) {
+        accessToken = null;
+        emitter.notify(null);
+      }
       return false;
     }
   });

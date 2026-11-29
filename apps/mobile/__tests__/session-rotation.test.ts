@@ -227,4 +227,37 @@ describe('Mobile session rotation integration', () => {
       serverState.platformHeaders.every((header) => header === 'mobile'),
     ).toBe(true);
   });
+
+  it('preserves SecureStore refresh token on transient network or 5xx failures', async () => {
+    const storage = createMemorySecureStore({
+      [REFRESH_TOKEN_STORAGE_KEY]: 'valid-refresh-token',
+    });
+
+    let mode: 'network-error' | 'server-503' = 'network-error';
+    const tokenProvider = createMobileTokenProvider({
+      storage,
+      refreshRequest: (refreshToken) => client.auth.refresh({ refreshToken }),
+    });
+    const client = createApiClient({
+      baseUrl: 'http://10.0.2.2:3000',
+      tokenProvider,
+      fetchImpl: async () => {
+        if (mode === 'network-error') {
+          throw new Error('Network request failed');
+        }
+        return jsonResponse(503, { message: 'Service Unavailable' });
+      },
+    });
+
+    expect(await tokenProvider.refresh()).toBe(false);
+    expect(storage.entries.get(REFRESH_TOKEN_STORAGE_KEY)).toBe(
+      'valid-refresh-token',
+    );
+
+    mode = 'server-503';
+    expect(await tokenProvider.refresh()).toBe(false);
+    expect(storage.entries.get(REFRESH_TOKEN_STORAGE_KEY)).toBe(
+      'valid-refresh-token',
+    );
+  });
 });

@@ -40,8 +40,9 @@ interface FieldInspectorSheetProps {
   onClose: () => void;
 }
 
-const CONFIG_TYPES = FIELD_TYPE_CODES.filter((type) => type !== 'repeater');
-const CHILD_TYPES = FIELD_TYPE_CODES.filter((type) => type !== 'repeater');
+const NON_REPEATER_TYPES = FIELD_TYPE_CODES.filter(
+  (type) => type !== 'repeater',
+);
 
 const defaultInput =
   'bg-bg-panel border border-border rounded-card px-3 py-2.5 text-text-main font-body text-sm';
@@ -246,7 +247,7 @@ export function FieldInspectorSheet({
                   <SheetLabel>Tipo</SheetLabel>
                   <TypeChips
                     value={activeChild.type}
-                    options={CHILD_TYPES}
+                    options={NON_REPEATER_TYPES}
                     onSelect={(type) =>
                       patch({
                         itemSchema: children.map((child, index) =>
@@ -289,7 +290,7 @@ export function FieldInspectorSheet({
                   <SheetLabel>Tipo</SheetLabel>
                   <TypeChips
                     value={field.type}
-                    options={CONFIG_TYPES}
+                    options={NON_REPEATER_TYPES}
                     onSelect={(type) =>
                       onChange({
                         ...createField(type),
@@ -621,7 +622,7 @@ function RepeaterConfig({
         <View className="flex-row flex-wrap items-center" style={{ gap: 6 }}>
           <TypeChips
             value={newChildType}
-            options={CHILD_TYPES}
+            options={NON_REPEATER_TYPES}
             onSelect={setNewChildType}
           />
           <Pressable

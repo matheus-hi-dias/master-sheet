@@ -62,13 +62,6 @@ function draftFromTemplate(template: TemplateSummary): BuilderDraft {
   };
 }
 
-function extractTemplateError(err: unknown): string {
-  return formatApiError(
-    err,
-    'Não foi possível salvar o modelo. Tente novamente.',
-  );
-}
-
 export default function BuilderScreen() {
   const router = useRouter();
   const { templateId } = useLocalSearchParams<{ templateId?: string }>();
@@ -191,7 +184,13 @@ export default function BuilderScreen() {
       showToast({ type: 'ok', text: 'Modelo salvo com sucesso!' });
       toastTimer.current = setTimeout(() => router.back(), 700);
     } catch (error) {
-      showToast({ type: 'error', text: extractTemplateError(error) });
+      showToast({
+        type: 'error',
+        text: formatApiError(
+          error,
+          'Não foi possível salvar o modelo. Tente novamente.',
+        ),
+      });
     } finally {
       setSaving(false);
     }
