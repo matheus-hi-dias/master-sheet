@@ -18,12 +18,14 @@ const APP_TASKS = ['lint', 'check-types', 'test'];
 const FULL_TASKS = [...APP_TASKS, 'build'];
 const MOBILE_APP = 'apps/mobile';
 const SHARED_PACKAGES = [
+  'packages/api-client',
   'packages/contracts',
   'packages/sheet-engine',
   'packages/design-tokens',
   'packages/ui',
 ];
 const SHARED_PACKAGE_ALLOWED_WORKSPACE_DEPS = {
+  'packages/api-client': ['@master-sheet/contracts'],
   'packages/contracts': [],
   'packages/sheet-engine': ['@master-sheet/contracts'],
   'packages/design-tokens': [],
@@ -267,6 +269,7 @@ function isForbiddenSharedImport(specifier, allowedPlatformImports = []) {
   return (
     specifier.startsWith('node:') ||
     specifier.startsWith('@nestjs/') ||
+    specifier.startsWith('expo-') ||
     (FORBIDDEN_SHARED_IMPORTS.includes(specifier) &&
       !allowedPlatformImports.includes(specifier))
   );
