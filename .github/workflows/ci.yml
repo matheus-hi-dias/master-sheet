@@ -27,6 +27,9 @@ jobs:
       - name: Verify workspace task contract
         run: pnpm verify:workspace
 
+      - name: Verify instruction layer
+        run: pnpm verify:instructions
+
       - name: Run ${{ matrix.task }}
         run: pnpm turbo run ${{ matrix.task }}
         env:

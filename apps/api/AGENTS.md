@@ -12,7 +12,7 @@ Critical: raw `process.env` is forbidden — always inject `ConfigService`.
 
 - **Modules:** one per core entity (`src/auth`, `src/templates`, `src/sheets`, `src/tags`) with controller + service.
 - **DTOs:** mandatory for every payload; reuse with `PickType`/`PartialType`; recursive validation for `Template.structure` / `Sheet.data`.
-- **Controllers are thin:** put heavy logic (attribute modifiers, formula parsing) in services.
+- **Controllers are thin:** domain rules (attribute modifiers, formula evaluation, structural validation, defaults) are consumed from `@master-sheet/contracts` and `@master-sheet/sheet-engine` (`packages/contracts` and `packages/sheet-engine`), never re-implemented in a service.
 - **Errors:** built-in NestJS HTTP exceptions (`NotFoundException`, `ConflictException`, ...).
 - **Guards:** `JwtAuthGuard` for protected routes; `OwnerGuard`/`TemplateAccessGuard` for ownership and public-read semantics; extract the user via `@GetCurrentUser()`.
 - **Tags:** always `connectOrCreate` on the normalized name; respect the dual Template/Sheet scope.

@@ -68,19 +68,20 @@ The API listens on `http://localhost:3000`, the web app on `http://localhost:517
 
 ## Root tasks
 
-| Command                     | What it does                                                               |
-| --------------------------- | -------------------------------------------------------------------------- |
-| `pnpm dev`                  | Runs the persistent dev tasks for every app through Turbo.                 |
-| `pnpm build`                | Builds `@master-sheet/api` and `@master-sheet/web`; mobile builds via EAS. |
-| `pnpm lint`                 | Runs ESLint in every workspace.                                            |
-| `pnpm check-types`          | Runs `tsc --noEmit` in every workspace.                                    |
-| `pnpm test`                 | Runs Jest in every workspace.                                              |
-| `pnpm format`               | Formats `ts`, `tsx`, `md`, and `json` with the root Prettier config.       |
-| `pnpm format:check`         | Fails if any file is not formatted with the root Prettier config.          |
-| `pnpm tokens:generate`      | Regenerates the design-token artifacts from `packages/design-tokens`.      |
-| `pnpm tokens:check`         | Fails if generated design-token artifacts are stale.                       |
-| `pnpm verify:design-system` | Checks token freshness, literal token drift, and duplicate primitives.     |
-| `pnpm verify:workspace`     | Fails if a workspace is missing a required task or a `package.json`.       |
+| Command                     | What it does                                                                  |
+| --------------------------- | ----------------------------------------------------------------------------- |
+| `pnpm dev`                  | Runs the persistent dev tasks for every app through Turbo.                    |
+| `pnpm build`                | Builds `@master-sheet/api` and `@master-sheet/web`; mobile builds via EAS.    |
+| `pnpm lint`                 | Runs ESLint in every workspace.                                               |
+| `pnpm check-types`          | Runs `tsc --noEmit` in every workspace.                                       |
+| `pnpm test`                 | Runs Jest in every workspace.                                                 |
+| `pnpm format`               | Formats `ts`, `tsx`, `md`, and `json` with the root Prettier config.          |
+| `pnpm format:check`         | Fails if any file is not formatted with the root Prettier config.             |
+| `pnpm tokens:generate`      | Regenerates the design-token artifacts from `packages/design-tokens`.         |
+| `pnpm tokens:check`         | Fails if generated design-token artifacts are stale.                          |
+| `pnpm verify:design-system` | Checks token freshness, literal token drift, and duplicate primitives.        |
+| `pnpm verify:workspace`     | Fails if a workspace is missing a required task or a `package.json`.          |
+| `pnpm verify:instructions`  | Fails if an agent document lists a package set that differs from `packages/`. |
 
 Target a single workspace with its scoped name, for example:
 
@@ -94,6 +95,7 @@ Prisma client generation is part of the Turbo graph: `@master-sheet/api#build`, 
 
 ## Workspace conventions
 
+- **Authoritative package map:** the [Workspace map](#workspace-map) table above is the single source of truth for the workspace and package set, for agents and humans alike. `AGENTS.md` and `openspec/config.yaml` point here instead of restating the list; `pnpm verify:instructions` fails when any agent-facing document enumerates a set that differs from the directories under `packages/`.
 - **Scope:** every manifest uses `@master-sheet/*`; all packages are private.
 - **Task contract:** every app implements `lint`, `check-types`, and `test`. `build` is required for `api` and `web`; `mobile` is exempt because native binaries are produced by EAS/Expo (`eas build`, `expo run:*`). Shared packages implement `build`, `lint`, `check-types`, and `test`; `packages/ui` and `packages/design-tokens` emit their generated/compiled output before consumers typecheck. `scripts/verify-workspace.mjs` enforces this contract, rejects app-to-app imports, and restricts platform-specific imports to `packages/ui`'s native renderers.
 - **TypeScript:** `packages/typescript-config/base.json` holds the strict shared settings. `react-app.json` adds browser/bundler options for Vite, `react-library.json` adds library emit, the API keeps NestJS overrides (`nodenext`, decorators, `emitDecoratorMetadata`, `outDir`), and mobile extends the shared base first and `expo/tsconfig.base.json` second so Expo wins for Metro-specific resolution.

@@ -8,7 +8,7 @@ React 19 + Vite 7 SPA, Tailwind CSS 4, React Query, React Hook Form + Zod, Zusta
 
 ## Conventions
 
-- **Folder structure:** `src/components/ui/` base components (Btn, Input, Tag, PageHeader), `src/features/<domain>/` business components and pages, `src/services/` (or `src/api/`) for API communication.
+- **Folder structure:** `src/components/ui/` app-local wrappers and layout components (shared controlled primitives live in `@master-sheet/ui`), `src/features/<domain>/` business components and pages. HTTP transport, endpoint catalogs, and error normalization are shared with mobile — follow the Workspace Placement table in the root `AGENTS.md` rather than creating an app-local transport layer.
 - **Componentization:** prefer pure functional components; extract complex logic into custom hooks.
 - **Class merging:** use `clsx` + `tailwind-merge` through a `cn()` helper — avoid rigid static classes.
 - **Dynamic forms:** render `Template.structure` with React Hook Form uncontrolled inputs and targeted subscriptions; only recalculate formula nodes when their explicit dependencies change — avoid unnecessary re-renders on complex forms.
