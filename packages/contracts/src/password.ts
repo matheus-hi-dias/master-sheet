@@ -42,7 +42,7 @@ export const PASSWORD_RULES: ReadonlyArray<PasswordRule> = [
 ];
 
 export const PASSWORD_POLICY_PATTERN =
-  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).{8,}$/;
+  /^(?=[\s\S]*[a-z])(?=[\s\S]*[A-Z])(?=[\s\S]*\d)(?=[\s\S]*[^A-Za-z\d])[\s\S]{8,}$/;
 
 export function evaluatePasswordRules(value: string): PasswordRuleCode[] {
   return PASSWORD_RULES.filter((rule) => !rule.test(value)).map(

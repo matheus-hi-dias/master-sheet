@@ -9,8 +9,11 @@ import {
   PASSWORD_RULE_CODES,
   SUPPORTED_FIELD_TYPES,
   apiErrorMessageKey,
+  authRegisterResponseSchema,
   buildDefaultValues,
   buildItemDefaults,
+  clientPlatformSchema,
+  collectFieldsFromList,
   collectTabFieldLabels,
   fieldTypeMessageKey,
   formatIssuePath,
@@ -18,6 +21,7 @@ import {
   isIssueCode,
   isPasswordRuleCode,
   issueMessageKey,
+  loginPayloadSchema,
   passwordMessageKey,
   tabFieldCount,
   templateStructureSchema,
@@ -376,4 +380,50 @@ test('formatIssuePath formats string and numeric segments consistently', () => {
     'tabs[0].sections[1].id',
   );
   assert.equal(formatIssuePath([0, 'name']), '[0].name');
+});
+
+test('collectFieldsFromList traverses nested repeater item schemas', () => {
+  const fields: FieldDefinition[] = [
+    {
+      id: 'items',
+      label: 'Items',
+      type: 'repeater',
+      itemSchema: [
+        { id: 'name', label: 'Name', type: 'text' },
+        {
+          id: 'mods',
+          label: 'Mods',
+          type: 'repeater',
+          itemSchema: [{ id: 'val', label: 'Value', type: 'number' }],
+        },
+      ],
+    },
+  ];
+
+  assert.deepEqual(
+    collectFieldsFromList(fields).map((f) => f.id),
+    ['items', 'name', 'mods', 'val'],
+  );
+});
+
+test('auth wire schemas parse valid platform and payloads', () => {
+  assert.equal(clientPlatformSchema.parse('web'), 'web');
+  assert.equal(clientPlatformSchema.parse('mobile'), 'mobile');
+  assert.equal(clientPlatformSchema.safeParse('desktop').success, false);
+
+  assert.deepEqual(
+    loginPayloadSchema.parse({ email: 'a@b.com', password: 'secret' }),
+    { email: 'a@b.com', password: 'secret' },
+  );
+
+  const registerResp = authRegisterResponseSchema.parse({
+    user: {
+      id: '00000000-0000-4000-8000-000000000001',
+      email: 'a@b.com',
+      name: null,
+      emailVerified: false,
+    },
+    email_verification_required: true,
+  });
+  assert.equal(registerResp.email_verification_required, true);
 });

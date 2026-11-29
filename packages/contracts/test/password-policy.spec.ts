@@ -18,6 +18,7 @@ const VALID_CORPUS = [
   'aB3$efgh',
   'Zz9_zzzz',
   '1aA!aaaa',
+  'Aa1!\n5678',
 ];
 
 const INVALID_CORPUS: Array<{
