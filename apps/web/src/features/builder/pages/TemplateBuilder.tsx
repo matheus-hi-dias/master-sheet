@@ -20,7 +20,9 @@ import {
   fieldLabelMap,
   dependencyCandidates,
   validateStructure,
-} from '../lib/structureOps';
+} from '@master-sheet/sheet-engine/structure-editor';
+import { issueMessageKey } from '@master-sheet/contracts';
+import { translate } from '../../../lib/i18n/pt-BR';
 import { structureDefaultValues } from '@master-sheet/contracts';
 
 export function TemplateBuilder() {
@@ -77,7 +79,10 @@ export function TemplateBuilder() {
   }, [builder.draft.structure, candidates]);
 
   const errors = useMemo(
-    () => validateStructure(builder.draft.structure),
+    () =>
+      validateStructure(builder.draft.structure).map((issue) =>
+        translate(issueMessageKey(issue.code)),
+      ),
     [builder.draft.structure],
   );
 

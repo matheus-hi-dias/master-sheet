@@ -12,7 +12,7 @@ import {
   type FieldDefinition,
   type FieldType,
 } from '@master-sheet/contracts';
-import { createField, slugify, type DepCandidate } from '../lib/structureOps';
+import { createField, slugify, type DepCandidate } from '@master-sheet/sheet-engine/structure-editor';
 
 interface FieldConfigFormProps {
   field: FieldDefinition;

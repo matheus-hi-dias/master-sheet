@@ -27,7 +27,7 @@ import {
   rewireFieldId,
   slugify,
   uniqueId,
-} from '../lib/structureOps';
+} from '@master-sheet/sheet-engine/structure-editor';
 
 export interface BuilderDraft {
   name: string;

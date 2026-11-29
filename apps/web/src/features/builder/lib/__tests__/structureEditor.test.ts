@@ -14,8 +14,7 @@ import {
   slugify,
   uniqueId,
   validateStructure,
-} from '../structureOps';
-import { parseTemplateStructure } from '../structureImport';
+} from '@master-sheet/sheet-engine/structure-editor';
 
 function baseStructure(): TemplateStructure {
   return {
@@ -58,7 +57,7 @@ function baseStructure(): TemplateStructure {
   };
 }
 
-describe('structureOps', () => {
+describe('structure-editor (shared module) — web integration', () => {
   it('validates a well-formed structure without errors', () => {
     expect(validateStructure(baseStructure())).toEqual([]);
   });
@@ -73,7 +72,7 @@ describe('structureOps', () => {
     expect(validateStructure(structure)).toHaveLength(1);
   });
 
-  it('rejects formulas referencing other formula or repeater fields', () => {
+  it('rejects formulas referencing other formula fields', () => {
     const structure = baseStructure();
     structure.tabs[0].sections[0].fields.push({
       type: 'formula',
@@ -89,8 +88,9 @@ describe('structureOps', () => {
       expression: 'other_formula + 1',
       dependencies: ['other_formula'],
     });
-    const errors = validateStructure(structure);
-    expect(errors).toContain(
+    const issues = validateStructure(structure);
+    const messages = issues.map((i) => translate(issueMessageKey(i.code)));
+    expect(messages).toContain(
       translate(issueMessageKey('FORMULA_DEPENDENCY_ON_FORMULA')),
     );
   });
@@ -223,54 +223,6 @@ describe('rewireFieldId', () => {
       expect(total.type === 'formula' ? total.dependencies : []).toEqual([
         'attack_bonus',
       ]);
-    }
-  });
-});
-
-describe('parseTemplateStructure', () => {
-  it('imports a well-formed DSL', () => {
-    const result = parseTemplateStructure(JSON.stringify(baseStructure()));
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.value.tabs[0].sections[0].fields).toHaveLength(3);
-    }
-  });
-
-  it('rejects invalid JSON', () => {
-    const result = parseTemplateStructure('{not json');
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatch(/JSON/i);
-  });
-
-  it('rejects a payload without tabs', () => {
-    const result = parseTemplateStructure('{"system":"dnd5e","version":1}');
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatch(/tabs/i);
-  });
-
-  it('parses nested repeater item schemas', () => {
-    const structure = baseStructure();
-    structure.tabs[0].sections[0].fields.push({
-      type: 'repeater',
-      id: 'spells',
-      label: 'Spells',
-      itemSchema: [
-        { type: 'text', id: 'name', label: 'Name' },
-        { type: 'number', id: 'level', label: 'Level', defaultValue: 1 },
-      ],
-    });
-    const result = parseTemplateStructure(JSON.stringify(structure));
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      const repeater = result.value.tabs[0].sections[0].fields[3] as Extract<
-        (typeof structure)['tabs'][number]['sections'][number]['fields'][number],
-        { type: 'repeater' }
-      >;
-      expect(repeater.itemSchema).toHaveLength(2);
-      expect(repeater.itemSchema[1]).toMatchObject({
-        type: 'number',
-        id: 'level',
-      });
     }
   });
 });

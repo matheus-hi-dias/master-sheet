@@ -14,7 +14,7 @@ import {
   type FieldType,
 } from '@master-sheet/contracts';
 import type { Builder } from '../hooks/useBuilder';
-import type { DepCandidate } from '../lib/structureOps';
+import type { DepCandidate } from '@master-sheet/sheet-engine/structure-editor';
 import { FieldConfigForm } from './FieldConfigForm';
 
 interface StructureCanvasProps {
