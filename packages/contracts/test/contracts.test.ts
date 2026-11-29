@@ -1,11 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  FIELD_TYPE_CODES,
+  FIELD_TYPE_MESSAGE_KEYS,
+  NUMERIC_FIELD_TYPES,
+  SUPPORTED_FIELD_TYPES,
   buildDefaultValues,
   buildItemDefaults,
+  collectTabFieldLabels,
+  fieldTypeMessageKey,
+  issueMessageKey,
+  passwordMessageKey,
+  tabFieldCount,
   templateStructureSchema,
   toNumber,
   toStringValue,
+  totalFields,
   type FieldDefinition,
   type TemplateStructure,
 } from '../src/index';
@@ -227,4 +237,87 @@ test('toStringValue matches legacy frontend coercion', () => {
   assert.equal(toStringValue(null), '');
   assert.equal(toStringValue(undefined), '');
   assert.equal(toStringValue(false), 'false');
+});
+
+test('FIELD_TYPE_CODES covers SUPPORTED_FIELD_TYPES exhaustively', () => {
+  assert.deepEqual(FIELD_TYPE_CODES, [...SUPPORTED_FIELD_TYPES]);
+  assert.deepEqual(
+    Object.keys(FIELD_TYPE_MESSAGE_KEYS).sort(),
+    [...SUPPORTED_FIELD_TYPES].sort(),
+  );
+
+  for (const code of SUPPORTED_FIELD_TYPES) {
+    assert.equal(FIELD_TYPE_MESSAGE_KEYS[code], fieldTypeMessageKey(code));
+  }
+
+  assert.deepEqual(NUMERIC_FIELD_TYPES, ['number', 'dots', 'checkbox']);
+});
+
+test('message key builders follow namespace.code convention', () => {
+  assert.equal(fieldTypeMessageKey('textarea'), 'fieldType.textarea');
+  assert.equal(passwordMessageKey('MIN_LENGTH'), 'password.MIN_LENGTH');
+  assert.equal(issueMessageKey('FORMULA_CYCLE'), 'issue.FORMULA_CYCLE');
+});
+
+test('totalFields, tabFieldCount, and collectTabFieldLabels summarize TemplateStructure', () => {
+  const structure: TemplateStructure = {
+    system: 'dnd5e',
+    version: 1,
+    tabs: [
+      {
+        id: 't1',
+        label: 'Core',
+        sections: [
+          {
+            id: 's1',
+            title: 'Stats',
+            fields: [
+              { id: 'str', label: 'Strength', type: 'number' },
+              {
+                id: 'mod',
+                label: 'Modifier',
+                type: 'formula',
+                expression: 'floor((str - 10) / 2)',
+                dependencies: ['str'],
+              },
+              { id: 'dex', label: 'Dexterity', type: 'number' },
+            ],
+          },
+          {
+            id: 's2',
+            title: 'Notes',
+            fields: [{ id: 'bio', label: 'Bio', type: 'textarea' }],
+          },
+        ],
+      },
+      {
+        id: 't2',
+        label: 'Gear',
+        sections: [
+          {
+            id: 's3',
+            title: 'Bag',
+            fields: [
+              { id: 'gold', label: 'Gold', type: 'number' },
+              { id: 'notes', label: 'Notes', type: 'text' },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  assert.equal(tabFieldCount(structure.tabs[0]!), 4);
+  assert.equal(tabFieldCount(structure.tabs[1]!), 2);
+  assert.equal(totalFields(structure), 6);
+  assert.deepEqual(collectTabFieldLabels(structure), [
+    'Strength',
+    'Dexterity',
+    'Bio',
+    'Gold',
+  ]);
+  assert.deepEqual(collectTabFieldLabels(structure, 2), [
+    'Strength',
+    'Dexterity',
+  ]);
 });

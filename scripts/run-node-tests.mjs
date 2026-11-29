@@ -20,7 +20,7 @@ function collect(directory) {
       continue;
     }
 
-    if (entry.isFile() && /\.test\.(?:js|mjs)$/.test(entry.name)) {
+    if (entry.isFile() && /\.(?:test|spec)\.(?:js|mjs)$/.test(entry.name)) {
       testFiles.push(path);
     }
   }
