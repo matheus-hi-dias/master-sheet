@@ -1,15 +1,15 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
-jest.mock('../../../../services/api', () => ({
-  api: {
+jest.mock('../../../../lib/apiClient', () => ({
+  apiClient: {
     auth: {
       verifyEmail: jest.fn().mockResolvedValue({ status: 'success' }),
     },
   },
 }));
 
-import { api } from '../../../../services/api';
+import { apiClient } from '../../../../lib/apiClient';
 import EmailVerify from '../EmailVerify';
 
 describe('EmailVerify', () => {
@@ -24,7 +24,9 @@ describe('EmailVerify', () => {
     );
 
     await waitFor(() =>
-      expect(api.auth.verifyEmail).toHaveBeenCalledWith({ token: 'abc123' }),
+      expect(apiClient.auth.verifyEmail).toHaveBeenCalledWith({
+        token: 'abc123',
+      }),
     );
     expect(await screen.findByText('VERIFIED-STUB')).toBeInTheDocument();
   });
@@ -48,7 +50,7 @@ describe('EmailVerify', () => {
     fireEvent.click(button);
 
     await waitFor(() =>
-      expect(api.auth.verifyEmail).toHaveBeenCalledWith({
+      expect(apiClient.auth.verifyEmail).toHaveBeenCalledWith({
         token: 'manual-token',
       }),
     );

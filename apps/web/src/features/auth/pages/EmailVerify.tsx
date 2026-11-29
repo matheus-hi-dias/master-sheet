@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { api } from '../../../services/api';
+import { apiClient } from '../../../lib/apiClient';
 import { Button } from '@master-sheet/ui/button';
 
 function useQuery() {
@@ -27,7 +27,7 @@ export function EmailVerify() {
   async function handleVerify(t: string) {
     setLoading(true);
     try {
-      const res = await api.auth.verifyEmail({ token: t });
+      const res = await apiClient.auth.verifyEmail({ token: t });
       // If API returns status, map it; otherwise assume success
       const status = res?.status || 'success';
       navigate(`/email-verified?status=${status}`);

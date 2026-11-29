@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { api } from '../services/api';
+import { apiClient, webTokenProvider } from '../lib/apiClient';
 
 interface AuthState {
   isAuthenticated: boolean;
@@ -11,31 +11,31 @@ interface AuthState {
   bootstrap: () => Promise<void>;
 }
 
-export const useAuthStore = create<AuthState>((set, get) => ({
-  isAuthenticated: false,
-  accessToken: null,
-  login: async (email, password) => {
-    const data = await api.auth.login({ email, password });
-    set({ isAuthenticated: true, accessToken: data.access_token });
-  },
-  logout: async () => {
-    try {
-      await api.auth.logout();
-    } finally {
-      set({ isAuthenticated: false, accessToken: null });
-    }
-  },
-  refresh: async () => {
-    try {
-      const data = await api.auth.refresh();
-      set({ isAuthenticated: true, accessToken: data.access_token });
-      return true;
-    } catch {
-      set({ isAuthenticated: false, accessToken: null });
-      return false;
-    }
-  },
-  bootstrap: async () => {
-    await get().refresh();
-  },
-}));
+export const useAuthStore = create<AuthState>((set, get) => {
+  webTokenProvider.subscribe((session) => {
+    set({
+      isAuthenticated: session !== null,
+      accessToken: session?.access_token ?? null,
+    });
+  });
+
+  return {
+    isAuthenticated: false,
+    accessToken: null,
+    login: async (email, password) => {
+      const session = await apiClient.auth.login({ email, password });
+      webTokenProvider.setSession(session);
+    },
+    logout: async () => {
+      try {
+        await apiClient.auth.logout();
+      } finally {
+        webTokenProvider.clearSession();
+      }
+    },
+    refresh: () => webTokenProvider.refresh(),
+    bootstrap: async () => {
+      await get().refresh();
+    },
+  };
+});

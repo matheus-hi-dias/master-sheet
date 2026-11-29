@@ -3,15 +3,15 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import EmailVerified from '../EmailVerified';
 
 // Mock the API service
-jest.mock('../../../../services/api', () => ({
-  api: {
+jest.mock('../../../../lib/apiClient', () => ({
+  apiClient: {
     auth: {
       resendVerification: jest.fn().mockResolvedValue({ message: 'ok' }),
     },
   },
 }));
 
-import { api } from '../../../../services/api';
+import { apiClient } from '../../../../lib/apiClient';
 
 describe('Email Verification Web Integration', () => {
   const renderWithStatus = (status: string, message?: string) => {
@@ -52,7 +52,7 @@ describe('Email Verification Web Integration', () => {
     const resendBtn = screen.getByRole('button', { name: /Reenviar link/i });
     fireEvent.click(resendBtn);
 
-    expect(api.auth.resendVerification).toHaveBeenCalledWith({
+    expect(apiClient.auth.resendVerification).toHaveBeenCalledWith({
       email: 'user@example.com',
     });
   });

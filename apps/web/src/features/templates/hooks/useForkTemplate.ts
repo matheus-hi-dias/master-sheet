@@ -1,12 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { forkTemplate } from '../services/templatesApi';
+import { apiClient } from '../../../lib/apiClient';
 
 export function useForkTemplate() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: forkTemplate,
+    mutationFn: (id: string) => apiClient.templates.fork(id),
     onSuccess: (forked) => {
       toast.success(`"${forked.name}" duplicated into My Templates`);
       queryClient.invalidateQueries({ queryKey: ['templates'] });

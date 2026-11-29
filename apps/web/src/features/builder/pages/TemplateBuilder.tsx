@@ -4,12 +4,9 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 
+import { formatApiErrorMessage } from '@master-sheet/api-client';
 import { Button } from '@master-sheet/ui/button';
-import {
-  createTemplate,
-  fetchTemplateDetail,
-  updateTemplate,
-} from '../../templates/services/templatesApi';
+import { apiClient } from '../../../lib/apiClient';
 import type { TemplateStructure } from '@master-sheet/contracts';
 import { BuilderHeader } from '../components/BuilderHeader';
 import { BuilderPreview } from '../components/BuilderPreview';
@@ -33,7 +30,7 @@ export function TemplateBuilder() {
   const detailQuery = useQuery({
     enabled: editMode,
     queryKey: ['template', id],
-    queryFn: () => fetchTemplateDetail(id!),
+    queryFn: () => apiClient.templates.detail(id!),
   });
 
   const builder = useBuilder();
@@ -120,15 +117,20 @@ export function TemplateBuilder() {
         tags: tags.length > 0 ? tags : undefined,
       };
       return editMode && id
-        ? updateTemplate(id, payload)
-        : createTemplate(payload);
+        ? apiClient.templates.update(id, payload)
+        : apiClient.templates.create(payload);
     },
     onSuccess: () => {
       toast.success(editMode ? 'Template updated' : 'Template created');
       navigate('/templates?tab=mine');
     },
-    onError: () => {
-      toast.error('Could not save the template');
+    onError: (error: unknown) => {
+      toast.error(
+        formatApiErrorMessage(error, {
+          fallback: 'Could not save the template',
+          translateCode: (code) => translate(issueMessageKey(code)),
+        }),
+      );
     },
   });
 

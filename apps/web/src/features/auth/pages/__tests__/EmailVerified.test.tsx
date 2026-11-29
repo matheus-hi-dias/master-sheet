@@ -1,15 +1,15 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
-jest.mock('../../../../services/api', () => ({
-  api: {
+jest.mock('../../../../lib/apiClient', () => ({
+  apiClient: {
     auth: {
       resendVerification: jest.fn().mockResolvedValue({ message: 'ok' }),
     },
   },
 }));
 
-import { api } from '../../../../services/api';
+import { apiClient } from '../../../../lib/apiClient';
 import EmailVerified from '../EmailVerified';
 
 describe('EmailVerified', () => {
@@ -52,7 +52,7 @@ describe('EmailVerified', () => {
     const resend = screen.getByRole('button', { name: /Reenviar link/i });
     fireEvent.click(resend);
 
-    expect(api.auth.resendVerification).toHaveBeenCalledWith({
+    expect(apiClient.auth.resendVerification).toHaveBeenCalledWith({
       email: 'test@example.com',
     });
   });
