@@ -18,8 +18,6 @@ const PACKAGE_COLON_LIST_RE = /^packages\/\s*:\s*(.+)$/;
 const PACKAGE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const SUBSET_MARKER_RE = /^<!--\s*package-inventory:\s*subset\s*-->$/;
 const TABLE_SEPARATOR_RE = /^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?$/;
-const TABLE_PACKAGE_CELL_RE =
-  /^`?packages\/([A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9_-]|[A-Za-z0-9])`?$/;
 
 function readDirectories(directory) {
   if (!existsSync(directory)) {
@@ -134,8 +132,12 @@ function extractTablePackageNames(line) {
   const names = [];
 
   for (const cell of cells) {
-    const match = cell.trim().match(TABLE_PACKAGE_CELL_RE);
-    if (match) {
+    const normalized = cell.trim().replace(/^`+/, '');
+    if (!PACKAGE_PATH_START_RE.test(normalized)) {
+      continue;
+    }
+
+    for (const match of normalized.matchAll(PACKAGE_TOKEN_RE)) {
       names.push(match[1]);
     }
   }
@@ -147,7 +149,7 @@ function extractTablePackageNames(line) {
  * Recognizes three inventory shapes in markdown/YAML:
  * 1. `packages/: a, b, c` colon lists
  * 2. runs of >= 2 consecutive lines beginning with `packages/<name>`
- * 3. markdown tables with >= 2 rows containing `packages/<name>` tokens
+ * 3. markdown tables with >= 1 row containing `packages/<name>` tokens
  */
 export function readInventories(source) {
   const lines = source.split(/\r?\n/);

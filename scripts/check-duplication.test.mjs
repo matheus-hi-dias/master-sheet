@@ -25,6 +25,21 @@ test('toPosixRelative strips Windows extended-length \\\\?\\ prefix', () => {
   assert.equal(rel, 'apps/api/src/auth/auth.controller.ts');
 });
 
+test('toPosixRelative resolves POSIX absolute and relative paths', () => {
+  const root = '/home/runner/work/master-sheet/master-sheet';
+  assert.equal(
+    toPosixRelative(
+      root,
+      `${root}/apps/api/src/auth/auth.controller.ts`,
+    ),
+    'apps/api/src/auth/auth.controller.ts',
+  );
+  assert.equal(
+    toPosixRelative(root, 'apps/api/src/auth/auth.controller.ts'),
+    'apps/api/src/auth/auth.controller.ts',
+  );
+});
+
 test('compareClones passes when observed clones match baseline with reasons', () => {
   const c1 = makeClone('apps/a/one.ts', 'apps/a/one.ts', 'const a = 1;');
   const c2 = makeClone('apps/b/two.ts', 'apps/c/three.ts', 'const b = 2;');

@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, posix, resolve, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const MIN_TOKENS = 40;
@@ -57,10 +57,25 @@ function resolveJscpdBin() {
   return resolve(dirname(pkgJsonPath), binRel);
 }
 
+function stripExtendedPrefix(value) {
+  return String(value ?? '').replace(/^\\\\\?\\/, '');
+}
+
+function isWindowsPath(value) {
+  return /^[A-Za-z]:[\\/]/.test(value) || value.includes('\\');
+}
+
 export function toPosixRelative(root, filePath) {
-  const stripped = String(filePath ?? '').replace(/^\\\\\?\\/, '');
-  const abs = resolve(root, stripped);
-  return relative(root, abs).split(sep).join('/');
+  const cleanRoot = stripExtendedPrefix(root);
+  const cleanFile = stripExtendedPrefix(filePath);
+
+  if (isWindowsPath(cleanRoot) || isWindowsPath(cleanFile)) {
+    const abs = win32.resolve(cleanRoot, cleanFile);
+    return win32.relative(cleanRoot, abs).split(win32.sep).join('/');
+  }
+
+  const abs = posix.resolve(cleanRoot, cleanFile);
+  return posix.relative(cleanRoot, abs);
 }
 
 export function computeCloneId(firstFile, secondFile, fragment) {

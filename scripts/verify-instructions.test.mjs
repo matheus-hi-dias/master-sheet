@@ -112,7 +112,8 @@ test('rejects inline and single-line mentions of missing packages', () => {
     assert.ok(
       result.errors.some(
         (e) =>
-          e.includes('apps/api/AGENTS.md') && e.includes('packages/missing-pkg'),
+          e.includes('apps/api/AGENTS.md') &&
+          e.includes('packages/missing-pkg'),
       ),
     );
   } finally {
@@ -177,7 +178,9 @@ test('fails when zero inventories are checked or README lacks a complete invento
     const result = verifyInstructionsRoot(root);
     assert.equal(result.inventoriesChecked, 0);
     assert.ok(
-      result.errors.some((e) => e.includes('No package inventories were checked')),
+      result.errors.some((e) =>
+        e.includes('No package inventories were checked'),
+      ),
     );
     assert.ok(
       result.errors.some((e) =>
@@ -222,5 +225,46 @@ test('rejects incomplete 1-row tables and 1-item colon lists unless marked as su
     assert.deepEqual(result.errors, []);
   } finally {
     rmSync(rootMarked, { recursive: true, force: true });
+  }
+});
+
+test('checks tables with prose/multiple packages in package cells without flagging prose-only command tables', () => {
+  const rootIncomplete = createFixtureRepo({
+    agents: [
+      '| concern | owner |',
+      '| --- | --- |',
+      '| schemas | `packages/contracts` (schemas), `packages/ui` |',
+      '',
+    ].join('\n'),
+  });
+  try {
+    const result = verifyInstructionsRoot(rootIncomplete);
+    assert.ok(
+      result.errors.some(
+        (e) =>
+          e.startsWith('AGENTS.md:') &&
+          e.includes(
+            'package enumeration does not mention packages/eslint-config',
+          ),
+      ),
+      `Expected missing eslint-config error, got: ${JSON.stringify(result.errors)}`,
+    );
+  } finally {
+    rmSync(rootIncomplete, { recursive: true, force: true });
+  }
+
+  const rootCommandTable = createFixtureRepo({
+    agents: [
+      '| Command | What it does |',
+      '| --- | --- |',
+      '| `pnpm check` | Validates schemas from `packages/contracts`. |',
+      '',
+    ].join('\n'),
+  });
+  try {
+    const result = verifyInstructionsRoot(rootCommandTable);
+    assert.deepEqual(result.errors, []);
+  } finally {
+    rmSync(rootCommandTable, { recursive: true, force: true });
   }
 });
