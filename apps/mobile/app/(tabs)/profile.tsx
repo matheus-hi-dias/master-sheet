@@ -1,36 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { View, Text, Alert, ScrollView } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '@master-sheet/ui/button';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as SecureStore from 'expo-secure-store';
-import { jwtDecode } from 'jwt-decode';
-
-interface UserPayload {
-  sub?: string;
-  email?: string;
-  name?: string;
-  userId?: string;
-}
 
 export default function ProfileScreen() {
-  const { logout } = useAuth();
-  const [userData, setUserData] = useState<UserPayload | null>(null);
-
-  useEffect(() => {
-    async function fetchPayload() {
-      try {
-        const token = await SecureStore.getItemAsync('master-sheet-jwt');
-        if (token) {
-          const decoded = jwtDecode<UserPayload>(token);
-          setUserData(decoded);
-        }
-      } catch (err) {
-        console.log('Erro ao ler token no profile', err);
-      }
-    }
-    fetchPayload();
-  }, []);
+  const { user, logout } = useAuth();
 
   const handleSignOut = () => {
     Alert.alert(
@@ -49,7 +24,7 @@ export default function ProfileScreen() {
     );
   };
 
-  const userName = userData?.name || 'Aventureiro';
+  const userName = user?.name || 'Aventureiro';
   const userInitial = userName.charAt(0).toUpperCase();
 
   return (
@@ -76,7 +51,7 @@ export default function ProfileScreen() {
           {userName}
         </Text>
         <Text className="text-xs text-text-muted font-body mb-8 text-center">
-          {userData?.email || 'email@desconhecido.com'}
+          {user?.email || 'email@desconhecido.com'}
         </Text>
 
         {/* Informações da Conta */}

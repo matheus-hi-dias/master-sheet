@@ -13,8 +13,8 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { api } from '@/services/api';
-import { fetchTemplateDetail } from '@/services/templates';
+import { formatApiErrorMessage } from '@master-sheet/api-client';
+import { apiClient } from '@/lib/apiClient';
 import { Dices, AlertTriangle, X } from 'lucide-react-native';
 import type { TemplateStructure } from '@/types/template';
 import {
@@ -122,7 +122,7 @@ export default function SheetViewScreen() {
 
         if (templateId) {
           try {
-            const detail = await fetchTemplateDetail(String(templateId));
+            const detail = await apiClient.templates.detail(String(templateId));
             tmplName = detail.name;
             structure = detail.structure;
           } catch {
@@ -137,8 +137,7 @@ export default function SheetViewScreen() {
           template: { name: tmplName, structure },
         };
       }
-      const response = await api.get(`/sheets/${id}`);
-      return response.data;
+      return apiClient.request<SheetData>(`/sheets/${id}`);
     },
   });
 
@@ -172,8 +171,10 @@ export default function SheetViewScreen() {
   const updateSheetMutation = useMutation({
     mutationFn: async (newData: Record<string, unknown>) => {
       if (isMock) return newData;
-      const response = await api.patch(`/sheets/${id}`, { data: newData });
-      return response.data;
+      return apiClient.request<Record<string, unknown>>(`/sheets/${id}`, {
+        method: 'PATCH',
+        body: { data: newData },
+      });
     },
     onMutate: async (newData) => {
       setSaveStatus('saving');
@@ -196,9 +197,10 @@ export default function SheetViewScreen() {
     onError: (err, _newData, context) => {
       setSaveStatus('error');
       setSaveError(
-        err instanceof Error
-          ? err.message
-          : 'Não foi possível salvar as últimas alterações.',
+        formatApiErrorMessage(err, {
+          fallback: 'Não foi possível salvar as últimas alterações.',
+          translateCode: (code) => translate(issueMessageKey(code)),
+        }),
       );
       if (context?.previousSheet) {
         queryClient.setQueryData(['sheet', id], context.previousSheet);

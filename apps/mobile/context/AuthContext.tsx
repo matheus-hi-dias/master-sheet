@@ -1,28 +1,22 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import * as SecureStore from 'expo-secure-store';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useRouter } from 'expo-router';
-function jwtDecode<T = Record<string, unknown>>(token: string): T {
-  try {
-    const base64Url = token.split('.')[1];
-    if (!base64Url) return {} as T;
-    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-    const jsonPayload = decodeURIComponent(
-      atob(base64)
-        .split('')
-        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-        .join(''),
-    );
-    return JSON.parse(jsonPayload);
-  } catch {
-    return {} as T;
-  }
-}
+import type { AuthUserResponse } from '@master-sheet/contracts';
+import { apiClient, mobileTokenProvider } from '@/lib/apiClient';
 
 interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (token: string) => Promise<void>;
+  user: AuthUserResponse | null;
+  login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  refresh: () => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -30,51 +24,84 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [user, setUser] = useState<AuthUserResponse | null>(null);
+  const wasAuthenticatedRef = useRef(false);
+  const loggingOutRef = useRef(false);
   const router = useRouter();
 
   useEffect(() => {
-    loadToken();
-  }, []);
+    const unsubscribe = mobileTokenProvider.subscribe((session) => {
+      if (session) {
+        wasAuthenticatedRef.current = true;
+        setUser(session.user);
+        setIsAuthenticated(true);
+        return;
+      }
 
-  const loadToken = async () => {
-    try {
-      const token = await SecureStore.getItemAsync('master-sheet-jwt');
-      if (token) {
-        const decoded = jwtDecode<{ exp?: number }>(token);
-        const currentTime = Date.now() / 1000;
+      const wasAuthenticated = wasAuthenticatedRef.current;
+      wasAuthenticatedRef.current = false;
+      setUser(null);
+      setIsAuthenticated(false);
 
-        if (decoded.exp && decoded.exp > currentTime) {
-          setIsAuthenticated(true);
-        } else {
-          await SecureStore.deleteItemAsync('master-sheet-jwt');
-          setIsAuthenticated(false);
+      if (wasAuthenticated && !loggingOutRef.current) {
+        router.replace('/login');
+      }
+    });
+
+    return unsubscribe;
+  }, [router]);
+
+  const refresh = useCallback(() => mobileTokenProvider.refresh(), []);
+
+  useEffect(() => {
+    let active = true;
+
+    const bootstrap = async () => {
+      try {
+        await refresh();
+      } catch (err) {
+        console.log('Error restoring mobile session', err);
+      } finally {
+        if (active) {
+          setIsLoading(false);
         }
       }
-    } catch (e) {
-      console.log('Error loading token', e);
-      setIsAuthenticated(false);
+    };
+
+    void bootstrap();
+
+    return () => {
+      active = false;
+    };
+  }, [refresh]);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const session = await apiClient.auth.login({ email, password });
+      await mobileTokenProvider.setSession(session);
+      router.replace('/(tabs)');
+    },
+    [router],
+  );
+
+  const logout = useCallback(async () => {
+    loggingOutRef.current = true;
+    try {
+      const refreshToken = await mobileTokenProvider.getStoredRefreshToken();
+      await apiClient.auth
+        .logout(refreshToken ? { refreshToken } : {})
+        .catch(() => undefined);
     } finally {
-      setIsLoading(false);
+      await mobileTokenProvider.clearSession();
+      loggingOutRef.current = false;
+      router.replace('/login');
     }
-  };
-
-  // We should enforce navigation manually when auth state changes significantly
-  // But Expo Router handles basic transitions well if we use router.replace
-  // explicitly during login/logout interactions.
-  const login = async (token: string) => {
-    await SecureStore.setItemAsync('master-sheet-jwt', token);
-    setIsAuthenticated(true);
-    router.replace('/(tabs)');
-  };
-
-  const logout = async () => {
-    await SecureStore.deleteItemAsync('master-sheet-jwt');
-    setIsAuthenticated(false);
-    router.replace('/login');
-  };
+  }, [router]);
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, isLoading, login, logout }}>
+    <AuthContext.Provider
+      value={{ isAuthenticated, isLoading, user, login, logout, refresh }}
+    >
       {children}
     </AuthContext.Provider>
   );

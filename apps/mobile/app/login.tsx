@@ -15,13 +15,14 @@ import { Button } from '@master-sheet/ui/button';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Swords, Scroll } from 'lucide-react-native';
 import { useMutation } from '@tanstack/react-query';
+import { formatApiErrorMessage } from '@master-sheet/api-client';
 import {
+  issueMessageKey,
   passwordMessageKey,
   passwordPolicySchema,
-  type AuthSessionResponse,
 } from '@master-sheet/contracts';
 import { translate } from '@/lib/i18n/pt-BR';
-import { api, getApiErrorMessage } from '../services/api';
+import { apiClient } from '../lib/apiClient';
 import { useAuth } from '../context/AuthContext';
 import { colors } from '@/lib/colors';
 
@@ -40,38 +41,25 @@ export default function Login() {
   const { login } = useAuth();
   const passwordRef = useRef<TextInput>(null);
 
-  const loginMutation = useMutation<AuthSessionResponse, Error, void>({
-    mutationFn: async () => {
-      const response = await api.post<AuthSessionResponse>('/auth/login', {
-        email,
-        password,
-      });
-      return response.data;
-    },
-    onSuccess: async (data) => {
-      if (data?.access_token) {
-        await login(data.access_token);
-      }
-    },
+  const loginMutation = useMutation<void, Error, void>({
+    mutationFn: () => login(email, password),
     onError: (error) => {
       setApiError(
-        getApiErrorMessage(
-          error,
-          'Verifique suas credenciais e tente novamente.',
-        ),
+        formatApiErrorMessage(error, {
+          fallback: 'Verifique suas credenciais e tente novamente.',
+          translateCode: (code) => translate(issueMessageKey(code)),
+        }),
       );
     },
   });
 
   const registerMutation = useMutation<unknown, Error, void>({
-    mutationFn: async () => {
-      const response = await api.post('/auth/register', {
+    mutationFn: () =>
+      apiClient.auth.register({
         name,
         email,
         password,
-      });
-      return response.data;
-    },
+      }),
     onSuccess: async () => {
       setTab('login');
       setApiError(null);
@@ -79,10 +67,10 @@ export default function Login() {
     },
     onError: (error) => {
       setApiError(
-        getApiErrorMessage(
-          error,
-          'Não foi possível criar a conta. Tente novamente.',
-        ),
+        formatApiErrorMessage(error, {
+          fallback: 'Não foi possível criar a conta. Tente novamente.',
+          translateCode: (code) => translate(issueMessageKey(code)),
+        }),
       );
     },
   });

@@ -24,18 +24,16 @@ import {
   fieldLabelMap,
   type DepCandidate,
 } from '@master-sheet/sheet-engine/structure-editor';
+import { formatApiErrorMessage } from '@master-sheet/api-client';
 import {
   FIELD_TYPE_CODES,
   fieldTypeMessageKey,
+  issueMessageKey,
   structureDefaultValues,
   toNumber,
 } from '@master-sheet/contracts';
 import { translate } from '../lib/i18n/pt-BR';
-import {
-  createTemplate,
-  fetchTemplateDetail,
-  updateTemplate,
-} from '../services/templates';
+import { apiClient } from '../lib/apiClient';
 import type { TemplateSummary } from '../types/template';
 import { MetaEditor } from '../components/builder/MetaEditor';
 import { BuilderRow, AddRow } from '../components/builder/BuilderRow';
@@ -67,13 +65,10 @@ function draftFromTemplate(template: TemplateSummary): BuilderDraft {
 }
 
 function extractTemplateError(err: unknown): string {
-  const error = err as {
-    response?: { data?: { message?: string | string[] } };
-  };
-  const message = error?.response?.data?.message;
-  if (Array.isArray(message)) return message.join(' · ');
-  if (typeof message === 'string' && message.length > 0) return message;
-  return 'Não foi possível salvar o modelo. Tente novamente.';
+  return formatApiErrorMessage(err, {
+    fallback: 'Não foi possível salvar o modelo. Tente novamente.',
+    translateCode: (code) => translate(issueMessageKey(code)),
+  });
 }
 
 export default function BuilderScreen() {
@@ -94,7 +89,8 @@ export default function BuilderScreen() {
 
   useEffect(() => {
     if (editingId) {
-      fetchTemplateDetail(editingId)
+      apiClient.templates
+        .detail(editingId)
         .then((template) => setInitial(draftFromTemplate(template)))
         .catch(() =>
           setToast({
@@ -190,9 +186,9 @@ export default function BuilderScreen() {
 
     try {
       if (editingId) {
-        await updateTemplate(editingId, payload);
+        await apiClient.templates.update(editingId, payload);
       } else {
-        await createTemplate(payload);
+        await apiClient.templates.create(payload);
       }
       showToast({ type: 'ok', text: 'Modelo salvo com sucesso!' });
       toastTimer.current = setTimeout(() => router.back(), 700);
