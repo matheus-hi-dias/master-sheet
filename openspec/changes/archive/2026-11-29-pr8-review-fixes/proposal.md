@@ -28,14 +28,14 @@ The review also listed four duplication smells that this change removes while th
 
 ## Workspace Impact
 
-| concern introduced                                     | owning workspace                       | notes                                   |
-| :----------------------------------------------------- | :------------------------------------- | :-------------------------------------- |
-| wire error code set, code→message-key resolver         | `packages/contracts`                   | consumed by api, api-client, web, mobile |
-| issue path formatting                                  | `packages/contracts`                   | platform-neutral display helper         |
-| error-code normalization on the client                 | `packages/api-client`                  | transport concern                        |
-| single-flight + session listener helpers               | `packages/api-client`                  | consumed by transport, web, mobile providers |
-| error message wrapper (`formatApiError`)               | each application                       | binds the app-local i18n catalog only   |
-| guardrail rules                                        | `scripts/`                             | root tooling                            |
+| concern introduced                             | owning workspace      | notes                                        |
+| :--------------------------------------------- | :-------------------- | :------------------------------------------- |
+| wire error code set, code→message-key resolver | `packages/contracts`  | consumed by api, api-client, web, mobile     |
+| issue path formatting                          | `packages/contracts`  | platform-neutral display helper              |
+| error-code normalization on the client         | `packages/api-client` | transport concern                            |
+| single-flight + session listener helpers       | `packages/api-client` | consumed by transport, web, mobile providers |
+| error message wrapper (`formatApiError`)       | each application      | binds the app-local i18n catalog only        |
+| guardrail rules                                | `scripts/`            | root tooling                                 |
 
 No new package. No database change.
 

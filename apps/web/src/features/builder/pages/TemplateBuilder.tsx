@@ -17,7 +17,10 @@ import {
   dependencyCandidates,
   validateStructure,
 } from '@master-sheet/sheet-engine/structure-editor';
-import { issueMessageKey, structureDefaultValues } from '@master-sheet/contracts';
+import {
+  issueMessageKey,
+  structureDefaultValues,
+} from '@master-sheet/contracts';
 import { formatApiError, translate } from '../../../lib/i18n/pt-BR';
 
 export function TemplateBuilder() {

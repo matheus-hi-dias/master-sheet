@@ -16,7 +16,12 @@ function validStructure(): TemplateStructure {
             title: 'Attributes',
             columns: 2,
             fields: [
-              { type: 'number', id: 'str', label: 'Strength', defaultValue: 10 },
+              {
+                type: 'number',
+                id: 'str',
+                label: 'Strength',
+                defaultValue: 10,
+              },
               {
                 type: 'formula',
                 id: 'modifier',

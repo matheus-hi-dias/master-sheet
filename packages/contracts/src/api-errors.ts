@@ -12,7 +12,10 @@ import { PASSWORD_RULE_CODES, type PasswordRuleCode } from './password';
  * Every code that may appear in `issues[].code` of an API error response:
  * the shared validation issue codes plus the shared password-rule codes.
  */
-export const API_ERROR_CODES = [...ISSUE_CODES, ...PASSWORD_RULE_CODES] as const;
+export const API_ERROR_CODES = [
+  ...ISSUE_CODES,
+  ...PASSWORD_RULE_CODES,
+] as const;
 
 export type ApiErrorCode = IssueCode | PasswordRuleCode;
 
@@ -34,7 +37,9 @@ export const apiValidationIssueSchema = z.object({
 });
 
 const ISSUE_CODE_SET: ReadonlySet<string> = new Set(ISSUE_CODES);
-const PASSWORD_RULE_CODE_SET: ReadonlySet<string> = new Set(PASSWORD_RULE_CODES);
+const PASSWORD_RULE_CODE_SET: ReadonlySet<string> = new Set(
+  PASSWORD_RULE_CODES,
+);
 
 export function isIssueCode(value: string): value is IssueCode {
   return ISSUE_CODE_SET.has(value);

@@ -30,19 +30,28 @@ PR #8 shipped `p1`–`p5`. The owner's review and CodeQL found gaps between the 
 New `packages/contracts/src/api-errors.ts`:
 
 ```ts
-export const API_ERROR_CODES = [...ISSUE_CODES, ...PASSWORD_RULE_CODES] as const;
+export const API_ERROR_CODES = [
+  ...ISSUE_CODES,
+  ...PASSWORD_RULE_CODES,
+] as const;
 export type ApiErrorCode = IssueCode | PasswordRuleCode;
-export interface ApiValidationIssue { code: ApiErrorCode; path: Array<string|number>; message: string }
-export function isIssueCode(v: string): v is IssueCode
-export function isPasswordRuleCode(v: string): v is PasswordRuleCode
-export function isApiErrorCode(v: string): v is ApiErrorCode
-export function toApiErrorCode(v: string): ApiErrorCode   // unknown → 'INVALID_VALUE'
-export function apiErrorMessageKey(code: ApiErrorCode): IssueMessageKey | PasswordMessageKey
+export interface ApiValidationIssue {
+  code: ApiErrorCode;
+  path: Array<string | number>;
+  message: string;
+}
+export function isIssueCode(v: string): v is IssueCode;
+export function isPasswordRuleCode(v: string): v is PasswordRuleCode;
+export function isApiErrorCode(v: string): v is ApiErrorCode;
+export function toApiErrorCode(v: string): ApiErrorCode; // unknown → 'INVALID_VALUE'
+export function apiErrorMessageKey(
+  code: ApiErrorCode,
+): IssueMessageKey | PasswordMessageKey;
 ```
 
 The two code lists share no member today; a contracts test asserts they stay disjoint so `apiErrorMessageKey` is unambiguous.
 
-*Alternative rejected:* add password codes to `ISSUE_CODES`. That would make sheet-engine validation results able to carry password codes and blur two catalogs that are rendered differently.
+_Alternative rejected:_ add password codes to `ISSUE_CODES`. That would make sheet-engine validation results able to carry password codes and blur two catalogs that are rendered differently.
 
 ### D2 — Normalize on both ends
 

@@ -153,4 +153,4 @@ Status values:
 
 ## Contributing
 
-Use Conventional Commits (`feat(api): ...`, `fix(web): ...`, `chore(workspace): ...`). Run `pnpm verify:workspace && pnpm lint && pnpm check-types && pnpm test && pnpm build` before opening a pull request.
+Use Conventional Commits (`feat(api): ...`, `fix(web): ...`, `chore(workspace): ...`). Run `pnpm verify:invariants && pnpm format:check && pnpm lint && pnpm check-types && pnpm test && pnpm build` before opening a pull request.

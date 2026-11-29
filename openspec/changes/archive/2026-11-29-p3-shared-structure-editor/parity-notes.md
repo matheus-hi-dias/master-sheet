@@ -13,34 +13,34 @@ The following `TemplateStructure` fixtures were used to compare both implementat
 
 ## Operation Comparison
 
-| Operation | Web behaviour | Mobile behaviour | Divergence? |
-|-----------|--------------|-----------------|-------------|
-| `slugify` | Identical | Identical | No |
-| `uniqueId` | Identical | Identical | No |
-| `isAutoId` | Identical | Identical | No |
-| `genId` | Identical | Identical | No |
-| `createField` | Uses hardcoded English labels (`DEFAULT_LABELS`) | Uses `translate(fieldTypeMessageKey(type))` → Portuguese | **YES** |
-| `createSection` | English title "New section" | Portuguese title "Nova seção" | **YES** |
-| `createTab` | English label "New tab" | Portuguese label "Nova aba" | **YES** |
-| `addTab` | Via internal `updateTabs` helper | Inline spread | No (same semantics) |
-| `renameTab` | Via `updateTabs` | Inline spread | No |
-| `removeTab` | Via `updateTabs` | Inline spread | No |
-| `moveTab` | Via `updateTabs` | Inline spread | No |
-| `addSection` | Via `updateTabs` | Inline spread | No |
-| `patchSection` | Via `updateTabs` | Inline spread | No |
-| `removeSection` | Via `updateTabs` | Inline spread | No |
-| `moveSection` | Via `updateTabs` | Inline spread | No |
-| `addField` | Via `updateTabs` | Inline spread | No |
-| `replaceField` | Via `updateTabs` | Inline spread | No |
-| `removeField` | Via `updateTabs` | Inline spread | No |
-| `moveField` | Via `updateTabs` | Inline spread | No |
-| `collectAllFields` | Identical | Identical | No |
-| `collectAllIds` | Identical | Identical | No |
-| `fieldLabelMap` | Identical | Identical | No |
-| `rewireFieldId` | Identical | Identical | No |
-| `dependencyCandidates` | Top-level fields only | Top-level fields only | No |
-| `validateStructure` | Returns translated `string[]`; wraps `validateTemplateStructure` | Returns translated `string[]`; wraps `validateTemplateStructure` + **adds an empty-repeater `itemSchema` guard** | **YES** |
-| `buildFieldIndex` | **Not present** | Returns `Map<fieldId, {tab, section}>` | **YES (mobile-only)** |
+| Operation              | Web behaviour                                                    | Mobile behaviour                                                                                                 | Divergence?           |
+| ---------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `slugify`              | Identical                                                        | Identical                                                                                                        | No                    |
+| `uniqueId`             | Identical                                                        | Identical                                                                                                        | No                    |
+| `isAutoId`             | Identical                                                        | Identical                                                                                                        | No                    |
+| `genId`                | Identical                                                        | Identical                                                                                                        | No                    |
+| `createField`          | Uses hardcoded English labels (`DEFAULT_LABELS`)                 | Uses `translate(fieldTypeMessageKey(type))` → Portuguese                                                         | **YES**               |
+| `createSection`        | English title "New section"                                      | Portuguese title "Nova seção"                                                                                    | **YES**               |
+| `createTab`            | English label "New tab"                                          | Portuguese label "Nova aba"                                                                                      | **YES**               |
+| `addTab`               | Via internal `updateTabs` helper                                 | Inline spread                                                                                                    | No (same semantics)   |
+| `renameTab`            | Via `updateTabs`                                                 | Inline spread                                                                                                    | No                    |
+| `removeTab`            | Via `updateTabs`                                                 | Inline spread                                                                                                    | No                    |
+| `moveTab`              | Via `updateTabs`                                                 | Inline spread                                                                                                    | No                    |
+| `addSection`           | Via `updateTabs`                                                 | Inline spread                                                                                                    | No                    |
+| `patchSection`         | Via `updateTabs`                                                 | Inline spread                                                                                                    | No                    |
+| `removeSection`        | Via `updateTabs`                                                 | Inline spread                                                                                                    | No                    |
+| `moveSection`          | Via `updateTabs`                                                 | Inline spread                                                                                                    | No                    |
+| `addField`             | Via `updateTabs`                                                 | Inline spread                                                                                                    | No                    |
+| `replaceField`         | Via `updateTabs`                                                 | Inline spread                                                                                                    | No                    |
+| `removeField`          | Via `updateTabs`                                                 | Inline spread                                                                                                    | No                    |
+| `moveField`            | Via `updateTabs`                                                 | Inline spread                                                                                                    | No                    |
+| `collectAllFields`     | Identical                                                        | Identical                                                                                                        | No                    |
+| `collectAllIds`        | Identical                                                        | Identical                                                                                                        | No                    |
+| `fieldLabelMap`        | Identical                                                        | Identical                                                                                                        | No                    |
+| `rewireFieldId`        | Identical                                                        | Identical                                                                                                        | No                    |
+| `dependencyCandidates` | Top-level fields only                                            | Top-level fields only                                                                                            | No                    |
+| `validateStructure`    | Returns translated `string[]`; wraps `validateTemplateStructure` | Returns translated `string[]`; wraps `validateTemplateStructure` + **adds an empty-repeater `itemSchema` guard** | **YES**               |
+| `buildFieldIndex`      | **Not present**                                                  | Returns `Map<fieldId, {tab, section}>`                                                                           | **YES (mobile-only)** |
 
 ## Decisions per Divergence
 
@@ -60,9 +60,10 @@ Same reasoning as D-PARITY-1. Shared module uses English: "New section", "New ta
 **Web**: `validateStructure(structure): string[]` — maps `ValidationIssue` codes to translated strings via `translate(issueMessageKey(code))`.  
 **Mobile**: same, but also appends a Portuguese hardcoded error string for every repeater with an empty `itemSchema`.
 
-**Decision**:  
-- The shared `validateStructure` returns **`ValidationIssue[]`** (structured, platform-neutral). It wraps `validateTemplateStructure` and returns the issues directly — no translation.  
-- Each app's `useBuilder` translates issues to strings via `issueMessageKey` + its own `translate` function. This aligns with spec D5 and `shared-domain-contracts` spec requirement "shared issue codes, app renders its own message."  
+**Decision**:
+
+- The shared `validateStructure` returns **`ValidationIssue[]`** (structured, platform-neutral). It wraps `validateTemplateStructure` and returns the issues directly — no translation.
+- Each app's `useBuilder` translates issues to strings via `issueMessageKey` + its own `translate` function. This aligns with spec D5 and `shared-domain-contracts` spec requirement "shared issue codes, app renders its own message."
 - The mobile empty-repeater guard is **dropped from the shared module** — it was a local UX constraint not enforced by the API schema. Mobile `useBuilder` may add it back locally if desired.
 - Both `TemplateBuilder.tsx` (web) and mobile `useBuilder` are updated to do the translation step after calling `validateStructure`.
 

@@ -409,8 +409,14 @@ test('normalizes string, array, structured issues, and non-JSON errors', () => {
 });
 
 test('normalizeBaseUrl trims trailing slashes in linear time without regex', () => {
-  assert.equal(normalizeBaseUrl('  https://api.example.com///  '), 'https://api.example.com');
-  assert.equal(normalizeBaseUrl('https://api.example.com'), 'https://api.example.com');
+  assert.equal(
+    normalizeBaseUrl('  https://api.example.com///  '),
+    'https://api.example.com',
+  );
+  assert.equal(
+    normalizeBaseUrl('https://api.example.com'),
+    'https://api.example.com',
+  );
   assert.equal(normalizeBaseUrl('////'), '');
 
   const longUrl = `https://api.example.com${'/'.repeat(100_000)}`;

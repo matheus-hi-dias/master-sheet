@@ -44,6 +44,7 @@ Load these on a need-to-know basis for the task at hand (do not preload all of t
 Platform-neutral logic consumed by two or more workspaces belongs in `packages/`, not inside an application. Decide ownership before writing code:
 
 <!-- package-inventory: subset -->
+
 | if the work introduces…                                                        | it belongs in            |
 | :----------------------------------------------------------------------------- | :----------------------- |
 | schemas, inferred types, field metadata, defaults, coercion, domain rules      | `packages/contracts`     |

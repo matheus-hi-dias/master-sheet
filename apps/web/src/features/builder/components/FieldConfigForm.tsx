@@ -13,7 +13,11 @@ import {
   type FieldDefinition,
   type FieldType,
 } from '@master-sheet/contracts';
-import { createField, slugify, type DepCandidate } from '@master-sheet/sheet-engine/structure-editor';
+import {
+  createField,
+  slugify,
+  type DepCandidate,
+} from '@master-sheet/sheet-engine/structure-editor';
 import { translate } from '../../../lib/i18n/pt-BR';
 
 interface FieldConfigFormProps {
