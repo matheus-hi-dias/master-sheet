@@ -3,6 +3,7 @@ import { apiErrorEnvelopeSchema } from '@master-sheet/contracts';
 import { createAppValidationPipe } from '../../common/validation-pipe';
 import { ConfirmPasswordResetDto } from './confirm-password-reset.dto';
 import { RegisterDto } from './register.dto';
+import { ResendVerificationDto } from './resend-verification.dto';
 
 describe('RegisterDto password policy', () => {
   const pipe = createAppValidationPipe();
@@ -180,5 +181,24 @@ describe('RegisterDto password policy', () => {
         expect.objectContaining({ code: 'SPECIAL_CHAR', path: ['password'] }),
       ]),
     );
+  });
+
+  it('validates email via PickType on ResendVerificationDto', async () => {
+    const resendMetadata = {
+      type: 'body' as const,
+      metatype: ResendVerificationDto,
+      data: '',
+    };
+
+    const accepted = (await pipe.transform(
+      { email: 'hero@example.com' },
+      resendMetadata,
+    )) as ResendVerificationDto;
+    expect(accepted).toBeInstanceOf(ResendVerificationDto);
+    expect(accepted.email).toBe('hero@example.com');
+
+    await expect(
+      pipe.transform({ email: 'not-an-email' }, resendMetadata),
+    ).rejects.toThrow(BadRequestException);
   });
 });

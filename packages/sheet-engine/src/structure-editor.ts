@@ -299,10 +299,6 @@ function collectTopLevelFields(
   );
 }
 
-export function collectAllFields(fields: FieldDefinition[]): FieldDefinition[] {
-  return collectFieldsFromList(fields);
-}
-
 export function collectAllIds(structure: TemplateStructure): string[] {
   const ids: string[] = [];
 
@@ -310,7 +306,7 @@ export function collectAllIds(structure: TemplateStructure): string[] {
     ids.push(tab.id);
     for (const section of tab.sections) {
       ids.push(section.id);
-      for (const field of collectAllFields(section.fields)) {
+      for (const field of collectFieldsFromList(section.fields)) {
         ids.push(field.id);
       }
     }

@@ -515,7 +515,7 @@ function FieldsLevel({
                 className="text-text-main font-body text-sm"
                 numberOfLines={1}
               >
-                {field.label || field.type}
+                {field.label || translate(fieldTypeMessageKey(field.type))}
               </Text>
             }
           />

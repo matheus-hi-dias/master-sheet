@@ -6,7 +6,6 @@ import {
   addSection,
   addTab,
   buildFieldIndex,
-  collectAllFields,
   collectAllIds,
   createField,
   createSection,
@@ -51,8 +50,18 @@ function singleTabStructure(): TemplateStructure {
             title: 'Attributes',
             columns: 2,
             fields: [
-              { type: 'number', id: 'str', label: 'Strength', defaultValue: 10 },
-              { type: 'number', id: 'dex', label: 'Dexterity', defaultValue: 10 },
+              {
+                type: 'number',
+                id: 'str',
+                label: 'Strength',
+                defaultValue: 10,
+              },
+              {
+                type: 'number',
+                id: 'dex',
+                label: 'Dexterity',
+                defaultValue: 10,
+              },
               {
                 type: 'formula',
                 id: 'initiative',
@@ -155,8 +164,18 @@ function duplicateIdsStructure(): TemplateStructure {
             title: 'Stats',
             columns: 1,
             fields: [
-              { type: 'number', id: 'str', label: 'Strength', defaultValue: 10 },
-              { type: 'number', id: 'str', label: 'Duplicate', defaultValue: 5 },
+              {
+                type: 'number',
+                id: 'str',
+                label: 'Strength',
+                defaultValue: 10,
+              },
+              {
+                type: 'number',
+                id: 'str',
+                label: 'Duplicate',
+                defaultValue: 5,
+              },
             ],
           },
         ],
@@ -392,15 +411,8 @@ test('moveField shifts a field within a section', () => {
 });
 
 // ---------------------------------------------------------------------------
-// collectAllFields / collectAllIds
+// collectAllIds
 // ---------------------------------------------------------------------------
-
-test('collectAllFields recurses into repeater item schemas', () => {
-  const structure = nestedRepeaterStructure();
-  const all = collectAllFields(structure.tabs[0].sections[0].fields);
-  assert.equal(all.length, 3); // repeater + bonus + total
-  assert.ok(all.some((f) => f.id === 'bonus'));
-});
 
 test('collectAllIds includes tab, section, and field ids', () => {
   const structure = singleTabStructure();
@@ -410,6 +422,13 @@ test('collectAllIds includes tab, section, and field ids', () => {
   assert.ok(ids.includes('str'));
   assert.ok(ids.includes('dex'));
   assert.ok(ids.includes('initiative'));
+});
+
+test('collectAllIds recurses into repeater item schemas', () => {
+  const ids = collectAllIds(nestedRepeaterStructure());
+  assert.ok(ids.includes('attacks'));
+  assert.ok(ids.includes('bonus'));
+  assert.ok(ids.includes('total'));
 });
 
 // ---------------------------------------------------------------------------
