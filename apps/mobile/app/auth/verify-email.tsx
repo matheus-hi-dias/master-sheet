@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { formatApiErrorMessage } from '@master-sheet/api-client';
-import { issueMessageKey } from '@master-sheet/contracts';
 import { Button } from '@master-sheet/ui/button';
 import { apiClient } from '@/lib/apiClient';
 import { colors } from '@/lib/colors';
-import { translate } from '@/lib/i18n/pt-BR';
+import { formatApiError } from '@/lib/i18n/pt-BR';
 
 export default function VerifyEmailScreen() {
   const { token } = useLocalSearchParams<{ token: string }>();
@@ -29,12 +27,7 @@ export default function VerifyEmailScreen() {
       await apiClient.auth.verifyEmail({ token });
       setSuccess(true);
     } catch (err) {
-      setError(
-        formatApiErrorMessage(err, {
-          fallback: 'Falha na verificação do e-mail.',
-          translateCode: (code) => translate(issueMessageKey(code)),
-        }),
-      );
+      setError(formatApiError(err, 'Falha na verificação do e-mail.'));
     } finally {
       setLoading(false);
     }

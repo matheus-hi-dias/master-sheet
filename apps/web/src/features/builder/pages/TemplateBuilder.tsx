@@ -4,7 +4,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 
-import { formatApiErrorMessage } from '@master-sheet/api-client';
 import { Button } from '@master-sheet/ui/button';
 import { apiClient } from '../../../lib/apiClient';
 import type { TemplateStructure } from '@master-sheet/contracts';
@@ -18,9 +17,8 @@ import {
   dependencyCandidates,
   validateStructure,
 } from '@master-sheet/sheet-engine/structure-editor';
-import { issueMessageKey } from '@master-sheet/contracts';
-import { translate } from '../../../lib/i18n/pt-BR';
-import { structureDefaultValues } from '@master-sheet/contracts';
+import { issueMessageKey, structureDefaultValues } from '@master-sheet/contracts';
+import { formatApiError, translate } from '../../../lib/i18n/pt-BR';
 
 export function TemplateBuilder() {
   const navigate = useNavigate();
@@ -125,12 +123,7 @@ export function TemplateBuilder() {
       navigate('/templates?tab=mine');
     },
     onError: (error: unknown) => {
-      toast.error(
-        formatApiErrorMessage(error, {
-          fallback: 'Could not save the template',
-          translateCode: (code) => translate(issueMessageKey(code)),
-        }),
-      );
+      toast.error(formatApiError(error, 'Could not save the template'));
     },
   });
 

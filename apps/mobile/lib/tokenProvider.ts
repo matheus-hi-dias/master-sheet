@@ -1,5 +1,10 @@
 import * as SecureStore from 'expo-secure-store';
-import type { TokenProvider } from '@master-sheet/api-client';
+import {
+  createSessionEmitter,
+  singleFlight,
+  type SessionListener,
+  type TokenProvider,
+} from '@master-sheet/api-client';
 import type { AuthSessionResponse } from '@master-sheet/contracts';
 
 export const REFRESH_TOKEN_STORAGE_KEY = 'master-sheet-refresh-token';
@@ -11,9 +16,7 @@ export interface SecureStorageAdapter {
   deleteItemAsync(key: string): Promise<void>;
 }
 
-export type MobileSessionListener = (
-  session: AuthSessionResponse | null,
-) => void;
+export type MobileSessionListener = SessionListener;
 
 export interface MobileTokenProvider extends TokenProvider {
   subscribe(listener: MobileSessionListener): () => void;
@@ -30,14 +33,7 @@ export function createMobileTokenProvider(
 ): MobileTokenProvider {
   const storage = options.storage ?? SecureStore;
   let accessToken: string | null = null;
-  let inFlightRefresh: Promise<boolean> | null = null;
-  const listeners = new Set<MobileSessionListener>();
-
-  const notify = (session: AuthSessionResponse | null) => {
-    for (const listener of listeners) {
-      listener(session);
-    }
-  };
+  const emitter = createSessionEmitter();
 
   const clearLegacyAccessToken = async () => {
     try {
@@ -53,7 +49,7 @@ export function createMobileTokenProvider(
       storage.deleteItemAsync(REFRESH_TOKEN_STORAGE_KEY).catch(() => undefined),
       clearLegacyAccessToken(),
     ]);
-    notify(null);
+    emitter.notify(null);
   };
 
   const setSession = async (session: AuthSessionResponse) => {
@@ -65,8 +61,27 @@ export function createMobileTokenProvider(
       );
     }
     await clearLegacyAccessToken();
-    notify(session);
+    emitter.notify(session);
   };
+
+  const refresh = singleFlight(async () => {
+    try {
+      const refreshToken = await storage.getItemAsync(
+        REFRESH_TOKEN_STORAGE_KEY,
+      );
+      if (!refreshToken) {
+        await clearSession();
+        return false;
+      }
+
+      const session = await options.refreshRequest(refreshToken);
+      await setSession(session);
+      return true;
+    } catch {
+      await clearSession();
+      return false;
+    }
+  });
 
   return {
     platform: 'mobile',
@@ -76,44 +91,13 @@ export function createMobileTokenProvider(
     },
 
     setSession,
-
     clearSession,
 
     getStoredRefreshToken() {
       return storage.getItemAsync(REFRESH_TOKEN_STORAGE_KEY);
     },
 
-    refresh() {
-      if (!inFlightRefresh) {
-        inFlightRefresh = (async () => {
-          try {
-            const refreshToken = await storage.getItemAsync(
-              REFRESH_TOKEN_STORAGE_KEY,
-            );
-            if (!refreshToken) {
-              await clearSession();
-              return false;
-            }
-
-            const session = await options.refreshRequest(refreshToken);
-            await setSession(session);
-            return true;
-          } catch {
-            await clearSession();
-            return false;
-          } finally {
-            inFlightRefresh = null;
-          }
-        })();
-      }
-      return inFlightRefresh;
-    },
-
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    refresh,
+    subscribe: emitter.subscribe,
   };
 }

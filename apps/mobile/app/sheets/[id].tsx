@@ -13,7 +13,6 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { formatApiErrorMessage } from '@master-sheet/api-client';
 import { apiClient } from '@/lib/apiClient';
 import { Dices, AlertTriangle, X } from 'lucide-react-native';
 import type { TemplateStructure } from '@/types/template';
@@ -23,7 +22,7 @@ import {
   structureDefaultValues,
   toNumber,
 } from '@master-sheet/contracts';
-import { translate } from '@/lib/i18n/pt-BR';
+import { formatApiError, translate } from '@/lib/i18n/pt-BR';
 import { evaluateFormula } from '@master-sheet/sheet-engine/formula';
 import { validateSheetData } from '@master-sheet/sheet-engine/validation';
 import { DynamicSheetRenderer } from '@/components/sheet/DynamicSheetRenderer';
@@ -197,10 +196,7 @@ export default function SheetViewScreen() {
     onError: (err, _newData, context) => {
       setSaveStatus('error');
       setSaveError(
-        formatApiErrorMessage(err, {
-          fallback: 'Não foi possível salvar as últimas alterações.',
-          translateCode: (code) => translate(issueMessageKey(code)),
-        }),
+        formatApiError(err, 'Não foi possível salvar as últimas alterações.'),
       );
       if (context?.previousSheet) {
         queryClient.setQueryData(['sheet', id], context.previousSheet);

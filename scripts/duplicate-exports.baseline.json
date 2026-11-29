@@ -1,5 +1,5 @@
 {
-  "expectedCount": 8,
+  "expectedCount": 9,
   "entries": [
     {
       "symbol": "apiClient",
@@ -20,6 +20,11 @@
       "symbol": "FieldInput",
       "apps": ["mobile", "web"],
       "reason": "Platform-native form field renderer component (DOM/React Hook Form on web vs React Native on mobile)."
+    },
+    {
+      "symbol": "formatApiError",
+      "apps": ["mobile", "web"],
+      "reason": "App-local error formatter created via createApiErrorFormatter bound to that app's ptBR translate function."
     },
     {
       "symbol": "Input",

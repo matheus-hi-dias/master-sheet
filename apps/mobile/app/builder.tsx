@@ -24,15 +24,13 @@ import {
   fieldLabelMap,
   type DepCandidate,
 } from '@master-sheet/sheet-engine/structure-editor';
-import { formatApiErrorMessage } from '@master-sheet/api-client';
 import {
   FIELD_TYPE_CODES,
   fieldTypeMessageKey,
-  issueMessageKey,
   structureDefaultValues,
   toNumber,
 } from '@master-sheet/contracts';
-import { translate } from '../lib/i18n/pt-BR';
+import { formatApiError, translate } from '../lib/i18n/pt-BR';
 import { apiClient } from '../lib/apiClient';
 import type { TemplateSummary } from '../types/template';
 import { MetaEditor } from '../components/builder/MetaEditor';
@@ -65,10 +63,10 @@ function draftFromTemplate(template: TemplateSummary): BuilderDraft {
 }
 
 function extractTemplateError(err: unknown): string {
-  return formatApiErrorMessage(err, {
-    fallback: 'Não foi possível salvar o modelo. Tente novamente.',
-    translateCode: (code) => translate(issueMessageKey(code)),
-  });
+  return formatApiError(
+    err,
+    'Não foi possível salvar o modelo. Tente novamente.',
+  );
 }
 
 export default function BuilderScreen() {

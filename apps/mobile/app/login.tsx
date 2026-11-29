@@ -15,13 +15,11 @@ import { Button } from '@master-sheet/ui/button';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Swords, Scroll } from 'lucide-react-native';
 import { useMutation } from '@tanstack/react-query';
-import { formatApiErrorMessage } from '@master-sheet/api-client';
 import {
-  issueMessageKey,
   passwordMessageKey,
   passwordPolicySchema,
 } from '@master-sheet/contracts';
-import { translate } from '@/lib/i18n/pt-BR';
+import { formatApiError, translate } from '@/lib/i18n/pt-BR';
 import { apiClient } from '../lib/apiClient';
 import { useAuth } from '../context/AuthContext';
 import { colors } from '@/lib/colors';
@@ -45,10 +43,7 @@ export default function Login() {
     mutationFn: () => login(email, password),
     onError: (error) => {
       setApiError(
-        formatApiErrorMessage(error, {
-          fallback: 'Verifique suas credenciais e tente novamente.',
-          translateCode: (code) => translate(issueMessageKey(code)),
-        }),
+        formatApiError(error, 'Verifique suas credenciais e tente novamente.'),
       );
     },
   });
@@ -67,10 +62,10 @@ export default function Login() {
     },
     onError: (error) => {
       setApiError(
-        formatApiErrorMessage(error, {
-          fallback: 'Não foi possível criar a conta. Tente novamente.',
-          translateCode: (code) => translate(issueMessageKey(code)),
-        }),
+        formatApiError(
+          error,
+          'Não foi possível criar a conta. Tente novamente.',
+        ),
       );
     },
   });

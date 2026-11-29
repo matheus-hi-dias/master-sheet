@@ -1,7 +1,12 @@
-import type { TokenProvider } from '@master-sheet/api-client';
+import {
+  createSessionEmitter,
+  singleFlight,
+  type SessionListener,
+  type TokenProvider,
+} from '@master-sheet/api-client';
 import type { AuthSessionResponse } from '@master-sheet/contracts';
 
-export type WebSessionListener = (session: AuthSessionResponse | null) => void;
+export type WebSessionListener = SessionListener;
 
 export interface WebTokenProvider extends TokenProvider {
   subscribe(listener: WebSessionListener): () => void;
@@ -15,14 +20,20 @@ export function createWebTokenProvider(
   options: CreateWebTokenProviderOptions,
 ): WebTokenProvider {
   let accessToken: string | null = null;
-  let inFlightRefresh: Promise<boolean> | null = null;
-  const listeners = new Set<WebSessionListener>();
+  const emitter = createSessionEmitter();
 
-  const notify = (session: AuthSessionResponse | null) => {
-    for (const listener of listeners) {
-      listener(session);
+  const refresh = singleFlight(async () => {
+    try {
+      const session = await options.refreshRequest();
+      accessToken = session.access_token;
+      emitter.notify(session);
+      return true;
+    } catch {
+      accessToken = null;
+      emitter.notify(null);
+      return false;
     }
-  };
+  });
 
   return {
     platform: 'web',
@@ -34,39 +45,15 @@ export function createWebTokenProvider(
 
     setSession(session) {
       accessToken = session.access_token;
-      notify(session);
+      emitter.notify(session);
     },
 
     clearSession() {
       accessToken = null;
-      notify(null);
+      emitter.notify(null);
     },
 
-    refresh() {
-      if (!inFlightRefresh) {
-        inFlightRefresh = (async () => {
-          try {
-            const session = await options.refreshRequest();
-            accessToken = session.access_token;
-            notify(session);
-            return true;
-          } catch {
-            accessToken = null;
-            notify(null);
-            return false;
-          } finally {
-            inFlightRefresh = null;
-          }
-        })();
-      }
-      return inFlightRefresh;
-    },
-
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    refresh,
+    subscribe: emitter.subscribe,
   };
 }

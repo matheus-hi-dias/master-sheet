@@ -1,3 +1,4 @@
+import { createApiErrorFormatter } from '@master-sheet/api-client';
 import type { MessageKey } from '@master-sheet/contracts';
 
 export const ptBR: Record<MessageKey, string> = {
@@ -51,3 +52,5 @@ const catalog: Record<string, string> = ptBR;
 export function translate(key: string): string {
   return catalog[key] ?? key;
 }
+
+export const formatApiError = createApiErrorFormatter(translate);

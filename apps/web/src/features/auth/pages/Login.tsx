@@ -9,13 +9,11 @@ import { GemLogo } from '@master-sheet/ui/gem-logo';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '@master-sheet/ui/button';
 import { useAuthStore } from '../../../store/useAuthStore';
-import { formatApiErrorMessage } from '@master-sheet/api-client';
 import {
   PASSWORD_RULE_CODES,
-  issueMessageKey,
   passwordMessageKey,
 } from '@master-sheet/contracts';
-import { translate } from '../../../lib/i18n/pt-BR';
+import { formatApiError, translate } from '../../../lib/i18n/pt-BR';
 import {
   loginSchema,
   registerSchema,
@@ -64,12 +62,7 @@ export function Login() {
         navigate('/fichas');
       }
     } catch (err: unknown) {
-      toast.error(
-        formatApiErrorMessage(err, {
-          fallback: 'Erro ao processar requisição',
-          translateCode: (code) => translate(issueMessageKey(code)),
-        }),
-      );
+      toast.error(formatApiError(err, 'Erro ao processar requisição'));
     } finally {
       setIsLoading(false);
     }
