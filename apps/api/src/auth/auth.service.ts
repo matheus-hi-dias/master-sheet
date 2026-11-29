@@ -21,6 +21,7 @@ import type {
 import { RequestPasswordResetDto } from './dto/request-password-reset.dto';
 import { ConfirmPasswordResetDto } from './dto/confirm-password-reset.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
+import { ResendVerificationDto } from './dto/resend-verification.dto';
 import { MailService } from '../mail/mail.service';
 
 type RequestMeta = {
@@ -512,6 +513,32 @@ export class AuthService {
     });
 
     return { message: 'Email verified successfully.' };
+  }
+
+  async resendVerification(dto: ResendVerificationDto) {
+    const message =
+      'If the account exists and is unverified, a verification email was sent.';
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
+
+    if (!user || user.emailVerified) {
+      return { message };
+    }
+
+    await this.prisma.emailVerificationToken.deleteMany({
+      where: { userId: user.id },
+    });
+
+    const verificationToken = await this.issueEmailVerificationToken(user.id);
+    await this.mailService.sendVerificationEmail(user.email, verificationToken);
+
+    return {
+      message,
+      ...(this.debugTokensEnabled
+        ? { verification_token: verificationToken }
+        : {}),
+    };
   }
 
   async requestPasswordReset(dto: RequestPasswordResetDto) {

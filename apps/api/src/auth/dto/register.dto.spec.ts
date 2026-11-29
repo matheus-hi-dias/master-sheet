@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { apiErrorEnvelopeSchema } from '@master-sheet/contracts';
 import { createAppValidationPipe } from '../../common/validation-pipe';
+import { ConfirmPasswordResetDto } from './confirm-password-reset.dto';
 import { RegisterDto } from './register.dto';
 
 describe('RegisterDto password policy', () => {
@@ -122,6 +123,61 @@ describe('RegisterDto password policy', () => {
           path: ['extraField'],
           message: expect.any(String),
         }),
+      ]),
+    );
+  });
+
+  it('accepts passwords containing newlines when all character classes are present', async () => {
+    const result = (await pipe.transform(
+      {
+        email: 'hero@example.com',
+        password: 'Aa1!\n5678',
+        name: 'Hero',
+      },
+      metadata,
+    )) as RegisterDto;
+
+    expect(result.password).toBe('Aa1!\n5678');
+  });
+
+  it('enforces the shared password policy on ConfirmPasswordResetDto', async () => {
+    const resetMetadata = {
+      type: 'body' as const,
+      metatype: ConfirmPasswordResetDto,
+      data: '',
+    };
+
+    const accepted = (await pipe.transform(
+      {
+        token: 'a'.repeat(16),
+        password: 'Password123!',
+      },
+      resetMetadata,
+    )) as ConfirmPasswordResetDto;
+    expect(accepted.password).toBe('Password123!');
+
+    let caught: unknown;
+    try {
+      await pipe.transform(
+        {
+          token: 'a'.repeat(16),
+          password: 'onlylowercase',
+        },
+        resetMetadata,
+      );
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(BadRequestException);
+    const parsed = apiErrorEnvelopeSchema.parse(
+      (caught as BadRequestException).getResponse(),
+    );
+    expect(parsed.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'UPPERCASE', path: ['password'] }),
+        expect.objectContaining({ code: 'DIGIT', path: ['password'] }),
+        expect.objectContaining({ code: 'SPECIAL_CHAR', path: ['password'] }),
       ]),
     );
   });

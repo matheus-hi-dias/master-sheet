@@ -23,6 +23,7 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
+import { ResendVerificationDto } from './dto/resend-verification.dto';
 import { RequestPasswordResetDto } from './dto/request-password-reset.dto';
 import { ConfirmPasswordResetDto } from './dto/confirm-password-reset.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -227,6 +228,16 @@ export class AuthController {
 
       return respond('invalid');
     }
+  }
+
+  @Post('resend-verification')
+  @Throttle({ strictAuth: { limit: 3, ttl: 60000 } })
+  @ApiOperation({
+    summary:
+      'Reenvia o link de verificação de e-mail para contas não verificadas.',
+  })
+  async resendVerification(@Body() dto: ResendVerificationDto) {
+    return this.authService.resendVerification(dto);
   }
 
   @Post('password-reset/request')

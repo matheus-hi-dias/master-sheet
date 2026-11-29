@@ -39,6 +39,7 @@ describe('AuthService', () => {
       create: jest.Mock;
       findUnique: jest.Mock;
       delete: jest.Mock;
+      deleteMany: jest.Mock;
     };
     passwordResetToken: {
       create: jest.Mock;
@@ -84,6 +85,7 @@ describe('AuthService', () => {
         create: jest.fn(),
         findUnique: jest.fn(),
         delete: jest.fn(),
+        deleteMany: jest.fn(),
       },
       passwordResetToken: {
         create: jest.fn(),
@@ -431,6 +433,49 @@ describe('AuthService', () => {
     expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
       where: { userId: baseUser.id, revoked: false },
       data: { revoked: true },
+    });
+  });
+
+  describe('resendVerification', () => {
+    it('deletes prior tokens, issues a new one, and emails unverified users', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(baseUser);
+      prismaMock.emailVerificationToken.deleteMany.mockResolvedValue({
+        count: 1,
+      });
+      prismaMock.emailVerificationToken.create.mockResolvedValue({});
+
+      const result = await service.resendVerification({
+        email: baseUser.email,
+      });
+
+      expect(result.message).toContain('verification email');
+      expect(prismaMock.emailVerificationToken.deleteMany).toHaveBeenCalledWith(
+        { where: { userId: baseUser.id } },
+      );
+      expect(prismaMock.emailVerificationToken.create).toHaveBeenCalledTimes(1);
+      expect(mailServiceMock.sendVerificationEmail).toHaveBeenCalledWith(
+        baseUser.email,
+        expect.any(String),
+      );
+    });
+
+    it('returns the same generic message without mailing when verified or unknown', async () => {
+      prismaMock.user.findUnique.mockResolvedValueOnce({
+        ...baseUser,
+        emailVerified: true,
+      });
+      const verifiedResult = await service.resendVerification({
+        email: baseUser.email,
+      });
+
+      prismaMock.user.findUnique.mockResolvedValueOnce(null);
+      const missingResult = await service.resendVerification({
+        email: 'missing@example.com',
+      });
+
+      expect(verifiedResult).toEqual(missingResult);
+      expect(mailServiceMock.sendVerificationEmail).not.toHaveBeenCalled();
+      expect(prismaMock.emailVerificationToken.create).not.toHaveBeenCalled();
     });
   });
 });

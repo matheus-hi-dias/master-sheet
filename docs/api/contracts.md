@@ -21,6 +21,7 @@ Reconciled REST endpoint reference, cross-checked against `apps/api` source. DTO
 | `POST` | `/auth/logout`                 | Revoke session and clear refresh cookie.                                                 | `RefreshTokenDto` / Public         | `strictAuth` 30/min   |
 | `POST` | `/auth/verify-email`           | Programmatic email verification.                                                         | `VerifyEmailDto` / Public          | `strictAuth` 5/min    |
 | `GET`  | `/auth/verify-email`           | One-click verify; redirects to `<base>/email-verified?status=success\|expired\|invalid`. | `token` query / Public             | `strictAuth` 5/min    |
+| `POST` | `/auth/resend-verification`    | Re-issue verification link for unverified accounts (generic anti-enumeration response).  | `ResendVerificationDto` / Public   | `strictAuth` 3/min    |
 | `POST` | `/auth/password-reset/request` | Issue a one-time password reset token.                                                   | `RequestPasswordResetDto` / Public | `passwordReset` 3/hr  |
 | `POST` | `/auth/password-reset/confirm` | Apply new password with a single-use token.                                              | `ConfirmPasswordResetDto` / Public | —                     |
 | `GET`  | `/auth/me`                     | Current user payload (`ActiveUser`).                                                     | `JwtAuthGuard`                     | —                     |
