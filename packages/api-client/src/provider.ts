@@ -1,6 +1,9 @@
-import type { AuthSessionResponse } from '@master-sheet/contracts';
+import type {
+  AuthSessionResponse,
+  ClientPlatform,
+} from '@master-sheet/contracts';
 
-export type ClientPlatform = 'web' | 'mobile';
+export type { ClientPlatform };
 export type RequestCredentialsMode = 'include' | 'omit' | 'same-origin';
 
 export interface TokenProvider {

@@ -1,48 +1,27 @@
 import type {
+  ActiveUserResponse,
+  AuthRegisterResponse,
   AuthSessionResponse,
-  AuthUserResponse,
+  LoginPayload,
+  LogoutPayload,
   MessageResponse,
+  RefreshPayload,
+  RegisterPayload,
+  ResendVerificationPayload,
+  VerifyEmailPayload,
 } from '@master-sheet/contracts';
 import type { RequestFn } from '../http';
 
-export interface LoginPayload {
-  email: string;
-  password: string;
-}
-
-export interface RegisterPayload {
-  name: string;
-  email: string;
-  password: string;
-}
-
-export interface RefreshPayload {
-  refreshToken?: string;
-}
-
-export interface LogoutPayload {
-  refreshToken?: string;
-}
-
-export interface ResendVerificationPayload {
-  email: string;
-}
-
-export interface VerifyEmailPayload {
-  token: string;
-}
-
-export interface AuthRegisterResponse {
-  user: AuthUserResponse;
-  email_verification_required?: boolean;
-  verification_token?: string;
-}
-
-export interface ActiveUserResponse {
-  userId: string;
-  email: string;
-  jti?: string;
-}
+export type {
+  ActiveUserResponse,
+  AuthRegisterResponse,
+  LoginPayload,
+  LogoutPayload,
+  RefreshPayload,
+  RegisterPayload,
+  ResendVerificationPayload,
+  VerifyEmailPayload,
+};
 
 export interface AuthEndpoints {
   login(payload: LoginPayload): Promise<AuthSessionResponse>;

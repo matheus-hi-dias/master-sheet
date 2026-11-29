@@ -8,6 +8,7 @@ import {
   createSessionEmitter,
   formatApiErrorMessage,
   isApiError,
+  isAuthRejectionError,
   normalizeApiError,
   normalizeBaseUrl,
   singleFlight,
@@ -495,4 +496,32 @@ test('createSessionEmitter notifies subscribers and supports unsubscribing', () 
   });
 
   assert.deepEqual(seen, ['tok-1', null]);
+});
+
+test('isAuthRejectionError identifies only explicit 401/403 ApiError responses', () => {
+  assert.equal(
+    isAuthRejectionError(normalizeApiError(401, { message: 'Unauthorized' })),
+    true,
+  );
+  assert.equal(
+    isAuthRejectionError(normalizeApiError(403, { message: 'Forbidden' })),
+    true,
+  );
+  assert.equal(
+    isAuthRejectionError(normalizeApiError(0, { message: 'Network failed' })),
+    false,
+  );
+  assert.equal(
+    isAuthRejectionError(normalizeApiError(408, { message: 'Timeout' })),
+    false,
+  );
+  assert.equal(
+    isAuthRejectionError(normalizeApiError(429, { message: 'Throttled' })),
+    false,
+  );
+  assert.equal(
+    isAuthRejectionError(normalizeApiError(503, { message: 'Unavailable' })),
+    false,
+  );
+  assert.equal(isAuthRejectionError(new Error('plain error')), false);
 });

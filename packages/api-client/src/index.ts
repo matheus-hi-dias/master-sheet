@@ -29,6 +29,7 @@ export {
   createApiErrorFormatter,
   formatApiErrorMessage,
   isApiError,
+  isAuthRejectionError,
   normalizeApiError,
   type ApiErrorShape,
 } from './errors';

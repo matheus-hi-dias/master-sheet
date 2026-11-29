@@ -20,7 +20,7 @@ export interface ListTemplatesParams {
   isPublic?: boolean;
   search?: string;
   system?: string;
-  /** Ownership filter (`'public' | 'mine'`). Defaults to `'public'` when omitted. */
+  /** Ownership filter (`'public' | 'mine'`). Defaults to `'public'` when `isPublic` is also omitted. */
   scope?: TemplateScope;
   /** 1-based page number. Defaults to `1`. */
   page?: number;
@@ -29,7 +29,7 @@ export interface ListTemplatesParams {
 }
 
 export interface TemplatesEndpoints {
-  /** Lists templates. Defaults `scope` to `'public'`, `page` to `1`, and `limit` to `12`. */
+  /** Lists templates. Defaults `scope` to `'public'` (when `isPublic` is omitted), `page` to `1`, and `limit` to `12`. */
   list(params?: ListTemplatesParams): Promise<PaginatedResult<TemplateSummary>>;
   detail(id: string): Promise<TemplateSummary>;
   create(payload: UpsertTemplatePayload): Promise<TemplateSummary>;
@@ -53,7 +53,11 @@ export function createTemplatesEndpoints(
           isPublic: params.isPublic,
           search: params.search,
           system: params.system,
-          scope: params.scope ?? DEFAULT_TEMPLATES_SCOPE,
+          scope:
+            params.scope ??
+            (params.isPublic === undefined
+              ? DEFAULT_TEMPLATES_SCOPE
+              : undefined),
           page: params.page ?? DEFAULT_TEMPLATES_PAGE,
           limit: params.limit ?? DEFAULT_TEMPLATES_LIMIT,
         },

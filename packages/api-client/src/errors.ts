@@ -35,6 +35,14 @@ export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }
 
+/**
+ * Returns true only when the server explicitly rejected authentication
+ * credentials (`401` or `403`), never on transient network or `5xx` errors.
+ */
+export function isAuthRejectionError(error: unknown): boolean {
+  return isApiError(error) && (error.status === 401 || error.status === 403);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

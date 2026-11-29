@@ -108,6 +108,12 @@ test('templates.list defaults scope to public, page to 1, limit to 12, and suppo
     requests[1].url,
     'http://localhost:3000/templates?tags=dnd%2Chomebrew&isPublic=false&search=dragon&system=dnd5e&scope=mine&page=3&limit=25',
   );
+
+  await client.templates.list({ isPublic: false });
+  assert.equal(
+    requests[2].url,
+    'http://localhost:3000/templates?isPublic=false&page=1&limit=12',
+  );
 });
 
 test('templates catalog covers detail, create, update, fork, and remove', async () => {
