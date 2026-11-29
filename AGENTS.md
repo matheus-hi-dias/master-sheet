@@ -51,7 +51,7 @@ Platform-neutral logic consumed by two or more workspaces belongs in `packages/`
 | an HTTP endpoint catalog, auth header handling, or error normalization         | `packages/api-client`    |
 | screen layout, feature component, form mapper, toast, navigation               | the application          |
 
-**Second copy stops the work:** if an implementation would create a second copy of a platform-neutral concern, stop implementing in the application, move the concern into its owning shared package first, and have both consumers import the shared implementation.
+**Second copy stops the work:** if an implementation would create a second copy of a platform-neutral concern, stop implementing in the application, move the concern into its owning shared package first, and have both consumers import the shared implementation. Cross-application export overlap (`pnpm check:export-overlap`) and token-level duplication (`pnpm check:duplication`) enforce this rule against reasoned baselines (`scripts/duplicate-exports.baseline.json` and `scripts/duplication.baseline.json`).
 
 ## Backend Architecture (NestJS & Prisma)
 
@@ -106,7 +106,7 @@ When creating or modifying a feature:
 6. When introducing a backend feature, ensure the corresponding DTOs and type contracts match frontend consumption requirements.
 7. Keep documentation in sync: update `docs/api/contracts.md`, the app README, or the relevant capability spec when API contracts, environment variables, or run commands change. If a package is added, removed, or renamed, update `README.md § Workspace conventions`.
 8. Use Conventional Commits (`feat(api): add tag connectOrCreate logic`, `fix(web): resolve dynamic form re-render`).
-9. Before committing, run `pnpm verify:workspace` and `pnpm verify:instructions` (plus `pnpm verify:design-system` when touching tokens or shared primitives) and confirm they pass.
+9. Before committing, run `pnpm verify:invariants` (`verify:workspace`, `test:scripts`, `verify:instructions`, `check:export-overlap`, `check:duplication`), plus `pnpm verify:design-system` when touching tokens or shared primitives, and confirm they pass.
 
 ### Concurrent Change Drafts
 
@@ -115,4 +115,4 @@ Multiple OpenSpec changes may coexist under `openspec/changes/`. Active drafts u
 ## Review Stance
 
 - Flag any hardcoded secrets, raw `process.env` usages, missing `OwnerGuard` checks, or unvalidated `any` types as blockers and provide immediate compliant fixes.
-- Flag as blockers: duplicated domain logic across workspaces, a shared/platform-neutral concern living inside an application instead of its owning package, and any instruction or spec rule that ships without an automated check enforcing it.
+- Flag as blockers: duplicated domain logic across workspaces, a shared/platform-neutral concern living inside an application instead of its owning package, any unexplained addition to `scripts/duplicate-exports.baseline.json` or `scripts/duplication.baseline.json`, and any instruction or spec rule that ships without an automated check enforcing it.

@@ -1,0 +1,188 @@
+{
+  "minTokens": 40,
+  "minLines": 5,
+  "maxClones": 30,
+  "maxDuplicatedLines": 381,
+  "clones": [
+    {
+      "firstFile": "(tabs)/index.tsx",
+      "secondFile": "(tabs)/templates.tsx",
+      "lines": 12,
+      "tokens": 64
+    },
+    {
+      "firstFile": "auth/auth.controller.ts",
+      "secondFile": "auth/auth.controller.ts",
+      "lines": 20,
+      "tokens": 69
+    },
+    {
+      "firstFile": "auth/auth.controller.ts",
+      "secondFile": "auth/auth.controller.ts",
+      "lines": 6,
+      "tokens": 41
+    },
+    {
+      "firstFile": "auth/auth.controller.ts",
+      "secondFile": "auth/auth.controller.ts",
+      "lines": 6,
+      "tokens": 41
+    },
+    {
+      "firstFile": "auth/guards/owner.guard.ts",
+      "secondFile": "auth/guards/template-access.guard.ts",
+      "lines": 10,
+      "tokens": 57
+    },
+    {
+      "firstFile": "auth/guards/owner.guard.ts",
+      "secondFile": "auth/guards/template-access.guard.ts",
+      "lines": 7,
+      "tokens": 43
+    },
+    {
+      "firstFile": "auth/verify-email.tsx",
+      "secondFile": "email-verified.tsx",
+      "lines": 10,
+      "tokens": 48
+    },
+    {
+      "firstFile": "builder.tsx",
+      "secondFile": "features/builder/pages/TemplateBuilder.tsx",
+      "lines": 12,
+      "tokens": 72
+    },
+    {
+      "firstFile": "builder/FieldInspectorSheet.tsx",
+      "secondFile": "features/builder/components/FieldConfigForm.tsx",
+      "lines": 13,
+      "tokens": 113
+    },
+    {
+      "firstFile": "builder/FieldInspectorSheet.tsx",
+      "secondFile": "features/builder/components/FieldConfigForm.tsx",
+      "lines": 6,
+      "tokens": 46
+    },
+    {
+      "firstFile": "builder/PreviewModal.tsx",
+      "secondFile": "features/templates/components/TemplateDetailDrawer.tsx",
+      "lines": 6,
+      "tokens": 45
+    },
+    {
+      "firstFile": "components/layout/BottomNav.tsx",
+      "secondFile": "components/layout/Sidebar.tsx",
+      "lines": 7,
+      "tokens": 72
+    },
+    {
+      "firstFile": "features/builder/components/BuilderHeader.tsx",
+      "secondFile": "features/templates/pages/TemplatesHub.tsx",
+      "lines": 7,
+      "tokens": 47
+    },
+    {
+      "firstFile": "features/sheets/components/FieldInput.tsx",
+      "secondFile": "features/sheets/components/RepeaterField.tsx",
+      "lines": 11,
+      "tokens": 72
+    },
+    {
+      "firstFile": "i18n/pt-BR.ts",
+      "secondFile": "lib/i18n/pt-BR.ts",
+      "lines": 53,
+      "tokens": 186
+    },
+    {
+      "firstFile": "sheet/DynamicSheetRenderer.tsx",
+      "secondFile": "features/sheets/components/DynamicFormMapper.tsx",
+      "lines": 8,
+      "tokens": 40
+    },
+    {
+      "firstFile": "sheet/FieldInput.tsx",
+      "secondFile": "sheet/RepeaterList.tsx",
+      "lines": 21,
+      "tokens": 74
+    },
+    {
+      "firstFile": "sheet/FieldInput.tsx",
+      "secondFile": "sheet/RepeaterList.tsx",
+      "lines": 16,
+      "tokens": 65
+    },
+    {
+      "firstFile": "sheet/FieldInput.tsx",
+      "secondFile": "sheet/RepeaterList.tsx",
+      "lines": 12,
+      "tokens": 72
+    },
+    {
+      "firstFile": "sheet/FieldInput.tsx",
+      "secondFile": "sheet/RepeaterList.tsx",
+      "lines": 11,
+      "tokens": 44
+    },
+    {
+      "firstFile": "sheet/FieldInput.tsx",
+      "secondFile": "sheet/RepeaterList.tsx",
+      "lines": 10,
+      "tokens": 48
+    },
+    {
+      "firstFile": "sheet/RepeaterList.tsx",
+      "secondFile": "features/sheets/components/RepeaterField.tsx",
+      "lines": 8,
+      "tokens": 49
+    },
+    {
+      "firstFile": "TemplatePreviewBottomSheet.tsx",
+      "secondFile": "builder/PreviewModal.tsx",
+      "lines": 13,
+      "tokens": 45
+    },
+    {
+      "firstFile": "templates/templates.service.ts",
+      "secondFile": "templates/templates.service.ts",
+      "lines": 13,
+      "tokens": 42
+    },
+    {
+      "firstFile": "templates/templates.service.ts",
+      "secondFile": "templates/templates.service.ts",
+      "lines": 7,
+      "tokens": 43
+    },
+    {
+      "firstFile": "tokenProvider.ts",
+      "secondFile": "lib/tokenProvider.ts",
+      "lines": 18,
+      "tokens": 55
+    },
+    {
+      "firstFile": "useBuilder.ts",
+      "secondFile": "features/builder/hooks/useBuilder.ts",
+      "lines": 22,
+      "tokens": 43
+    },
+    {
+      "firstFile": "useBuilder.ts",
+      "secondFile": "features/builder/hooks/useBuilder.ts",
+      "lines": 18,
+      "tokens": 41
+    },
+    {
+      "firstFile": "useBuilder.ts",
+      "secondFile": "features/builder/hooks/useBuilder.ts",
+      "lines": 9,
+      "tokens": 46
+    },
+    {
+      "firstFile": "useBuilder.ts",
+      "secondFile": "features/builder/hooks/useBuilder.ts",
+      "lines": 9,
+      "tokens": 47
+    }
+  ]
+}
