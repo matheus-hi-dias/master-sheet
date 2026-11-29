@@ -9,8 +9,12 @@ import {
 } from 'react-native';
 import { X, Layers, Sparkles, Dices } from 'lucide-react-native';
 import type { TemplateSummary } from '../types/template';
-import { SYSTEM_LABELS } from '../types/template';
-import { collectTabFieldLabels, totalFields } from '../services/templates';
+import {
+  SYSTEM_LABELS,
+  collectTabFieldLabels,
+  tabFieldCount,
+  totalFields,
+} from '@master-sheet/contracts';
 import { colors } from '@/lib/colors';
 
 interface TemplatePreviewBottomSheetProps {
@@ -33,7 +37,7 @@ export function TemplatePreviewBottomSheet({
   if (!template) return null;
 
   const systemLabel = SYSTEM_LABELS[template.system] ?? template.system;
-  const keyFields = collectTabFieldLabels(template);
+  const keyFields = collectTabFieldLabels(template.structure);
 
   return (
     <Modal
@@ -84,7 +88,7 @@ export function TemplatePreviewBottomSheet({
                 <Layers size={11} color={colors.textMuted} />
                 <Text className="text-[10px] text-text-muted font-bold uppercase tracking-widest">
                   {template.structure.tabs.length} abas ·{' '}
-                  {totalFields(template)} campos
+                  {totalFields(template.structure)} campos
                 </Text>
               </View>
             </View>
@@ -126,11 +130,7 @@ export function TemplatePreviewBottomSheet({
                     {tab.label}
                   </Text>
                   <Text className="text-[10px] text-text-muted">
-                    {tab.sections.reduce(
-                      (sum, section) => sum + section.fields.length,
-                      0,
-                    )}{' '}
-                    campos
+                    {tabFieldCount(tab)} campos
                   </Text>
                 </View>
               ))}

@@ -36,7 +36,7 @@ Web clients MUST keep the refresh token in an HttpOnly, Secure, SameSite cookie 
 
 ### Requirement: Email Verification
 
-Email verification uses single-use tokens with a 24-hour TTL. `GET /auth/verify-email?token=...` performs verification server-side and redirects the browser to a frontend landing page carrying `?status=success|expired|invalid` (one-click flow). `POST /auth/verify-email` remains available for programmatic verification.
+Email verification uses single-use tokens with a 24-hour TTL. `GET /auth/verify-email?token=...` performs verification server-side and redirects the browser to a frontend landing page carrying `?status=success|expired|invalid` (one-click flow). `POST /auth/verify-email` remains available for programmatic verification, and `POST /auth/resend-verification` (rate-limited under `strictAuth`) invalidates any unconsumed verification tokens for an unverified account, issues a fresh token, and sends a new verification link while returning a generic anti-enumeration response regardless of whether the email exists or is already verified.
 
 #### Scenario: One-click verification from a mail client
 
@@ -47,6 +47,11 @@ Email verification uses single-use tokens with a 24-hour TTL. `GET /auth/verify-
 
 - **WHEN** the verification token is expired, already used, or malformed
 - **THEN** the user is redirected with `?status=expired` or `?status=invalid` respectively and the email remains unverified.
+
+#### Scenario: Resending a verification link
+
+- **WHEN** a client posts an email to `POST /auth/resend-verification`
+- **THEN** unverified accounts have prior verification tokens deleted and receive a new 24-hour token via email, while verified or unknown emails trigger no mail and receive the same generic response.
 
 ### Requirement: Password Reset Flow
 
@@ -66,3 +71,32 @@ Protected routes MUST apply the `JwtAuthGuard`, and the authenticated principal 
 - **THEN** the guard resolves the session and the controller returns the `ActiveUser` payload.
 - **WHEN** the token is missing, invalid, or expired
 - **THEN** the request is rejected with `401 Unauthorized`.
+
+### Requirement: Shared Client Transport Implements The Declared Token Model
+
+Both clients SHALL implement the per-platform token model declared by this capability through the shared transport contract. The transport SHALL obtain credentials from an injected token provider and SHALL NOT implement token storage itself. The access token SHALL remain in memory on both platforms. The refresh token SHALL live in the platform-appropriate store — an HttpOnly cookie on web and `expo-secure-store` on mobile — and SHALL never be readable by application code on web or written to general-purpose storage on mobile.
+
+#### Scenario: Mobile restores the session on bootstrap
+
+- **WHEN** the mobile application starts with a valid stored refresh token
+- **THEN** it obtains a fresh access token through `POST /auth/refresh`, marks the session authenticated, and keeps the refresh token in secure storage only
+
+#### Scenario: Mobile rotates instead of logging out
+
+- **WHEN** a mobile request fails with `401` because the access token expired
+- **THEN** the transport asks its token provider to refresh once, retries the original request, and only logs the user out if the refresh is rejected
+
+#### Scenario: The client platform is declared
+
+- **WHEN** either client calls an authentication endpoint
+- **THEN** it sends `x-client-platform` with its own value (`web` or `mobile`) so the API applies the matching token delivery mechanism
+
+#### Scenario: Access token never persists
+
+- **WHEN** either client stores or restores session state
+- **THEN** the access token exists only in memory and no general-purpose storage holds it
+
+#### Scenario: Refresh is attempted once per failure
+
+- **WHEN** several requests fail with `401` concurrently
+- **THEN** the transport performs a single refresh and retries them, rather than issuing one refresh per failed request

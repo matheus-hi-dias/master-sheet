@@ -32,6 +32,12 @@
       "import": "./dist/graph.js",
       "require": "./dist/graph.js",
       "default": "./dist/graph.js"
+    },
+    "./structure-editor": {
+      "types": "./dist/structure-editor.d.ts",
+      "import": "./dist/structure-editor.js",
+      "require": "./dist/structure-editor.js",
+      "default": "./dist/structure-editor.js"
     }
   },
   "scripts": {

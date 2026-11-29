@@ -1,5 +1,6 @@
 import {
   MAX_REPEATER_DEPTH,
+  NUMERIC_FIELD_TYPES,
   collectFields,
   issue,
   templateStructureSchema,
@@ -16,7 +17,7 @@ import {
 } from './formula';
 import { detectCycles } from './graph';
 
-const NUMERIC_FIELD_TYPES = new Set(['number', 'dots', 'checkbox']);
+const NUMERIC_TYPE_SET = new Set(NUMERIC_FIELD_TYPES);
 
 interface LocatedField {
   field: FieldDefinition;
@@ -210,7 +211,7 @@ export function validateTemplateStructure(
         continue;
       }
 
-      if (!NUMERIC_FIELD_TYPES.has(target.type)) {
+      if (!NUMERIC_TYPE_SET.has(target.type)) {
         issues.push(
           issue(
             'FORMULA_NON_NUMERIC_DEPENDENCY',

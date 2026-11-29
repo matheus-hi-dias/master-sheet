@@ -19,7 +19,7 @@ import { Input } from '../../../components/ui/Input';
 import { Tag } from '@master-sheet/ui/tag';
 import { TemplateCard, type TemplateData } from '../components/TemplateCard';
 import { TemplateDetailDrawer } from '../components/TemplateDetailDrawer';
-import { fetchTemplates } from '../services/templatesApi';
+import { apiClient } from '../../../lib/apiClient';
 import { DEFAULT_SYSTEMS, SYSTEM_LABELS } from '@master-sheet/contracts';
 import type { TemplateSummary } from '../types/templates';
 import { useDebounce } from '../hooks/useDebounce';
@@ -74,7 +74,7 @@ export function TemplatesHub() {
       { scope, search: debouncedSearch, system, tags: selectedTags, page },
     ],
     queryFn: () =>
-      fetchTemplates({
+      apiClient.templates.list({
         scope,
         search: debouncedSearch || undefined,
         system: system || undefined,

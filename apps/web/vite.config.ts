@@ -10,6 +10,7 @@ export default defineConfig({
   },
   optimizeDeps: {
     include: [
+      '@master-sheet/api-client',
       '@master-sheet/contracts',
       '@master-sheet/contracts/defaults',
       '@master-sheet/contracts/schemas',
@@ -21,7 +22,10 @@ export default defineConfig({
   },
   build: {
     commonjsOptions: {
-      include: [/node_modules/, /packages[\\/](contracts|sheet-engine)[\\/]/],
+      include: [
+        /node_modules/,
+        /packages[\\/](contracts|sheet-engine|api-client)[\\/]/,
+      ],
     },
   },
 });

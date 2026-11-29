@@ -19,13 +19,13 @@
     "testTimeout": 15000
   },
   "dependencies": {
+    "@master-sheet/api-client": "workspace:*",
     "@master-sheet/contracts": "workspace:*",
     "@master-sheet/design-tokens": "workspace:*",
     "@master-sheet/sheet-engine": "workspace:*",
     "@master-sheet/ui": "workspace:*",
     "@react-navigation/native": "^7.3.14",
     "@tanstack/react-query": "^5.62.0",
-    "axios": "^1.17.0",
     "expo": "~55.0.28",
     "expo-constants": "~55.0.17",
     "expo-font": "~55.0.8",

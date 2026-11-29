@@ -18,7 +18,7 @@ import {
   buildItemDefaults,
   structureDefaultValues,
 } from '@master-sheet/contracts';
-import { fetchTemplateDetail } from '../services/templatesApi';
+import { apiClient } from '../../../lib/apiClient';
 import { SYSTEM_LABELS } from '@master-sheet/contracts';
 import type { TemplateSummary } from '../types/templates';
 import { useForkTemplate } from '../hooks/useForkTemplate';
@@ -36,7 +36,7 @@ export function TemplateDetailDrawer({
 
   const { data: detail } = useQuery({
     queryKey: ['template-detail', template.id],
-    queryFn: () => fetchTemplateDetail(template.id),
+    queryFn: () => apiClient.templates.detail(template.id),
     initialData: template,
   });
 

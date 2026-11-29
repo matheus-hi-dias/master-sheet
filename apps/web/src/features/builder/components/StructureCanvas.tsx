@@ -8,9 +8,18 @@ import {
 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import type { FormulaContext } from '@master-sheet/sheet-engine/formula';
-import type { FieldDefinition, FieldType } from '@master-sheet/contracts';
+import {
+  FIELD_TYPE_CODES,
+  fieldTypeMessageKey,
+  type FieldDefinition,
+  type FieldType,
+} from '@master-sheet/contracts';
 import type { Builder } from '../hooks/useBuilder';
-import type { DepCandidate } from '../lib/structureOps';
+import {
+  createField,
+  type DepCandidate,
+} from '@master-sheet/sheet-engine/structure-editor';
+import { translate } from '../../../lib/i18n/pt-BR';
 import { FieldConfigForm } from './FieldConfigForm';
 
 interface StructureCanvasProps {
@@ -20,17 +29,6 @@ interface StructureCanvasProps {
   labelById?: Record<string, string>;
   previewContext?: FormulaContext;
 }
-
-const FIELD_TYPES: FieldType[] = [
-  'number',
-  'text',
-  'textarea',
-  'dots',
-  'select',
-  'checkbox',
-  'formula',
-  'repeater',
-];
 
 function iconButton(
   title: string,
@@ -75,8 +73,11 @@ export function StructureCanvas({
 
   const onChangeType = (field: FieldDefinition, type: FieldType) => {
     if (field.type === type) return;
-    const created = createFieldFor(field, type);
-    builder.handleReplaceField(created);
+    builder.handleReplaceField({
+      ...createField(type),
+      id: field.id,
+      label: field.label,
+    });
   };
 
   return (
@@ -243,7 +244,7 @@ export function StructureCanvas({
                               : 'text-text-muted',
                         )}
                       >
-                        {field.type}
+                        {translate(fieldTypeMessageKey(field.type))}
                       </span>
                       <span className="text-[12px] text-text-main truncate flex-1">
                         {field.label || field.id}
@@ -282,9 +283,9 @@ export function StructureCanvas({
                       <option value="text" disabled>
                         Choose field type…
                       </option>
-                      {FIELD_TYPES.map((type) => (
+                      {FIELD_TYPE_CODES.map((type) => (
                         <option key={type} value={type}>
-                          Add {type} field
+                          Add {translate(fieldTypeMessageKey(type))} field
                         </option>
                       ))}
                     </select>
@@ -317,9 +318,9 @@ export function StructureCanvas({
               }
               className="ml-auto bg-bg-panel border border-border rounded px-2 py-1 text-[11px] text-gold outline-none cursor-pointer"
             >
-              {FIELD_TYPES.map((type) => (
+              {FIELD_TYPE_CODES.map((type) => (
                 <option key={type} value={type}>
-                  {type}
+                  {translate(fieldTypeMessageKey(type))}
                 </option>
               ))}
             </select>
@@ -365,47 +366,4 @@ export function StructureCanvas({
       </section>
     </div>
   );
-}
-
-function createFieldFor(
-  source: FieldDefinition,
-  type: FieldType,
-): FieldDefinition {
-  switch (type) {
-    case 'number':
-      return { type, id: source.id, label: source.label, defaultValue: 0 };
-    case 'text':
-    case 'textarea':
-      return { type, id: source.id, label: source.label };
-    case 'dots':
-      return {
-        type,
-        id: source.id,
-        label: source.label,
-        maxDots: 5,
-        defaultValue: 0,
-      };
-    case 'select':
-      return {
-        type,
-        id: source.id,
-        label: source.label,
-        options: [
-          { label: 'Option A', value: 'a' },
-          { label: 'Option B', value: 'b' },
-        ],
-      };
-    case 'checkbox':
-      return { type, id: source.id, label: source.label, defaultValue: false };
-    case 'formula':
-      return {
-        type,
-        id: source.id,
-        label: source.label,
-        expression: '0',
-        dependencies: [],
-      };
-    case 'repeater':
-      return { type, id: source.id, label: source.label, itemSchema: [] };
-  }
 }

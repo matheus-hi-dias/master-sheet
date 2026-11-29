@@ -23,14 +23,16 @@ import {
   dependencyCandidates,
   fieldLabelMap,
   type DepCandidate,
-} from '../lib/builder/structureOps';
-import { structureDefaultValues, toNumber } from '@master-sheet/contracts';
+} from '@master-sheet/sheet-engine/structure-editor';
 import {
-  createTemplate,
-  fetchTemplateDetail,
-  updateTemplate,
-} from '../services/templates';
-import type { TemplateSummary, FieldType } from '../types/template';
+  FIELD_TYPE_CODES,
+  fieldTypeMessageKey,
+  structureDefaultValues,
+  toNumber,
+} from '@master-sheet/contracts';
+import { formatApiError, translate } from '../lib/i18n/pt-BR';
+import { apiClient } from '../lib/apiClient';
+import type { TemplateSummary } from '../types/template';
 import { MetaEditor } from '../components/builder/MetaEditor';
 import { BuilderRow, AddRow } from '../components/builder/BuilderRow';
 import { FieldInspectorSheet } from '../components/builder/FieldInspectorSheet';
@@ -49,17 +51,6 @@ interface InspectorTarget {
   fieldId: string;
 }
 
-const TYPE_ACTION_LABELS: Record<FieldType, string> = {
-  number: 'number',
-  text: 'text',
-  textarea: 'textarea',
-  dots: 'dots',
-  select: 'select',
-  checkbox: 'checkbox',
-  formula: 'formula',
-  repeater: 'repeater',
-};
-
 function draftFromTemplate(template: TemplateSummary): BuilderDraft {
   return {
     name: template.name,
@@ -69,16 +60,6 @@ function draftFromTemplate(template: TemplateSummary): BuilderDraft {
     tags: template.tags.map((tag) => tag.name),
     structure: template.structure,
   };
-}
-
-function extractTemplateError(err: unknown): string {
-  const error = err as {
-    response?: { data?: { message?: string | string[] } };
-  };
-  const message = error?.response?.data?.message;
-  if (Array.isArray(message)) return message.join(' · ');
-  if (typeof message === 'string' && message.length > 0) return message;
-  return 'Não foi possível salvar o modelo. Tente novamente.';
 }
 
 export default function BuilderScreen() {
@@ -99,7 +80,8 @@ export default function BuilderScreen() {
 
   useEffect(() => {
     if (editingId) {
-      fetchTemplateDetail(editingId)
+      apiClient.templates
+        .detail(editingId)
         .then((template) => setInitial(draftFromTemplate(template)))
         .catch(() =>
           setToast({
@@ -195,14 +177,20 @@ export default function BuilderScreen() {
 
     try {
       if (editingId) {
-        await updateTemplate(editingId, payload);
+        await apiClient.templates.update(editingId, payload);
       } else {
-        await createTemplate(payload);
+        await apiClient.templates.create(payload);
       }
       showToast({ type: 'ok', text: 'Modelo salvo com sucesso!' });
       toastTimer.current = setTimeout(() => router.back(), 700);
     } catch (error) {
-      showToast({ type: 'error', text: extractTemplateError(error) });
+      showToast({
+        type: 'error',
+        text: formatApiError(
+          error,
+          'Não foi possível salvar o modelo. Tente novamente.',
+        ),
+      });
     } finally {
       setSaving(false);
     }
@@ -510,7 +498,7 @@ function FieldsLevel({
           <BuilderRow
             key={field.id}
             onPress={() => onOpenInspector(field.id)}
-            subtitle={field.type}
+            subtitle={translate(fieldTypeMessageKey(field.type))}
             onUp={() =>
               builder.handleMoveField(tabId, section.id, field.id, -1)
             }
@@ -527,7 +515,7 @@ function FieldsLevel({
                 className="text-text-main font-body text-sm"
                 numberOfLines={1}
               >
-                {field.label || field.type}
+                {field.label || translate(fieldTypeMessageKey(field.type))}
               </Text>
             }
           />
@@ -538,7 +526,7 @@ function FieldsLevel({
         Adicionar campo
       </Text>
       <View className="flex-row flex-wrap" style={{ gap: 8 }}>
-        {(Object.keys(TYPE_ACTION_LABELS) as FieldType[]).map((type) => (
+        {FIELD_TYPE_CODES.map((type) => (
           <Pressable
             key={type}
             onPress={() => {
@@ -548,7 +536,7 @@ function FieldsLevel({
             className="px-3 py-1.5 rounded-full border border-gold/60 bg-gold/10 active:bg-gold/20"
           >
             <Text className="text-[10px] font-bold uppercase tracking-wider text-gold">
-              {TYPE_ACTION_LABELS[type]}
+              {translate(fieldTypeMessageKey(type))}
             </Text>
           </Pressable>
         ))}

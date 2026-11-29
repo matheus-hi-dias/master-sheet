@@ -1,3 +1,7 @@
+import type { ClientPlatform } from '@master-sheet/contracts';
+
+export type { ClientPlatform };
+
 export interface JwtPayload {
   sub: string;
   email: string;
@@ -12,8 +16,6 @@ export interface ActiveUser {
   email: string;
   jti: string;
 }
-
-export type ClientPlatform = 'web' | 'mobile';
 
 export interface AuthUserSummary {
   id: string;

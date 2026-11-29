@@ -22,10 +22,13 @@ import {
   Pencil,
   Plus,
 } from 'lucide-react-native';
-import { api } from '../../services/api';
+import { apiClient } from '../../lib/apiClient';
 import { SHEETS_ENABLED } from '../../services/featureFlags';
-import { fetchTemplates } from '../../services/templates';
-import { DEFAULT_SYSTEMS, SYSTEM_LABELS } from '../../types/template';
+import {
+  DEFAULT_SYSTEMS,
+  SYSTEM_LABELS,
+  totalFields,
+} from '@master-sheet/contracts';
 import type { TemplateSummary } from '../../types/template';
 import { TemplatePreviewBottomSheet } from '../../components/TemplatePreviewBottomSheet';
 import { Tag } from '@master-sheet/ui/tag';
@@ -81,7 +84,7 @@ export default function TemplatesScreen() {
     ],
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
-      fetchTemplates({
+      apiClient.templates.list({
         search: debouncedSearch || undefined,
         system: activeSystem || undefined,
         scope,
@@ -100,12 +103,18 @@ export default function TemplatesScreen() {
         throw new Error('Sheet creation is not available yet');
       }
 
-      const response = await api.post('/sheets', {
-        templateId: tmpl.id,
-        name: `Ficha de ${tmpl.name}`,
-        data: {},
+      return apiClient.request<{
+        id: string;
+        templateId?: string;
+        template?: { id: string };
+      }>('/sheets', {
+        method: 'POST',
+        body: {
+          templateId: tmpl.id,
+          name: `Ficha de ${tmpl.name}`,
+          data: {},
+        },
       });
-      return response.data;
     },
     onSuccess: (data) => {
       setPreviewTemplate(null);
@@ -136,11 +145,7 @@ export default function TemplatesScreen() {
   const renderTemplateCard = ({ item }: { item: TemplateSummary }) => {
     const isOfficial = item.isOfficial || item.author?.name === 'Master-Sheet';
     const systemLabel = SYSTEM_LABELS[item.system] ?? item.system;
-    const fieldCount = item.structure.tabs.reduce(
-      (sum, tab) =>
-        sum + tab.sections.reduce((acc, s) => acc + s.fields.length, 0),
-      0,
-    );
+    const fieldCount = totalFields(item.structure);
 
     return (
       <Pressable

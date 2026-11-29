@@ -13,11 +13,16 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { api } from '@/services/api';
-import { fetchTemplateDetail } from '@/services/templates';
+import { apiClient } from '@/lib/apiClient';
 import { Dices, AlertTriangle, X } from 'lucide-react-native';
 import type { TemplateStructure } from '@/types/template';
-import { structureDefaultValues, toNumber } from '@master-sheet/contracts';
+import {
+  NUMERIC_FIELD_TYPES,
+  issueMessageKey,
+  structureDefaultValues,
+  toNumber,
+} from '@master-sheet/contracts';
+import { formatApiError, translate } from '@/lib/i18n/pt-BR';
 import { evaluateFormula } from '@master-sheet/sheet-engine/formula';
 import { validateSheetData } from '@master-sheet/sheet-engine/validation';
 import { DynamicSheetRenderer } from '@/components/sheet/DynamicSheetRenderer';
@@ -46,7 +51,6 @@ function collectDiceAttributes(
   if (!structure) return [];
 
   const attributes: DiceAttribute[] = [];
-  const numericTypes = new Set(['number', 'dots', 'checkbox']);
 
   for (const tab of structure.tabs) {
     for (const section of tab.sections) {
@@ -74,7 +78,7 @@ function collectDiceAttributes(
           continue;
         }
 
-        if (numericTypes.has(field.type)) {
+        if (NUMERIC_FIELD_TYPES.includes(field.type)) {
           attributes.push({
             id: field.id,
             label: field.label,
@@ -117,7 +121,7 @@ export default function SheetViewScreen() {
 
         if (templateId) {
           try {
-            const detail = await fetchTemplateDetail(String(templateId));
+            const detail = await apiClient.templates.detail(String(templateId));
             tmplName = detail.name;
             structure = detail.structure;
           } catch {
@@ -132,8 +136,7 @@ export default function SheetViewScreen() {
           template: { name: tmplName, structure },
         };
       }
-      const response = await api.get(`/sheets/${id}`);
-      return response.data;
+      return apiClient.request<SheetData>(`/sheets/${id}`);
     },
   });
 
@@ -167,8 +170,10 @@ export default function SheetViewScreen() {
   const updateSheetMutation = useMutation({
     mutationFn: async (newData: Record<string, unknown>) => {
       if (isMock) return newData;
-      const response = await api.patch(`/sheets/${id}`, { data: newData });
-      return response.data;
+      return apiClient.request<Record<string, unknown>>(`/sheets/${id}`, {
+        method: 'PATCH',
+        body: { data: newData },
+      });
     },
     onMutate: async (newData) => {
       setSaveStatus('saving');
@@ -191,9 +196,7 @@ export default function SheetViewScreen() {
     onError: (err, _newData, context) => {
       setSaveStatus('error');
       setSaveError(
-        err instanceof Error
-          ? err.message
-          : 'Não foi possível salvar as últimas alterações.',
+        formatApiError(err, 'Não foi possível salvar as últimas alterações.'),
       );
       if (context?.previousSheet) {
         queryClient.setQueryData(['sheet', id], context.previousSheet);
@@ -210,7 +213,11 @@ export default function SheetViewScreen() {
 
       if (!validation.ok) {
         setSaveStatus('error');
-        setSaveError(validation.issues.map((item) => item.message).join('\n'));
+        setSaveError(
+          validation.issues
+            .map((item) => translate(issueMessageKey(item.code)))
+            .join('\n'),
+        );
         return;
       }
     }

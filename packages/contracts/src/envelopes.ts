@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { apiValidationIssueSchema } from './api-errors';
 import { sheetDataSchema, tagSchema } from './sheet';
 import { templateStructureSchema } from './template';
 
@@ -86,6 +87,67 @@ export const authSessionResponseSchema = z.object({
 
 export type AuthSessionResponse = z.infer<typeof authSessionResponseSchema>;
 
+export const clientPlatformSchema = z.enum(['web', 'mobile']);
+
+export type ClientPlatform = z.infer<typeof clientPlatformSchema>;
+
+export const loginPayloadSchema = z.object({
+  email: z.string(),
+  password: z.string(),
+});
+
+export type LoginPayload = z.infer<typeof loginPayloadSchema>;
+
+export const registerPayloadSchema = z.object({
+  name: z.string(),
+  email: z.string(),
+  password: z.string(),
+});
+
+export type RegisterPayload = z.infer<typeof registerPayloadSchema>;
+
+export const refreshPayloadSchema = z.object({
+  refreshToken: z.string().optional(),
+});
+
+export type RefreshPayload = z.infer<typeof refreshPayloadSchema>;
+
+export const logoutPayloadSchema = z.object({
+  refreshToken: z.string().optional(),
+});
+
+export type LogoutPayload = z.infer<typeof logoutPayloadSchema>;
+
+export const resendVerificationPayloadSchema = z.object({
+  email: z.string(),
+});
+
+export type ResendVerificationPayload = z.infer<
+  typeof resendVerificationPayloadSchema
+>;
+
+export const verifyEmailPayloadSchema = z.object({
+  token: z.string(),
+});
+
+export type VerifyEmailPayload = z.infer<typeof verifyEmailPayloadSchema>;
+
+export const authRegisterResponseSchema = z.object({
+  user: authUserResponseSchema,
+  email_verification_required: z.boolean().optional(),
+  verification_token: z.string().optional(),
+});
+
+export type AuthRegisterResponse = z.infer<typeof authRegisterResponseSchema>;
+
+export const activeUserResponseSchema = z.object({
+  userId: z.string(),
+  email: z.string(),
+  jti: z.string().optional(),
+});
+
+export type ActiveUserResponse = z.infer<typeof activeUserResponseSchema>;
+
 export const messageResponseSchema = z.object({
   message: z.string(),
   status: z.string().optional(),
@@ -97,15 +159,7 @@ export const apiErrorEnvelopeSchema = z.object({
   statusCode: z.number().int().optional(),
   message: z.union([z.string(), z.array(z.string())]),
   error: z.string().optional(),
-  issues: z
-    .array(
-      z.object({
-        code: z.string(),
-        path: z.array(z.union([z.string(), z.number()])),
-        message: z.string(),
-      }),
-    )
-    .optional(),
+  issues: z.array(apiValidationIssueSchema).optional(),
 });
 
 export type ApiErrorEnvelope = z.infer<typeof apiErrorEnvelopeSchema>;

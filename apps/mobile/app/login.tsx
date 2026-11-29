@@ -15,8 +15,12 @@ import { Button } from '@master-sheet/ui/button';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Swords, Scroll } from 'lucide-react-native';
 import { useMutation } from '@tanstack/react-query';
-import type { AuthSessionResponse } from '@master-sheet/contracts';
-import { api, getApiErrorMessage } from '../services/api';
+import {
+  passwordMessageKey,
+  passwordPolicySchema,
+} from '@master-sheet/contracts';
+import { formatApiError, translate } from '@/lib/i18n/pt-BR';
+import { apiClient } from '../lib/apiClient';
 import { useAuth } from '../context/AuthContext';
 import { colors } from '@/lib/colors';
 
@@ -35,38 +39,22 @@ export default function Login() {
   const { login } = useAuth();
   const passwordRef = useRef<TextInput>(null);
 
-  const loginMutation = useMutation<AuthSessionResponse, Error, void>({
-    mutationFn: async () => {
-      const response = await api.post<AuthSessionResponse>('/auth/login', {
-        email,
-        password,
-      });
-      return response.data;
-    },
-    onSuccess: async (data) => {
-      if (data?.access_token) {
-        await login(data.access_token);
-      }
-    },
+  const loginMutation = useMutation<void, Error, void>({
+    mutationFn: () => login(email, password),
     onError: (error) => {
       setApiError(
-        getApiErrorMessage(
-          error,
-          'Verifique suas credenciais e tente novamente.',
-        ),
+        formatApiError(error, 'Verifique suas credenciais e tente novamente.'),
       );
     },
   });
 
   const registerMutation = useMutation<unknown, Error, void>({
-    mutationFn: async () => {
-      const response = await api.post('/auth/register', {
+    mutationFn: () =>
+      apiClient.auth.register({
         name,
         email,
         password,
-      });
-      return response.data;
-    },
+      }),
     onSuccess: async () => {
       setTab('login');
       setApiError(null);
@@ -74,7 +62,7 @@ export default function Login() {
     },
     onError: (error) => {
       setApiError(
-        getApiErrorMessage(
+        formatApiError(
           error,
           'Não foi possível criar a conta. Tente novamente.',
         ),
@@ -90,14 +78,21 @@ export default function Login() {
     if (!email.trim()) {
       newErrors.email = 'E-mail é obrigatório';
     }
-    if (!password) {
-      newErrors.password = 'Senha é obrigatória';
-    }
 
     if (tab === 'register') {
       if (!name.trim()) {
         newErrors.name = 'Nome é obrigatório';
       }
+
+      const passwordCheck = passwordPolicySchema.safeParse(password);
+      if (!passwordCheck.success) {
+        const firstIssue = passwordCheck.error.issues[0];
+        newErrors.password = firstIssue
+          ? translate(firstIssue.message)
+          : translate(passwordMessageKey('MIN_LENGTH'));
+      }
+    } else if (!password) {
+      newErrors.password = 'Senha é obrigatória';
     }
 
     if (Object.keys(newErrors).length > 0) {

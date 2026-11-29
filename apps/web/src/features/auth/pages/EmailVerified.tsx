@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
-import { api } from '../../../services/api';
+import { apiClient } from '../../../lib/apiClient';
 import { Button } from '@master-sheet/ui/button';
 
 function useQuery() {
@@ -28,7 +28,7 @@ export function EmailVerified() {
     }
 
     try {
-      await api.auth.resendVerification({ email: email.trim() });
+      await apiClient.auth.resendVerification({ email: email.trim() });
       toast.success('Link de verificação reenviado!');
     } catch {
       toast.error('Erro ao reenviar o link');

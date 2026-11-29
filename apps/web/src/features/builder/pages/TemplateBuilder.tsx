@@ -5,11 +5,7 @@ import { toast } from 'sonner';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 
 import { Button } from '@master-sheet/ui/button';
-import {
-  createTemplate,
-  fetchTemplateDetail,
-  updateTemplate,
-} from '../../templates/services/templatesApi';
+import { apiClient } from '../../../lib/apiClient';
 import type { TemplateStructure } from '@master-sheet/contracts';
 import { BuilderHeader } from '../components/BuilderHeader';
 import { BuilderPreview } from '../components/BuilderPreview';
@@ -20,8 +16,12 @@ import {
   fieldLabelMap,
   dependencyCandidates,
   validateStructure,
-} from '../lib/structureOps';
-import { structureDefaultValues } from '@master-sheet/contracts';
+} from '@master-sheet/sheet-engine/structure-editor';
+import {
+  issueMessageKey,
+  structureDefaultValues,
+} from '@master-sheet/contracts';
+import { formatApiError, translate } from '../../../lib/i18n/pt-BR';
 
 export function TemplateBuilder() {
   const navigate = useNavigate();
@@ -31,7 +31,7 @@ export function TemplateBuilder() {
   const detailQuery = useQuery({
     enabled: editMode,
     queryKey: ['template', id],
-    queryFn: () => fetchTemplateDetail(id!),
+    queryFn: () => apiClient.templates.detail(id!),
   });
 
   const builder = useBuilder();
@@ -77,7 +77,10 @@ export function TemplateBuilder() {
   }, [builder.draft.structure, candidates]);
 
   const errors = useMemo(
-    () => validateStructure(builder.draft.structure),
+    () =>
+      validateStructure(builder.draft.structure).map((issue) =>
+        translate(issueMessageKey(issue.code)),
+      ),
     [builder.draft.structure],
   );
 
@@ -115,15 +118,15 @@ export function TemplateBuilder() {
         tags: tags.length > 0 ? tags : undefined,
       };
       return editMode && id
-        ? updateTemplate(id, payload)
-        : createTemplate(payload);
+        ? apiClient.templates.update(id, payload)
+        : apiClient.templates.create(payload);
     },
     onSuccess: () => {
       toast.success(editMode ? 'Template updated' : 'Template created');
       navigate('/templates?tab=mine');
     },
-    onError: () => {
-      toast.error('Could not save the template');
+    onError: (error: unknown) => {
+      toast.error(formatApiError(error, 'Could not save the template'));
     },
   });
 

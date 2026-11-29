@@ -1,5 +1,6 @@
-import { IsEmail, IsString, MinLength, Matches } from 'class-validator';
+import { IsEmail, IsString, Matches } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { PASSWORD_POLICY_PATTERN } from '@master-sheet/contracts';
 
 export class RegisterDto {
   @ApiProperty({
@@ -15,10 +16,10 @@ export class RegisterDto {
     example: 'Password123!',
   })
   @IsString()
-  @MinLength(8, { message: 'Password must be at least 8 characters long' })
-  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).{8,}$/, {
+  @Matches(PASSWORD_POLICY_PATTERN, {
     message:
       'Password must be at least 8 characters long and include lowercase, uppercase, number, and special character',
+    context: { passwordPolicy: true },
   })
   password!: string;
 

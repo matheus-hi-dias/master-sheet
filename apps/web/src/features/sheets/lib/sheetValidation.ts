@@ -1,6 +1,10 @@
 import type { FieldErrors, Resolver } from 'react-hook-form';
-import type { TemplateStructure } from '@master-sheet/contracts';
+import {
+  issueMessageKey,
+  type TemplateStructure,
+} from '@master-sheet/contracts';
 import { validateSheetData } from '@master-sheet/sheet-engine/validation';
+import { translate } from '../../../lib/i18n/pt-BR';
 import type { SheetFormValues } from '../types/sheet.types';
 
 type ErrorTree = Record<string, unknown>;
@@ -19,13 +23,14 @@ export function createSheetResolver(
 
     for (const item of result.issues) {
       let node = errors;
+      const message = translate(issueMessageKey(item.code));
 
       item.path.forEach((part, index) => {
         const key = String(part);
         const last = index === item.path.length - 1;
 
         if (last) {
-          node[key] = { type: item.code, message: item.message };
+          node[key] = { type: item.code, message };
           return;
         }
 

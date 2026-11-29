@@ -1,0 +1,239 @@
+{
+  "minTokens": 40,
+  "minLines": 5,
+  "expectedCount": 29,
+  "clones": [
+    {
+      "id": "6c5fb4eb24fb",
+      "firstFile": "apps/api/src/auth/auth.controller.ts",
+      "secondFile": "apps/api/src/auth/auth.controller.ts",
+      "lines": 20,
+      "tokens": 69,
+      "reason": "Controller cookie/session response boilerplate shared across login and refresh endpoints with distinct DTO and service calls."
+    },
+    {
+      "id": "2ea1b146c78c",
+      "firstFile": "apps/api/src/auth/auth.controller.ts",
+      "secondFile": "apps/api/src/auth/auth.controller.ts",
+      "lines": 6,
+      "tokens": 41,
+      "reason": "NestJS route handler parameter decorator list shared by login and register endpoints."
+    },
+    {
+      "id": "4fbe9ea494ba",
+      "firstFile": "apps/api/src/auth/auth.controller.ts",
+      "secondFile": "apps/api/src/auth/auth.controller.ts",
+      "lines": 6,
+      "tokens": 41,
+      "reason": "NestJS route handler parameter decorator list shared by refresh and logout endpoints."
+    },
+    {
+      "id": "63f8fc59a0d3",
+      "firstFile": "apps/api/src/auth/guards/owner.guard.ts",
+      "secondFile": "apps/api/src/auth/guards/template-access.guard.ts",
+      "lines": 10,
+      "tokens": 57,
+      "reason": "Guard request extraction and template lookup boilerplate; authorization policy diverges immediately afterward (strict owner vs public-or-owner)."
+    },
+    {
+      "id": "15412cd0714c",
+      "firstFile": "apps/api/src/auth/guards/owner.guard.ts",
+      "secondFile": "apps/api/src/auth/guards/template-access.guard.ts",
+      "lines": 7,
+      "tokens": 43,
+      "reason": "NestJS Injectable constructor boilerplate injecting PrismaService in both guards."
+    },
+    {
+      "id": "2b5b253c80c6",
+      "firstFile": "apps/api/src/templates/templates.service.ts",
+      "secondFile": "apps/api/src/templates/templates.service.ts",
+      "lines": 13,
+      "tokens": 42,
+      "reason": "Prisma template create/update include and tag connectOrCreate projection in the same service."
+    },
+    {
+      "id": "b6a71ee65c0b",
+      "firstFile": "apps/api/src/templates/templates.service.ts",
+      "secondFile": "apps/api/src/templates/templates.service.ts",
+      "lines": 7,
+      "tokens": 43,
+      "reason": "Tag normalization and connectOrCreate mapping shared across template create and update mutations."
+    },
+    {
+      "id": "ec8de94f58ed",
+      "firstFile": "apps/mobile/app/(tabs)/index.tsx",
+      "secondFile": "apps/mobile/app/(tabs)/templates.tsx",
+      "lines": 12,
+      "tokens": 64,
+      "reason": "React Native loading spinner JSX block across mobile tab screens."
+    },
+    {
+      "id": "2f042d30c6e5",
+      "firstFile": "apps/mobile/app/auth/verify-email.tsx",
+      "secondFile": "apps/mobile/app/email-verified.tsx",
+      "lines": 10,
+      "tokens": 48,
+      "reason": "Mobile email verification error/back-to-login UI block shared by two route entry points."
+    },
+    {
+      "id": "b6ed393ba8f4",
+      "firstFile": "apps/mobile/app/builder.tsx",
+      "secondFile": "apps/web/src/features/builder/pages/TemplateBuilder.tsx",
+      "lines": 12,
+      "tokens": 72,
+      "reason": "Memoized builder preview context setup delegating domain work to @master-sheet/sheet-engine and @master-sheet/contracts."
+    },
+    {
+      "id": "7027fc0be21f",
+      "firstFile": "apps/mobile/components/builder/FieldInspectorSheet.tsx",
+      "secondFile": "apps/web/src/features/builder/components/FieldConfigForm.tsx",
+      "lines": 13,
+      "tokens": 113,
+      "reason": "Builder UI formula dependency validation check comparing candidate ids before rendering platform-specific warning controls."
+    },
+    {
+      "id": "ae22d66d9847",
+      "firstFile": "apps/mobile/components/builder/FieldInspectorSheet.tsx",
+      "secondFile": "apps/web/src/features/builder/components/FieldConfigForm.tsx",
+      "lines": 6,
+      "tokens": 46,
+      "reason": "Select-option append handler wiring inside platform-specific builder field forms."
+    },
+    {
+      "id": "d1c121be9884",
+      "firstFile": "apps/mobile/components/builder/PreviewModal.tsx",
+      "secondFile": "apps/mobile/components/TemplatePreviewBottomSheet.tsx",
+      "lines": 13,
+      "tokens": 45,
+      "reason": "Mobile preview modal shell wrapping different content (interactive draft preview vs read-only template summary)."
+    },
+    {
+      "id": "dfb19ecb9fca",
+      "firstFile": "apps/mobile/components/builder/PreviewModal.tsx",
+      "secondFile": "apps/web/src/features/templates/components/TemplateDetailDrawer.tsx",
+      "lines": 6,
+      "tokens": 45,
+      "reason": "Loop seeding preview defaults via structureDefaultValues across tabs/sections for platform-local state."
+    },
+    {
+      "id": "0c5b5aff8f0f",
+      "firstFile": "apps/mobile/components/sheet/DynamicSheetRenderer.tsx",
+      "secondFile": "apps/web/src/features/sheets/components/DynamicFormMapper.tsx",
+      "lines": 8,
+      "tokens": 40,
+      "reason": "Section column clamping header shared before diverging into React Native View vs DOM CSS Grid layout."
+    },
+    {
+      "id": "c8e081b7d83e",
+      "firstFile": "apps/mobile/components/sheet/FieldInput.tsx",
+      "secondFile": "apps/mobile/components/sheet/RepeaterList.tsx",
+      "lines": 21,
+      "tokens": 74,
+      "reason": "React Native select option pill list JSX rendered both at top-level FieldInput and inside RepeaterList item rows."
+    },
+    {
+      "id": "b0572ea7a313",
+      "firstFile": "apps/mobile/components/sheet/FieldInput.tsx",
+      "secondFile": "apps/mobile/components/sheet/RepeaterList.tsx",
+      "lines": 16,
+      "tokens": 65,
+      "reason": "React Native checkbox Pressable toggle JSX rendered at top-level FieldInput and inside RepeaterList item rows."
+    },
+    {
+      "id": "61f757d9e469",
+      "firstFile": "apps/mobile/components/sheet/FieldInput.tsx",
+      "secondFile": "apps/mobile/components/sheet/RepeaterList.tsx",
+      "lines": 12,
+      "tokens": 72,
+      "reason": "React Native FieldInput switch dispatch for number/dots/select matching top-level and repeater row field types."
+    },
+    {
+      "id": "521111b5eb10",
+      "firstFile": "apps/mobile/components/sheet/FieldInput.tsx",
+      "secondFile": "apps/mobile/components/sheet/RepeaterList.tsx",
+      "lines": 11,
+      "tokens": 44,
+      "reason": "React Native read-only formula badge View shared by top-level FieldInput and RepeaterList item rows."
+    },
+    {
+      "id": "afbb66e5c38c",
+      "firstFile": "apps/mobile/components/sheet/FieldInput.tsx",
+      "secondFile": "apps/mobile/components/sheet/RepeaterList.tsx",
+      "lines": 10,
+      "tokens": 48,
+      "reason": "FieldInputProps switch head for numeric field rendering in mobile sheet components."
+    },
+    {
+      "id": "019306c43873",
+      "firstFile": "apps/mobile/components/sheet/RepeaterList.tsx",
+      "secondFile": "apps/web/src/features/sheets/components/RepeaterField.tsx",
+      "lines": 8,
+      "tokens": 49,
+      "reason": "Repeater row formula evaluation wrapper passing row context into evaluateFormula from @master-sheet/sheet-engine."
+    },
+    {
+      "id": "bf130690566b",
+      "firstFile": "apps/mobile/hooks/useBuilder.ts",
+      "secondFile": "apps/web/src/features/builder/hooks/useBuilder.ts",
+      "lines": 22,
+      "tokens": 43,
+      "reason": "Import block from @master-sheet/sheet-engine/structure-editor in platform-tailored builder state hooks."
+    },
+    {
+      "id": "2688aa5e13f9",
+      "firstFile": "apps/mobile/hooks/useBuilder.ts",
+      "secondFile": "apps/web/src/features/builder/hooks/useBuilder.ts",
+      "lines": 18,
+      "tokens": 41,
+      "reason": "Builder hook return object surface; hook state/selection models intentionally differ between web and mobile."
+    },
+    {
+      "id": "641ab3705de5",
+      "firstFile": "apps/mobile/hooks/useBuilder.ts",
+      "secondFile": "apps/web/src/features/builder/hooks/useBuilder.ts",
+      "lines": 9,
+      "tokens": 47,
+      "reason": "Auto-id update guard delegating slugify/uniqueId/isAutoId to @master-sheet/sheet-engine inside app-local React state updater."
+    },
+    {
+      "id": "910a882d8b74",
+      "firstFile": "apps/mobile/hooks/useBuilder.ts",
+      "secondFile": "apps/web/src/features/builder/hooks/useBuilder.ts",
+      "lines": 9,
+      "tokens": 46,
+      "reason": "React setDraft callback wrapper for meta fields (tags shape differs: comma string on web vs array on mobile)."
+    },
+    {
+      "id": "c5aee72f2c49",
+      "firstFile": "apps/mobile/lib/i18n/pt-BR.ts",
+      "secondFile": "apps/web/src/lib/i18n/pt-BR.ts",
+      "lines": 56,
+      "tokens": 202,
+      "reason": "App-local pt-BR message catalog mapping shared MessageKey codes from @master-sheet/contracts; each app owns its locale catalog."
+    },
+    {
+      "id": "8ea0f4c227e1",
+      "firstFile": "apps/web/src/components/layout/BottomNav.tsx",
+      "secondFile": "apps/web/src/components/layout/Sidebar.tsx",
+      "lines": 7,
+      "tokens": 72,
+      "reason": "Active route matching reduction over NAV_LINKS shared by mobile-viewport BottomNav and desktop Sidebar."
+    },
+    {
+      "id": "00dd56b25cab",
+      "firstFile": "apps/web/src/features/builder/components/BuilderHeader.tsx",
+      "secondFile": "apps/web/src/features/templates/pages/TemplatesHub.tsx",
+      "lines": 7,
+      "tokens": 47,
+      "reason": "HTML <select> options list over DEFAULT_SYSTEMS and SYSTEM_LABELS in two web template views."
+    },
+    {
+      "id": "402c5bafff69",
+      "firstFile": "apps/web/src/features/sheets/components/FieldInput.tsx",
+      "secondFile": "apps/web/src/features/sheets/components/RepeaterField.tsx",
+      "lines": 11,
+      "tokens": 72,
+      "reason": "Web HTML <select> JSX rendered by React Hook Form FieldInput and RepeaterField item rows."
+    }
+  ]
+}

@@ -1,6 +1,10 @@
 import React from 'react';
 import { View, Text, TextInput, Pressable } from 'react-native';
-import { DEFAULT_SYSTEMS, SYSTEM_LABELS } from '../../types/template';
+import {
+  DEFAULT_SYSTEMS,
+  SYSTEM_LABELS,
+  totalFields,
+} from '@master-sheet/contracts';
 import type { BuilderDraft } from '../../hooks/useBuilder';
 import { colors } from '@/lib/colors';
 
@@ -25,12 +29,7 @@ export function MetaEditor({
     value: BuilderDraft[K],
   ) => void;
 }) {
-  const totalFields = draft.structure.tabs.reduce(
-    (sum, tab) =>
-      sum +
-      tab.sections.reduce((acc, section) => acc + section.fields.length, 0),
-    0,
-  );
+  const fieldCount = totalFields(draft.structure);
 
   return (
     <View className="bg-bg-panel border border-border rounded-card p-4 mb-4 gap-3">
@@ -40,7 +39,7 @@ export function MetaEditor({
         </Text>
         <View className="bg-bg-card border border-border px-2.5 py-1 rounded-full">
           <Text className="text-[9px] text-text-muted uppercase tracking-wider font-bold">
-            {draft.structure.tabs.length} abas · {totalFields} campos
+            {draft.structure.tabs.length} abas · {fieldCount} campos
           </Text>
         </View>
       </View>

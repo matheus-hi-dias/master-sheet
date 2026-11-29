@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
+    "@master-sheet/api-client": "workspace:*",
     "@master-sheet/contracts": "workspace:*",
     "@master-sheet/design-tokens": "workspace:*",
     "@master-sheet/sheet-engine": "workspace:*",

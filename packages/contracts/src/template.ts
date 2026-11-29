@@ -168,11 +168,13 @@ export function isSupportedFieldType(type: string): type is FieldType {
   return (SUPPORTED_FIELD_TYPES as readonly string[]).includes(type);
 }
 
-export function collectFields(structure: TemplateStructure): FieldDefinition[] {
-  const fields: FieldDefinition[] = [];
+export function collectFieldsFromList(
+  fields: ReadonlyArray<FieldDefinition>,
+): FieldDefinition[] {
+  const collected: FieldDefinition[] = [];
 
   const visit = (candidate: FieldDefinition) => {
-    fields.push(candidate);
+    collected.push(candidate);
 
     if (candidate.type === 'repeater') {
       for (const child of candidate.itemSchema) {
@@ -181,13 +183,21 @@ export function collectFields(structure: TemplateStructure): FieldDefinition[] {
     }
   };
 
+  for (const field of fields) {
+    visit(field);
+  }
+
+  return collected;
+}
+
+export function collectFields(structure: TemplateStructure): FieldDefinition[] {
+  const topLevel: FieldDefinition[] = [];
+
   for (const tab of structure.tabs) {
     for (const section of tab.sections) {
-      for (const field of section.fields) {
-        visit(field);
-      }
+      topLevel.push(...section.fields);
     }
   }
 
-  return fields;
+  return collectFieldsFromList(topLevel);
 }

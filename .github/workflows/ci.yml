@@ -27,6 +27,9 @@ jobs:
       - name: Verify workspace task contract
         run: pnpm verify:workspace
 
+      - name: Verify instruction layer
+        run: pnpm verify:instructions
+
       - name: Run ${{ matrix.task }}
         run: pnpm turbo run ${{ matrix.task }}
         env:
@@ -69,6 +72,32 @@ jobs:
 
       - name: Check formatting
         run: pnpm format:check
+
+  workspace-invariants:
+    name: Workspace invariants
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup
+
+      - name: Verify workspace task contract and boundaries
+        run: pnpm verify:workspace
+
+      - name: Run workspace script fixture tests
+        run: pnpm test:scripts
+
+      - name: Verify instruction layer
+        run: pnpm verify:instructions
+
+      - name: Check cross-application export overlap
+        run: pnpm check:export-overlap
+
+      - name: Check cross-application copy-paste duplication
+        run: pnpm check:duplication
 
   codeql:
     name: Analyze (CodeQL)

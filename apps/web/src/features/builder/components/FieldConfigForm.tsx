@@ -7,8 +7,18 @@ import {
   renderExpressionWithLabels,
   type FormulaContext,
 } from '@master-sheet/sheet-engine/formula';
-import type { FieldDefinition, FieldType } from '@master-sheet/contracts';
-import { createField, slugify, type DepCandidate } from '../lib/structureOps';
+import {
+  FIELD_TYPE_CODES,
+  fieldTypeMessageKey,
+  type FieldDefinition,
+  type FieldType,
+} from '@master-sheet/contracts';
+import {
+  createField,
+  slugify,
+  type DepCandidate,
+} from '@master-sheet/sheet-engine/structure-editor';
+import { translate } from '../../../lib/i18n/pt-BR';
 
 interface FieldConfigFormProps {
   field: FieldDefinition;
@@ -22,17 +32,6 @@ const inputClass =
   'w-full bg-bg-panel border border-border rounded-card py-[8px] px-3 text-text-main font-body text-[13px] outline-none transition-all duration-200 placeholder:text-text-muted focus:border-gold focus:shadow-[0_0_0_3px_rgba(212,175,55,0.12)]';
 const labelClass =
   'block text-[10px] font-bold uppercase tracking-[0.14em] text-text-muted mb-1';
-
-const BROAD_TYPES: FieldType[] = [
-  'number',
-  'text',
-  'textarea',
-  'dots',
-  'select',
-  'checkbox',
-  'formula',
-  'repeater',
-];
 
 function NumberInput({
   label,
@@ -251,9 +250,9 @@ export function FieldConfigForm({
             onChange={(e) => setNewChildType(e.target.value as FieldType)}
             className={cn(inputClass, 'cursor-pointer flex-1')}
           >
-            {BROAD_TYPES.filter((t) => t !== 'repeater').map((type) => (
+            {FIELD_TYPE_CODES.filter((t) => t !== 'repeater').map((type) => (
               <option key={type} value={type}>
-                {type}
+                {translate(fieldTypeMessageKey(type))}
               </option>
             ))}
           </select>
@@ -432,9 +431,9 @@ function TypeSelector({
         onChange={(e) => onChangeType(e.target.value as FieldType)}
         className={cn(inputClass, 'cursor-pointer')}
       >
-        {BROAD_TYPES.filter((type) => type !== 'repeater').map((type) => (
+        {FIELD_TYPE_CODES.filter((type) => type !== 'repeater').map((type) => (
           <option key={type} value={type}>
-            {type}
+            {translate(fieldTypeMessageKey(type))}
           </option>
         ))}
       </select>
@@ -510,10 +509,10 @@ function ChildEditor({
           {index + 1}.
         </span>
         <span className="text-[12px] font-bold text-text-main">
-          {child.label || child.type}
+          {child.label || translate(fieldTypeMessageKey(child.type))}
         </span>
         <span className="ml-auto text-[10px] font-bold uppercase tracking-widest text-gold">
-          {child.type}
+          {translate(fieldTypeMessageKey(child.type))}
           {propExtra}
         </span>
       </button>

@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '../../services/api';
+import { apiClient } from '../../lib/apiClient';
 import { SHEETS_ENABLED } from '../../services/featureFlags';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FileText, Dices, AlertTriangle } from 'lucide-react-native';
@@ -37,10 +37,7 @@ export default function SheetsScreen() {
   } = useQuery<SheetItem[]>({
     queryKey: ['mobile-sheets'],
     enabled: SHEETS_ENABLED,
-    queryFn: async () => {
-      const response = await api.get('/sheets');
-      return response.data;
-    },
+    queryFn: () => apiClient.request<SheetItem[]>('/sheets'),
   });
 
   const onRefresh = useCallback(async () => {

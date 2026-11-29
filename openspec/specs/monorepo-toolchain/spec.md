@@ -135,3 +135,136 @@ The root manifest SHALL declare a Node.js engine range compatible with the front
 
 - **WHEN** `pnpm install` runs on a Node.js version outside `^20.19.0 || >=22.12.0`
 - **THEN** installation fails before dependencies are installed
+
+### Requirement: Agent Instruction Layer Is Authoritative
+
+The repository SHALL have exactly one authoritative description of the workspace package map, and it SHALL be `README.md § Workspace conventions`. Agent-facing documents — the root `AGENTS.md`, each application `AGENTS.md`, and the `context` block of `openspec/config.yaml` — SHALL reference that description instead of restating it, or, where a document must name a package, SHALL name the same set that exists on disk. Every individual package mention in these documents and in `README.md` SHALL name a workspace that exists, and the consistency check SHALL fail rather than pass when it finds nothing to check.
+
+#### Scenario: Agent context does not contradict the filesystem
+
+- **WHEN** an agent reads `openspec/config.yaml` before proposing a change
+- **THEN** the context names no package set of its own and points to the authoritative map, so it cannot describe a workspace that no longer exists
+
+#### Scenario: Stale inventory is rejected
+
+- **WHEN** any agent-facing document enumerates one or more `packages/<name>` entries as a list or as rows of a markdown table
+- **THEN** that enumeration matches the set of directories under `packages/` exactly, unless it is explicitly marked as a subset, and `pnpm verify:instructions` fails otherwise
+
+#### Scenario: Single mention of a missing package is rejected
+
+- **WHEN** an instruction document or `README.md` mentions `packages/<name>` or `@master-sheet/<name>` inline, in a table, or on a single line, and no such workspace exists
+- **THEN** `pnpm verify:instructions` fails and names the file and the unknown package
+
+#### Scenario: Vacuous pass is impossible
+
+- **WHEN** the instruction check finds zero package enumerations, or finds no complete package inventory in `README.md`
+- **THEN** it fails instead of reporting success
+
+#### Scenario: A package change updates every mention
+
+- **WHEN** a change adds, removes, or renames a workspace package
+- **THEN** the same change updates every document that names it and the instruction consistency check passes before the change is archived
+
+### Requirement: Placement Decision Is Recorded Before Implementation
+
+Every change proposal SHALL contain a **Workspace Impact** section that answers, explicitly, whether the change introduces a domain rule, field or schema metadata, a visual token, a shared primitive, a transport concern, or a cross-platform helper, and names the workspace that owns each such concern. A proposal that introduces one of these concerns without naming an owner SHALL be treated as incomplete.
+
+#### Scenario: Proposal names the owning workspace
+
+- **WHEN** a proposal introduces logic that is platform-neutral and needed by more than one workspace
+- **THEN** the Workspace Impact section names the owning package under `packages/` and the proposal is not apply-ready until it does
+
+#### Scenario: Proposal declares the absence of shared concerns
+
+- **WHEN** a proposal introduces no shared concern
+- **THEN** the Workspace Impact section says so explicitly rather than omitting the section
+
+#### Scenario: The second copy stops the work
+
+- **WHEN** an implementation would create the second copy of a platform-neutral concern
+- **THEN** implementation stops, the concern moves to its owning workspace first, and both consumers import the shared implementation
+
+### Requirement: Workspace Rules Ship With Their Enforcement
+
+A change that introduces a workspace rule SHALL include the automated check that enforces that rule, in the same change. A rule that exists only as prose in a specification or an agent instruction SHALL be treated as unenforced.
+
+#### Scenario: New rule arrives with its check
+
+- **WHEN** a change adds a rule about where code may live, how a package is consumed, or what a workspace must implement
+- **THEN** the same change adds or extends a script under `scripts/` and a CI step that fails when the rule is violated
+
+#### Scenario: Prose-only rule is a defect
+
+- **WHEN** a rule is found in `openspec/specs/` or `AGENTS.md` with no corresponding automated check
+- **THEN** the missing check is recorded as a gap to be closed by the next change that touches that rule
+
+### Requirement: Shared Package Set Is Derived From The Workspace
+
+The set of shared workspace packages SHALL be derived from the directories present under `packages/`, not from a hand-maintained list. A package that ships runtime source SHALL be automatically subject to the shared-package rules. Packages that exist only to provide configuration SHALL be classified explicitly and documented; the classification list SHALL NOT be used to enumerate runtime packages.
+
+#### Scenario: A new package inherits the rules without an edit
+
+- **WHEN** a new runtime package is added under `packages/`
+- **THEN** the boundary, platform-import, and task-contract checks apply to it in the same run, with no change to any check script
+
+#### Scenario: Unknown package fails closed
+
+- **WHEN** a runtime package has no declared allowed-dependency entry
+- **THEN** verification fails and names the package, requiring the author to declare its allowed dependencies rather than silently granting an empty allowlist
+
+#### Scenario: Config-only packages are classified, not enumerated as runtime
+
+- **WHEN** a package exists only to export shared ESLint or TypeScript configuration
+- **THEN** it is listed in a documented configuration-only classification and is exempt from runtime task and platform-import rules
+
+### Requirement: Cross-Application Duplication Is Detected
+
+The workspace SHALL detect duplicate implementations across applications rather than relying on periodic audits. The detection SHALL cover at least: the same exported symbol name declared in two applications, and file-level copy-paste above a declared threshold. Detected duplication SHALL fail the pipeline unless it is recorded in a committed baseline with a stated reason. Copy-paste baseline entries SHALL be identified individually, so that replacing one clone with another cannot pass unnoticed.
+
+#### Scenario: A new duplicated module fails CI
+
+- **WHEN** an application introduces a module that exports a symbol another application already exports
+- **THEN** the duplication check fails, names both locations, and the pipeline blocks until the module is moved to a shared package or the duplication is baselined with a reason
+
+#### Scenario: A new copy-paste clone fails CI even if another was removed
+
+- **WHEN** a clone that is not in the committed baseline is detected, regardless of the total clone count
+- **THEN** the copy-paste check fails and names the clone's files
+
+#### Scenario: Deliberate duplication is recorded, not hidden
+
+- **WHEN** duplication is accepted on purpose, such as an application-local editing hook that differs by screen flow
+- **THEN** it appears in the committed baseline with a non-empty reason and the baseline size is asserted so it cannot grow unnoticed
+
+#### Scenario: Removing duplication shrinks the baseline
+
+- **WHEN** a baselined duplication is eliminated
+- **THEN** the check fails until the corresponding baseline entry is removed, and the asserted baseline size decreases in the same change
+
+### Requirement: Cross-Platform Coverage Is Verified Against Shared Codes
+
+Behaviour that must exist on both frontends SHALL be verified by asserting, in each application, exhaustive coverage of the shared code lists — rather than by importing one application from another or by manual review.
+
+#### Scenario: A new field type is handled on both platforms
+
+- **WHEN** a field type is added to the shared field-type codes
+- **THEN** the coverage test in each application fails until that platform handles the new code, without either application importing the other
+
+#### Scenario: Display catalogs are exhaustive
+
+- **WHEN** a message catalog is added for a shared code list
+- **THEN** a test asserts the catalog covers every code in the list and fails when a code has no entry
+
+### Requirement: Application Boundary Checks Cover Every Source File
+
+The application import-boundary check SHALL scan every source file of every application regardless of the application's directory layout, excluding only dependency, build-output, generated, and native-project directories. An application for which the check finds no source files SHALL fail verification.
+
+#### Scenario: App without a src directory is scanned
+
+- **WHEN** an application keeps its code in directories such as `app/`, `components/`, and `lib/` rather than `src/`
+- **THEN** an import from another application in any of those files fails `pnpm verify:workspace`
+
+#### Scenario: Empty scan fails
+
+- **WHEN** the boundary check finds zero source files for an application
+- **THEN** verification fails and names the application

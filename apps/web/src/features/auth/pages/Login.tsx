@@ -10,13 +10,17 @@ import { Input } from '../../../components/ui/Input';
 import { Button } from '@master-sheet/ui/button';
 import { useAuthStore } from '../../../store/useAuthStore';
 import {
+  PASSWORD_RULE_CODES,
+  passwordMessageKey,
+} from '@master-sheet/contracts';
+import { formatApiError, translate } from '../../../lib/i18n/pt-BR';
+import {
   loginSchema,
   registerSchema,
-  passwordRulesText,
   type LoginFormData,
   type RegisterFormData,
 } from '../schemas/authSchema';
-import { api } from '../../../services/api';
+import { apiClient } from '../../../lib/apiClient';
 import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
 
 export function Login() {
@@ -47,7 +51,7 @@ export function Login() {
         navigate('/fichas');
       } else {
         const d = data as RegisterFormData;
-        await api.auth.register({
+        await apiClient.auth.register({
           name: d.name,
           email: d.email,
           password: d.password,
@@ -58,9 +62,7 @@ export function Login() {
         navigate('/fichas');
       }
     } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : 'Erro ao processar requisição',
-      );
+      toast.error(formatApiError(err, 'Erro ao processar requisição'));
     } finally {
       setIsLoading(false);
     }
@@ -130,9 +132,15 @@ export function Login() {
             label="Senha"
             type="password"
             placeholder="••••••••"
-            tooltip={passwordRulesText}
+            tooltip={PASSWORD_RULE_CODES.map((code) =>
+              translate(passwordMessageKey(code)),
+            ).join(' · ')}
             {...register('password')}
-            error={errors.password?.message}
+            error={
+              errors.password?.message
+                ? translate(errors.password.message)
+                : undefined
+            }
           />
 
           {tab === 'register' && (

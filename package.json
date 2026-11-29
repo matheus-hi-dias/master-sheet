@@ -15,10 +15,16 @@
     "check:token-drift": "node scripts/check-token-drift.mjs",
     "check:shared-primitives": "node scripts/check-shared-primitives.mjs",
     "check:web-bundle": "node scripts/check-web-bundle.mjs",
+    "check:export-overlap": "node scripts/check-export-overlap.mjs",
+    "check:duplication": "node scripts/check-duplication.mjs",
+    "test:scripts": "node --test scripts/verify-workspace.test.mjs scripts/verify-instructions.test.mjs scripts/check-duplication.test.mjs",
     "verify:design-system": "pnpm tokens:check && pnpm check:token-drift && pnpm check:shared-primitives",
-    "verify:workspace": "node scripts/verify-workspace.mjs"
+    "verify:workspace": "node scripts/verify-workspace.mjs",
+    "verify:instructions": "node scripts/verify-instructions.mjs",
+    "verify:invariants": "pnpm verify:workspace && pnpm test:scripts && pnpm verify:instructions && pnpm check:export-overlap && pnpm check:duplication"
   },
   "devDependencies": {
+    "jscpd": "^5.4.3",
     "prettier": "^3.7.4",
     "turbo": "^2.8.12",
     "typescript": "5.9.2"

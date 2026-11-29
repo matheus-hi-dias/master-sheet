@@ -25,7 +25,9 @@ import {
   createField,
   slugify,
   type DepCandidate,
-} from '../../lib/builder/structureOps';
+} from '@master-sheet/sheet-engine/structure-editor';
+import { FIELD_TYPE_CODES, fieldTypeMessageKey } from '@master-sheet/contracts';
+import { translate } from '../../lib/i18n/pt-BR';
 import type { FieldDefinition, FieldType } from '../../types/template';
 import { colors } from '@/lib/colors';
 
@@ -38,19 +40,9 @@ interface FieldInspectorSheetProps {
   onClose: () => void;
 }
 
-const BROAD_TYPES: FieldType[] = [
-  'number',
-  'text',
-  'textarea',
-  'dots',
-  'select',
-  'checkbox',
-  'formula',
-  'repeater',
-];
-
-const CONFIG_TYPES = BROAD_TYPES.filter((type) => type !== 'repeater');
-const CHILD_TYPES = BROAD_TYPES.filter((type) => type !== 'repeater');
+const NON_REPEATER_TYPES = FIELD_TYPE_CODES.filter(
+  (type) => type !== 'repeater',
+);
 
 const defaultInput =
   'bg-bg-panel border border-border rounded-card px-3 py-2.5 text-text-main font-body text-sm';
@@ -150,7 +142,7 @@ function TypeChips({
                 active ? 'text-on-gold' : 'text-text-muted'
               }`}
             >
-              {type}
+              {translate(fieldTypeMessageKey(type))}
             </Text>
           </Pressable>
         );
@@ -255,7 +247,7 @@ export function FieldInspectorSheet({
                   <SheetLabel>Tipo</SheetLabel>
                   <TypeChips
                     value={activeChild.type}
-                    options={CHILD_TYPES}
+                    options={NON_REPEATER_TYPES}
                     onSelect={(type) =>
                       patch({
                         itemSchema: children.map((child, index) =>
@@ -298,7 +290,7 @@ export function FieldInspectorSheet({
                   <SheetLabel>Tipo</SheetLabel>
                   <TypeChips
                     value={field.type}
-                    options={CONFIG_TYPES}
+                    options={NON_REPEATER_TYPES}
                     onSelect={(type) =>
                       onChange({
                         ...createField(type),
@@ -603,10 +595,10 @@ function RepeaterConfig({
                 className="flex-1 py-3 active:opacity-60"
               >
                 <Text className="text-[12px] font-bold text-text-main">
-                  {child.label || child.type}
+                  {child.label || translate(fieldTypeMessageKey(child.type))}
                 </Text>
                 <Text className="text-[10px] uppercase tracking-wider text-gold mt-0.5">
-                  {child.type}
+                  {translate(fieldTypeMessageKey(child.type))}
                 </Text>
               </Pressable>
               <Pressable
@@ -630,7 +622,7 @@ function RepeaterConfig({
         <View className="flex-row flex-wrap items-center" style={{ gap: 6 }}>
           <TypeChips
             value={newChildType}
-            options={CHILD_TYPES}
+            options={NON_REPEATER_TYPES}
             onSelect={setNewChildType}
           />
           <Pressable

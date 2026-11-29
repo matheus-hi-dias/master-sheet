@@ -1,0 +1,4 @@
+{
+  "name": "postgres-db",
+  "description": "Local PostgreSQL MCP (Bytebase DBHub) scoped to Master-Sheet via apps/api/.env"
+}

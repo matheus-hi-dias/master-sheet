@@ -24,19 +24,37 @@ Load these on a need-to-know basis for the task at hand (do not preload all of t
 ## Monorepo & Architecture
 
 - **Workspace Engine:** Turborepo with `pnpm` as the package manager.
-- **Packages/Apps Structure:**
-  - `apps/api`: NestJS 11 core API backend, Prisma 7 ORM and PostgreSQL Schemas (schema at `apps/api/prisma/schema.prisma`).
-  - `apps/web`: React 19 + Vite 7 SPA (Dashboard, Template Creator, Sheet Editor).
-  - `apps/mobile`: Expo / React Native Mobile app (Fast inspection, swipeable tabs, quick dice overlay).
-  - `packages/contracts`: `@master-sheet/contracts` — canonical Zod schemas, inferred domain types, validation issue codes, field defaults/coercion helpers, and API envelopes.
-  - `packages/sheet-engine`: `@master-sheet/sheet-engine` — formula parser/evaluator, dependency graph/cycle detection, structure evaluation, and template/sheet validation.
-  - `packages/design-tokens`: `@master-sheet/design-tokens` — single source of truth for visual tokens, themes, fonts, and generated platform artifacts.
-  - `packages/ui`: `@master-sheet/ui` — selective, platform-split controlled primitives shared by web and mobile (`GemLogo`, `Button`, `Tag`, `DotTracker`).
-  - `packages/eslint-config`, `packages/typescript-config`: shared frontend/build configuration.
-- **Dependency direction:** applications depend on `@master-sheet/sheet-engine` (and/or `@master-sheet/contracts`) and `@master-sheet/ui`; `sheet-engine` depends only on `contracts`; `ui` depends only on `design-tokens`; `contracts` and `design-tokens` are leaf-level. Applications must never import from one another. `pnpm verify:workspace` and ESLint enforce these boundaries.
+- **Workspaces & Responsibilities:** the authoritative workspace and package map lives in [`README.md` § Workspace conventions](README.md#workspace-conventions) — consult it instead of restating the path list here. Per-workspace responsibilities:
+  - **API application:** NestJS core HTTP API, Prisma ORM and PostgreSQL schemas, auth, persistence, and DTO validation.
+  - **Web application:** React SPA (Dashboard, Template Creator, Sheet Editor).
+  - **Mobile application:** Expo / React Native app (fast inspection, swipeable tabs, quick dice overlay).
+  - **Contracts package:** canonical Zod schemas, inferred domain types, validation issue codes, field defaults/coercion helpers, and API envelopes.
+  - **API client package:** shared typed HTTP transport, endpoint catalog, injected `TokenProvider` contract, error normalization, and session refresh/listener helpers.
+  - **Sheet engine package:** formula parser/evaluator, dependency graph/cycle detection, structure evaluation, and template/sheet validation.
+  - **Design tokens package:** single source of truth for visual tokens, themes, fonts, and generated platform artifacts.
+  - **Shared UI package:** selective, platform-split controlled primitives shared by web and mobile (`GemLogo`, `Button`, `Tag`, `DotTracker`).
+  - **Lint & TypeScript config packages:** shared frontend/build configuration.
+- **Dependency direction:** applications depend on `@master-sheet/sheet-engine`, `@master-sheet/contracts`, `@master-sheet/api-client`, and `@master-sheet/ui`; `sheet-engine` and `api-client` depend only on `contracts`; `ui` depends only on `design-tokens`; `contracts` and `design-tokens` are leaf-level. Applications must never import from one another. `pnpm verify:workspace` and ESLint enforce these boundaries.
 - **Design tokens & shared primitives:** edit tokens only in `packages/design-tokens/src/tokens.ts`, then run `pnpm tokens:generate`; never hand-edit `generated/**` or restate token values in app styles. `packages/ui` contains controlled primitives only — feature components, layouts, form mappers, and toasts stay app-local. Run `pnpm verify:design-system` before opening a PR.
 - **Data Identification:** All primary keys MUST use **UUID v4** (`@default(uuid())`).
 - **Dependencies:** Always use `pnpm` for installing, running, and managing monorepo scripts (`pnpm add`, `pnpm dev`, `pnpm --filter`). Never suggest `npm` or `yarn` commands.
+
+## Workspace Placement
+
+Platform-neutral logic consumed by two or more workspaces belongs in `packages/`, not inside an application. Decide ownership before writing code:
+
+<!-- package-inventory: subset -->
+
+| if the work introduces…                                                        | it belongs in            |
+| :----------------------------------------------------------------------------- | :----------------------- |
+| schemas, inferred types, field metadata, defaults, coercion, domain rules      | `packages/contracts`     |
+| formula evaluation, dependency graph, structural validation, structure editing | `packages/sheet-engine`  |
+| colour/type/spacing/motion values or font assets                               | `packages/design-tokens` |
+| a controlled primitive needed identically by web and mobile                    | `packages/ui`            |
+| an HTTP endpoint catalog, auth header handling, or error normalization         | `packages/api-client`    |
+| screen layout, feature component, form mapper, toast, navigation               | the application          |
+
+**Second copy stops the work:** if an implementation would create a second copy of a platform-neutral concern, stop implementing in the application, move the concern into its owning shared package first, and have both consumers import the shared implementation. Cross-application export overlap (`pnpm check:export-overlap`) and token-level duplication (`pnpm check:duplication`) enforce this rule against reasoned baselines (`scripts/duplicate-exports.baseline.json` and `scripts/duplication.baseline.json`).
 
 ## Backend Architecture (NestJS & Prisma)
 
@@ -83,14 +101,21 @@ Load these on a need-to-know basis for the task at hand (do not preload all of t
 
 When creating or modifying a feature:
 
-1. Check `apps/api/prisma/schema.prisma` before proposing schema changes.
-2. Consult the relevant capability spec in `openspec/specs/`; if a contract changes, update the spec.
-3. If modifying database models, generate and execute the migration command (`pnpm --filter @master-sheet/api exec prisma migrate dev`).
-4. Keep controllers thin; place complex business rules (e.g., RPG attribute modifiers or formula parsing) in pure NestJS Services.
-5. When introducing a backend feature, ensure the corresponding DTOs and type contracts match frontend consumption requirements.
-6. Keep documentation in sync: update `docs/api/contracts.md`, the app README, or the relevant capability spec when API contracts, environment variables, or run commands change.
-7. Use Conventional Commits (`feat(api): add tag connectOrCreate logic`, `fix(web): resolve dynamic form re-render`).
+1. **Decide placement first.** Consult the Workspace Placement table above; if the work introduces a platform-neutral concern needed by more than one workspace, place it in its owning shared package before writing application code.
+2. Check `apps/api/prisma/schema.prisma` before proposing schema changes.
+3. Consult the relevant capability spec in `openspec/specs/`; if a contract changes, update the spec.
+4. If modifying database models, generate and execute the migration command (`pnpm --filter @master-sheet/api exec prisma migrate dev`).
+5. Keep controllers thin; consume `@master-sheet/sheet-engine` and `@master-sheet/contracts` for domain rules (e.g., RPG attribute modifiers or formula evaluation) instead of re-implementing them in pure NestJS Services.
+6. When introducing a backend feature, ensure the corresponding DTOs and type contracts match frontend consumption requirements.
+7. Keep documentation in sync: update `docs/api/contracts.md`, the app README, or the relevant capability spec when API contracts, environment variables, or run commands change. If a package is added, removed, or renamed, update `README.md § Workspace conventions`.
+8. Use Conventional Commits (`feat(api): add tag connectOrCreate logic`, `fix(web): resolve dynamic form re-render`).
+9. Before committing, run `pnpm verify:invariants` (`verify:workspace`, `test:scripts`, `verify:instructions`, `check:export-overlap`, `check:duplication`), plus `pnpm verify:design-system` when touching tokens or shared primitives, and confirm they pass.
+
+### Concurrent Change Drafts
+
+Multiple OpenSpec changes may coexist under `openspec/changes/`. Active drafts use a `pN-` prefix and each `proposal.md` carries a `Depends on:` line. **Only the change currently being applied is authoritative**; all other active changes are drafts that may still evolve. Do not implement tasks from another draft, and do not let a draft override the persistent capability specs in `openspec/specs/`.
 
 ## Review Stance
 
 - Flag any hardcoded secrets, raw `process.env` usages, missing `OwnerGuard` checks, or unvalidated `any` types as blockers and provide immediate compliant fixes.
+- Flag as blockers: duplicated domain logic across workspaces, a shared/platform-neutral concern living inside an application instead of its owning package, any unexplained addition to `scripts/duplicate-exports.baseline.json` or `scripts/duplication.baseline.json`, and any instruction or spec rule that ships without an automated check enforcing it.

@@ -3,7 +3,12 @@ import { Check, Copy, Download, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@master-sheet/ui/button';
 import { cn } from '../../../lib/utils';
 import { parseTemplateStructure } from '../lib/structureImport';
-import type { TemplateStructure } from '@master-sheet/contracts';
+import {
+  formatIssuePath,
+  issueMessageKey,
+  type TemplateStructure,
+} from '@master-sheet/contracts';
+import { translate } from '../../../lib/i18n/pt-BR';
 
 type ModalMode = 'import' | 'export';
 
@@ -23,13 +28,19 @@ export function JsonModal({
   const [text, setText] = useState(() =>
     mode === 'export' ? JSON.stringify(structure, null, 2) : '',
   );
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
 
   const handleImport = () => {
     const result = parseTemplateStructure(text);
     if (!result.ok) {
-      setError(result.error);
+      setErrors(
+        result.issues.map((issue) => {
+          const path = formatIssuePath(issue.path);
+          const message = translate(issueMessageKey(issue.code));
+          return path ? `${path}: ${message}` : message;
+        }),
+      );
       return;
     }
     onImport(result.value);
@@ -41,7 +52,7 @@ export function JsonModal({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
-      setError('Could not access the clipboard');
+      setErrors(['Could not access the clipboard']);
     }
   };
 
@@ -96,7 +107,7 @@ export function JsonModal({
             value={text}
             onChange={(e) => {
               setText(e.target.value);
-              setError(null);
+              setErrors([]);
             }}
             rows={18}
             readOnly={mode === 'export'}
@@ -107,11 +118,15 @@ export function JsonModal({
             )}
           />
 
-          {error && (
-            <p className="mt-3 flex items-start gap-2 text-[12px] text-danger">
-              <TriangleAlert size={13} className="mt-0.5 shrink-0" />
-              {error}
-            </p>
+          {errors.length > 0 && (
+            <ul className="mt-3 space-y-1 text-[12px] text-danger">
+              {errors.map((message, index) => (
+                <li key={index} className="flex items-start gap-2">
+                  <TriangleAlert size={13} className="mt-0.5 shrink-0" />
+                  {message}
+                </li>
+              ))}
+            </ul>
           )}
         </div>
 

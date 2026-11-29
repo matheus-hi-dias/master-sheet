@@ -9,34 +9,43 @@ import {
   sep,
 } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const workspaceFile = join(root, 'pnpm-workspace.yaml');
-const errors = [];
+import { COMMON_SKIPPED_DIRECTORIES } from './workspace-scan-config.mjs';
 
 const APP_TASKS = ['lint', 'check-types', 'test'];
 const FULL_TASKS = [...APP_TASKS, 'build'];
 const MOBILE_APP = 'apps/mobile';
-const SHARED_PACKAGES = [
-  'packages/contracts',
-  'packages/sheet-engine',
-  'packages/design-tokens',
-  'packages/ui',
-];
-const SHARED_PACKAGE_ALLOWED_WORKSPACE_DEPS = {
+
+/**
+ * Packages under `packages/` that export shared ESLint or TypeScript
+ * configuration only and ship no runtime source code. They are exempt from
+ * runtime build/test/platform-import rules, while any other directory under
+ * `packages/` is automatically treated as a runtime shared package.
+ */
+export const CONFIG_ONLY_PACKAGES = new Set([
+  'packages/eslint-config',
+  'packages/typescript-config',
+]);
+
+export const SHARED_PACKAGE_ALLOWED_WORKSPACE_DEPS = {
+  'packages/api-client': ['@master-sheet/contracts'],
   'packages/contracts': [],
-  'packages/sheet-engine': ['@master-sheet/contracts'],
   'packages/design-tokens': [],
+  'packages/sheet-engine': ['@master-sheet/contracts'],
   'packages/ui': ['@master-sheet/design-tokens'],
 };
+
 const SHARED_PACKAGE_ALLOWED_PLATFORM_IMPORTS = {
   'packages/ui': ['react-native', 'react-native-svg'],
 };
+
 const APP_PACKAGES = {
   'apps/api': '@master-sheet/api',
   'apps/mobile': '@master-sheet/mobile',
   'apps/web': '@master-sheet/web',
 };
+
+const APP_PACKAGE_NAMES = new Set(Object.values(APP_PACKAGES));
+
 const SOURCE_EXTENSIONS = new Set([
   '.ts',
   '.tsx',
@@ -45,14 +54,9 @@ const SOURCE_EXTENSIONS = new Set([
   '.mjs',
   '.cjs',
 ]);
-const SKIPPED_DIRECTORIES = new Set([
-  'node_modules',
-  'dist',
-  'dist-test',
-  'coverage',
-  '.expo',
-  '.turbo',
-]);
+
+const SKIPPED_DIRECTORIES = new Set(COMMON_SKIPPED_DIRECTORIES);
+
 const FORBIDDEN_SHARED_IMPORTS = [
   'fs',
   'path',
@@ -61,13 +65,12 @@ const FORBIDDEN_SHARED_IMPORTS = [
   'react-native',
   'react-native-svg',
 ];
-const IMPORT_RE = /(?:from\s+|import\s*\(\s*|require\s*\(\s*)['"]([^'"]+)['"]/g;
 
-function addError(message) {
-  errors.push(message);
-}
+const IMPORT_RE =
+  /(?:from\s+|import\s*\(\s*|require\s*\(\s*)['"]([^'"]+)['"]/g;
 
-function readWorkspacePatterns() {
+function readWorkspacePatterns(root, addError) {
+  const workspaceFile = join(root, 'pnpm-workspace.yaml');
   if (!existsSync(workspaceFile)) {
     addError('pnpm-workspace.yaml is missing at the repository root.');
     return [];
@@ -113,7 +116,7 @@ function readWorkspacePatterns() {
   return patterns;
 }
 
-function expandPattern(pattern) {
+function expandPattern(root, pattern, addError) {
   const normalized = pattern.replace(/\\/g, '/').replace(/\/+$/, '');
   const segments = normalized.split('/').filter(Boolean);
   let current = [root];
@@ -153,17 +156,17 @@ function expandPattern(pattern) {
   return current;
 }
 
-function collectWorkspaces(patterns) {
+function collectWorkspaces(root, patterns, addError) {
   const included = [];
   const excluded = [];
 
   for (const pattern of patterns) {
     if (pattern.startsWith('!')) {
-      excluded.push(...expandPattern(pattern.slice(1)));
+      excluded.push(...expandPattern(root, pattern.slice(1), addError));
       continue;
     }
 
-    included.push(...expandPattern(pattern));
+    included.push(...expandPattern(root, pattern, addError));
   }
 
   const excludedPaths = new Set(
@@ -186,48 +189,36 @@ function collectWorkspaces(patterns) {
   return workspaces.sort((a, b) => a.localeCompare(b));
 }
 
-function relativeWorkspacePath(dir) {
+function relativeWorkspacePath(root, dir) {
   return relative(root, dir).split(sep).join('/');
 }
 
-function verifyWorkspace(dir) {
-  const workspacePath = relativeWorkspacePath(dir);
-  const manifestPath = join(dir, 'package.json');
-
-  if (!existsSync(manifestPath)) {
-    addError(`${workspacePath}: workspace directory has no package.json.`);
-    return;
+function deriveRuntimeSharedPackages(root) {
+  const packagesDir = join(root, 'packages');
+  if (!existsSync(packagesDir)) {
+    return {
+      runtimeSharedPackages: new Set(),
+      configOnlyPackages: new Set(),
+    };
   }
 
-  let manifest;
+  const runtimeSharedPackages = new Set();
+  const configOnlyPackages = new Set();
 
-  try {
-    manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-  } catch (error) {
-    addError(
-      `${workspacePath}: package.json is not valid JSON (${error.message}).`,
-    );
-    return;
-  }
+  for (const entry of readdirSync(packagesDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) {
+      continue;
+    }
 
-  const isSharedPackage = SHARED_PACKAGES.includes(workspacePath);
-
-  if (!isSharedPackage && !workspacePath.startsWith('apps/')) {
-    return;
-  }
-
-  const requiredTasks = isSharedPackage
-    ? FULL_TASKS
-    : workspacePath === MOBILE_APP
-      ? APP_TASKS
-      : FULL_TASKS;
-  const scripts = manifest.scripts ?? {};
-
-  for (const task of requiredTasks) {
-    if (typeof scripts[task] !== 'string' || scripts[task].trim() === '') {
-      addError(`${workspacePath}: missing required "${task}" script.`);
+    const workspacePath = `packages/${entry.name}`;
+    if (CONFIG_ONLY_PACKAGES.has(workspacePath)) {
+      configOnlyPackages.add(workspacePath);
+    } else {
+      runtimeSharedPackages.add(workspacePath);
     }
   }
+
+  return { runtimeSharedPackages, configOnlyPackages };
 }
 
 function listSourceFiles(dir) {
@@ -239,7 +230,10 @@ function listSourceFiles(dir) {
 
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (!SKIPPED_DIRECTORIES.has(entry.name)) {
+      if (
+        !entry.name.startsWith('.') &&
+        !SKIPPED_DIRECTORIES.has(entry.name)
+      ) {
         files.push(...listSourceFiles(join(dir, entry.name)));
       }
       continue;
@@ -267,52 +261,122 @@ function isForbiddenSharedImport(specifier, allowedPlatformImports = []) {
   return (
     specifier.startsWith('node:') ||
     specifier.startsWith('@nestjs/') ||
+    specifier.startsWith('expo-') ||
     (FORBIDDEN_SHARED_IMPORTS.includes(specifier) &&
       !allowedPlatformImports.includes(specifier))
   );
 }
 
-function verifyBoundaries(dir) {
-  const workspacePath = relativeWorkspacePath(dir);
+function readManifest(root, dir, addError) {
+  const workspacePath = relativeWorkspacePath(root, dir);
   const manifestPath = join(dir, 'package.json');
 
   if (!existsSync(manifestPath)) {
-    return;
+    addError(`${workspacePath}: workspace directory has no package.json.`);
+    return null;
   }
-
-  let manifest;
 
   try {
-    manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-  } catch {
-    return;
+    return JSON.parse(readFileSync(manifestPath, 'utf8'));
+  } catch (error) {
+    addError(
+      `${workspacePath}: package.json is not valid JSON (${error.message}).`,
+    );
+    return null;
   }
+}
 
-  const sourceFiles = listSourceFiles(join(dir, 'src'));
-
-  if (SHARED_PACKAGES.includes(workspacePath)) {
-    const allowedWorkspacePackages =
-      SHARED_PACKAGE_ALLOWED_WORKSPACE_DEPS[workspacePath] ?? [];
-    const allowedPlatformImports =
-      SHARED_PACKAGE_ALLOWED_PLATFORM_IMPORTS[workspacePath] ?? [];
-    const runtimeDependencies = manifest.dependencies ?? {};
-
-    for (const dependency of Object.keys(runtimeDependencies)) {
-      if (!dependency.startsWith('@master-sheet/')) {
-        continue;
-      }
-
-      const isAllowed = allowedWorkspacePackages.includes(dependency);
-
-      if (!isAllowed) {
+function verifyNoPackageDependsOnApp(workspacePath, manifest, addError) {
+  for (const section of ['dependencies', 'devDependencies', 'peerDependencies']) {
+    const deps = manifest[section] ?? {};
+    for (const dependency of Object.keys(deps)) {
+      if (APP_PACKAGE_NAMES.has(dependency)) {
         addError(
-          `${workspacePath}: shared package must not depend on workspace package "${dependency}".`,
+          `${workspacePath}: package must not depend on application "${dependency}" (found in ${section}).`,
         );
       }
     }
+  }
+}
+
+function verifyWorkspaceTasks(workspacePath, manifest, runtimeSharedPackages, addError) {
+  const isRuntimeShared = runtimeSharedPackages.has(workspacePath);
+
+  if (!isRuntimeShared && !workspacePath.startsWith('apps/')) {
+    return;
+  }
+
+  const requiredTasks = isRuntimeShared
+    ? FULL_TASKS
+    : workspacePath === MOBILE_APP
+      ? APP_TASKS
+      : FULL_TASKS;
+  const scripts = manifest.scripts ?? {};
+
+  for (const task of requiredTasks) {
+    if (typeof scripts[task] !== 'string' || scripts[task].trim() === '') {
+      addError(`${workspacePath}: missing required "${task}" script.`);
+    }
+  }
+}
+
+function verifyBoundaries(
+  root,
+  dir,
+  manifest,
+  runtimeSharedPackages,
+  allowedDepsMap,
+  addError,
+) {
+  const workspacePath = relativeWorkspacePath(root, dir);
+
+  if (workspacePath.startsWith('packages/')) {
+    verifyNoPackageDependsOnApp(workspacePath, manifest, addError);
+  }
+
+  if (runtimeSharedPackages.has(workspacePath)) {
+    const hasAllowedEntry = Object.prototype.hasOwnProperty.call(
+      allowedDepsMap,
+      workspacePath,
+    );
+
+    if (!hasAllowedEntry) {
+      addError(
+        `${workspacePath}: no allowed-dependency entry. Declare its permitted @master-sheet/* dependencies in SHARED_PACKAGE_ALLOWED_WORKSPACE_DEPS (use [] for a leaf).`,
+      );
+    }
+
+    const allowedWorkspacePackages = hasAllowedEntry
+      ? allowedDepsMap[workspacePath]
+      : [];
+    const allowedPlatformImports =
+      SHARED_PACKAGE_ALLOWED_PLATFORM_IMPORTS[workspacePath] ?? [];
+    const runtimeDependencies = {
+      ...(manifest.dependencies ?? {}),
+      ...(manifest.peerDependencies ?? {}),
+    };
+
+    if (hasAllowedEntry) {
+      for (const dependency of Object.keys(runtimeDependencies)) {
+        if (
+          !dependency.startsWith('@master-sheet/') ||
+          APP_PACKAGE_NAMES.has(dependency)
+        ) {
+          continue;
+        }
+
+        if (!allowedWorkspacePackages.includes(dependency)) {
+          addError(
+            `${workspacePath}: shared package must not depend on workspace package "${dependency}".`,
+          );
+        }
+      }
+    }
+
+    const sourceFiles = listSourceFiles(join(dir, 'src'));
 
     for (const file of sourceFiles) {
-      const filePath = relativeWorkspacePath(file);
+      const filePath = relativeWorkspacePath(root, file);
       const source = readFileSync(file, 'utf8');
 
       if (/\b(?:window|document)\s*\./.test(source)) {
@@ -329,17 +393,26 @@ function verifyBoundaries(dir) {
           continue;
         }
 
-        if (specifier.startsWith('@master-sheet/')) {
-          const isAllowed = allowedWorkspacePackages.some(
-            (packageName) =>
-              specifier === packageName ||
-              specifier.startsWith(`${packageName}/`),
+        if (APP_PACKAGE_NAMES.has(specifier)) {
+          addError(
+            `${filePath}: shared package must not import application "${specifier}".`,
           );
+          continue;
+        }
 
-          if (!isAllowed) {
-            addError(
-              `${filePath}: shared package must not import workspace package "${specifier}".`,
+        if (specifier.startsWith('@master-sheet/')) {
+          if (hasAllowedEntry) {
+            const isAllowed = allowedWorkspacePackages.some(
+              (packageName) =>
+                specifier === packageName ||
+                specifier.startsWith(`${packageName}/`),
             );
+
+            if (!isAllowed) {
+              addError(
+                `${filePath}: shared package must not import workspace package "${specifier}".`,
+              );
+            }
           }
           continue;
         }
@@ -363,8 +436,17 @@ function verifyBoundaries(dir) {
     return;
   }
 
+  const sourceFiles = listSourceFiles(dir);
+
+  if (sourceFiles.length === 0) {
+    addError(
+      `${workspacePath}: no source files found to scan for import boundaries.`,
+    );
+    return;
+  }
+
   for (const file of sourceFiles) {
-    const filePath = relativeWorkspacePath(file);
+    const filePath = relativeWorkspacePath(root, file);
 
     for (const specifier of readImports(file)) {
       const targetApp = Object.entries(APP_PACKAGES).find(
@@ -397,31 +479,164 @@ function verifyBoundaries(dir) {
   }
 }
 
-const patterns = readWorkspacePatterns();
+function verifyDependencyCycles(manifestsByName, addError) {
+  const state = new Map(); // undefined = unvisited, 1 = visiting, 2 = visited
+  const stack = [];
+  const reportedCycles = new Set();
 
-if (patterns.length > 0) {
-  const workspaces = collectWorkspaces(patterns);
+  function dfs(packageName) {
+    state.set(packageName, 1);
+    stack.push(packageName);
 
+    const node = manifestsByName.get(packageName);
+    const deps = node ? node.deps : [];
+
+    for (const dep of deps) {
+      if (!manifestsByName.has(dep)) {
+        continue;
+      }
+
+      const depState = state.get(dep);
+      if (depState === 1) {
+        const cycleStart = stack.indexOf(dep);
+        const cycle = [...stack.slice(cycleStart), dep];
+        const canonicalKey = [...cycle.slice(0, -1)].sort().join('->');
+        if (!reportedCycles.has(canonicalKey)) {
+          reportedCycles.add(canonicalKey);
+          addError(
+            `Circular @master-sheet/* dependency detected: ${cycle.join(' -> ')}.`,
+          );
+        }
+        continue;
+      }
+
+      if (!depState) {
+        dfs(dep);
+      }
+    }
+
+    stack.pop();
+    state.set(packageName, 2);
+  }
+
+  for (const packageName of [...manifestsByName.keys()].sort()) {
+    if (!state.get(packageName)) {
+      dfs(packageName);
+    }
+  }
+}
+
+export function verifyWorkspaceRoot(
+  targetRoot,
+  { allowedDepsMap = SHARED_PACKAGE_ALLOWED_WORKSPACE_DEPS } = {},
+) {
+  const errors = [];
+  const addError = (message) => {
+    errors.push(message);
+  };
+
+  const patterns = readWorkspacePatterns(targetRoot, addError);
+  if (patterns.length === 0) {
+    return { errors, workspaceCount: 0, runtimePackages: [] };
+  }
+
+  const workspaces = collectWorkspaces(targetRoot, patterns, addError);
   if (workspaces.length === 0) {
     addError('No workspace directories matched pnpm-workspace.yaml.');
   }
 
-  for (const workspace of workspaces) {
-    verifyWorkspace(workspace);
-    verifyBoundaries(workspace);
+  const { runtimeSharedPackages, configOnlyPackages } =
+    deriveRuntimeSharedPackages(targetRoot);
+
+  const workspacePathSet = new Set(
+    workspaces.map((dir) => relativeWorkspacePath(targetRoot, dir)),
+  );
+  for (const runtimePath of runtimeSharedPackages) {
+    if (!workspacePathSet.has(runtimePath)) {
+      addError(
+        `${runtimePath}: directory under packages/ is not included in pnpm-workspace.yaml.`,
+      );
+    }
   }
+
+  const manifestsByName = new Map();
+
+  for (const dir of workspaces) {
+    const workspacePath = relativeWorkspacePath(targetRoot, dir);
+    const manifest = readManifest(targetRoot, dir, addError);
+    if (!manifest) {
+      continue;
+    }
+
+    if (!configOnlyPackages.has(workspacePath)) {
+      verifyWorkspaceTasks(
+        workspacePath,
+        manifest,
+        runtimeSharedPackages,
+        addError,
+      );
+    }
+
+    verifyBoundaries(
+      targetRoot,
+      dir,
+      manifest,
+      runtimeSharedPackages,
+      allowedDepsMap,
+      addError,
+    );
+
+    if (
+      typeof manifest.name === 'string' &&
+      manifest.name.startsWith('@master-sheet/') &&
+      !configOnlyPackages.has(workspacePath)
+    ) {
+      const runtimeDeps = {
+        ...(manifest.dependencies ?? {}),
+        ...(manifest.peerDependencies ?? {}),
+      };
+      const workspaceDeps = Object.keys(runtimeDeps)
+        .filter((dep) => dep.startsWith('@master-sheet/'))
+        .sort();
+      manifestsByName.set(manifest.name, {
+        workspacePath,
+        deps: workspaceDeps,
+      });
+    }
+  }
+
+  verifyDependencyCycles(manifestsByName, addError);
+
+  return {
+    errors,
+    workspaceCount: workspaces.length,
+    runtimePackages: [...runtimeSharedPackages].sort(),
+  };
+}
+
+const isEntrypoint =
+  process.argv[1] &&
+  resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
+
+if (isEntrypoint) {
+  const defaultRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const rootArgIndex = process.argv.indexOf('--root');
+  const targetRoot =
+    rootArgIndex !== -1 && process.argv[rootArgIndex + 1]
+      ? resolve(process.argv[rootArgIndex + 1])
+      : defaultRoot;
+
+  const { errors, workspaceCount, runtimePackages } =
+    verifyWorkspaceRoot(targetRoot);
 
   if (errors.length === 0) {
     console.log(
-      `Workspace task contract OK (${workspaces.length} workspace(s) checked).`,
+      `Workspace task contract OK (${workspaceCount} workspace(s) checked, ${runtimePackages.length} runtime package(s) derived).`,
     );
+  } else {
+    for (const error of errors) {
+      console.error(`error: ${error}`);
+    }
+    process.exitCode = 1;
   }
-}
-
-if (errors.length > 0) {
-  for (const error of errors) {
-    console.error(`error: ${error}`);
-  }
-
-  process.exitCode = 1;
 }

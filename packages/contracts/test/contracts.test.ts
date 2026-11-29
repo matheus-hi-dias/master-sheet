@@ -1,11 +1,34 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  API_ERROR_CODES,
+  FIELD_TYPE_CODES,
+  FIELD_TYPE_MESSAGE_KEYS,
+  ISSUE_CODES,
+  NUMERIC_FIELD_TYPES,
+  PASSWORD_RULE_CODES,
+  SUPPORTED_FIELD_TYPES,
+  apiErrorMessageKey,
+  authRegisterResponseSchema,
   buildDefaultValues,
   buildItemDefaults,
+  clientPlatformSchema,
+  collectFieldsFromList,
+  collectTabFieldLabels,
+  fieldTypeMessageKey,
+  formatIssuePath,
+  isApiErrorCode,
+  isIssueCode,
+  isPasswordRuleCode,
+  issueMessageKey,
+  loginPayloadSchema,
+  passwordMessageKey,
+  tabFieldCount,
   templateStructureSchema,
+  toApiErrorCode,
   toNumber,
   toStringValue,
+  totalFields,
   type FieldDefinition,
   type TemplateStructure,
 } from '../src/index';
@@ -227,4 +250,180 @@ test('toStringValue matches legacy frontend coercion', () => {
   assert.equal(toStringValue(null), '');
   assert.equal(toStringValue(undefined), '');
   assert.equal(toStringValue(false), 'false');
+});
+
+test('FIELD_TYPE_CODES covers SUPPORTED_FIELD_TYPES exhaustively', () => {
+  assert.deepEqual(FIELD_TYPE_CODES, [...SUPPORTED_FIELD_TYPES]);
+  assert.deepEqual(
+    Object.keys(FIELD_TYPE_MESSAGE_KEYS).sort(),
+    [...SUPPORTED_FIELD_TYPES].sort(),
+  );
+
+  for (const code of SUPPORTED_FIELD_TYPES) {
+    assert.equal(FIELD_TYPE_MESSAGE_KEYS[code], fieldTypeMessageKey(code));
+  }
+
+  assert.deepEqual(NUMERIC_FIELD_TYPES, ['number', 'dots', 'checkbox']);
+});
+
+test('message key builders follow namespace.code convention', () => {
+  assert.equal(fieldTypeMessageKey('textarea'), 'fieldType.textarea');
+  assert.equal(passwordMessageKey('MIN_LENGTH'), 'password.MIN_LENGTH');
+  assert.equal(issueMessageKey('FORMULA_CYCLE'), 'issue.FORMULA_CYCLE');
+});
+
+test('totalFields, tabFieldCount, and collectTabFieldLabels summarize TemplateStructure', () => {
+  const structure: TemplateStructure = {
+    system: 'dnd5e',
+    version: 1,
+    tabs: [
+      {
+        id: 't1',
+        label: 'Core',
+        sections: [
+          {
+            id: 's1',
+            title: 'Stats',
+            fields: [
+              { id: 'str', label: 'Strength', type: 'number' },
+              {
+                id: 'mod',
+                label: 'Modifier',
+                type: 'formula',
+                expression: 'floor((str - 10) / 2)',
+                dependencies: ['str'],
+              },
+              { id: 'dex', label: 'Dexterity', type: 'number' },
+            ],
+          },
+          {
+            id: 's2',
+            title: 'Notes',
+            fields: [{ id: 'bio', label: 'Bio', type: 'textarea' }],
+          },
+        ],
+      },
+      {
+        id: 't2',
+        label: 'Gear',
+        sections: [
+          {
+            id: 's3',
+            title: 'Bag',
+            fields: [
+              { id: 'gold', label: 'Gold', type: 'number' },
+              { id: 'notes', label: 'Notes', type: 'text' },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  assert.equal(tabFieldCount(structure.tabs[0]!), 4);
+  assert.equal(tabFieldCount(structure.tabs[1]!), 2);
+  assert.equal(totalFields(structure), 6);
+  assert.deepEqual(collectTabFieldLabels(structure), [
+    'Strength',
+    'Dexterity',
+    'Bio',
+    'Gold',
+  ]);
+  assert.deepEqual(collectTabFieldLabels(structure, 2), [
+    'Strength',
+    'Dexterity',
+  ]);
+});
+
+test('API_ERROR_CODES combines disjoint ISSUE_CODES and PASSWORD_RULE_CODES', () => {
+  const issueSet = new Set<string>(ISSUE_CODES);
+  const passwordSet = new Set<string>(PASSWORD_RULE_CODES);
+
+  for (const code of PASSWORD_RULE_CODES) {
+    assert.equal(issueSet.has(code), false);
+  }
+  for (const code of ISSUE_CODES) {
+    assert.equal(passwordSet.has(code), false);
+  }
+
+  assert.deepEqual(API_ERROR_CODES, [...ISSUE_CODES, ...PASSWORD_RULE_CODES]);
+});
+
+test('type guards, toApiErrorCode, and apiErrorMessageKey resolve wire codes', () => {
+  assert.equal(isIssueCode('FORMULA_SYNTAX'), true);
+  assert.equal(isIssueCode('MIN_LENGTH'), false);
+  assert.equal(isPasswordRuleCode('MIN_LENGTH'), true);
+  assert.equal(isPasswordRuleCode('FORMULA_SYNTAX'), false);
+  assert.equal(isApiErrorCode('FORMULA_SYNTAX'), true);
+  assert.equal(isApiErrorCode('MIN_LENGTH'), true);
+  assert.equal(isApiErrorCode('isEmail'), false);
+
+  assert.equal(toApiErrorCode('FORMULA_SYNTAX'), 'FORMULA_SYNTAX');
+  assert.equal(toApiErrorCode('LOWERCASE'), 'LOWERCASE');
+  assert.equal(toApiErrorCode('isEmail'), 'INVALID_VALUE');
+  assert.equal(toApiErrorCode('UNKNOWN_OR_IGNORED'), 'INVALID_VALUE');
+  assert.equal(toApiErrorCode(''), 'INVALID_VALUE');
+
+  for (const code of ISSUE_CODES) {
+    assert.equal(apiErrorMessageKey(code), `issue.${code}`);
+  }
+  for (const code of PASSWORD_RULE_CODES) {
+    assert.equal(apiErrorMessageKey(code), `password.${code}`);
+  }
+});
+
+test('formatIssuePath formats string and numeric segments consistently', () => {
+  assert.equal(formatIssuePath([]), '');
+  assert.equal(formatIssuePath(['email']), 'email');
+  assert.equal(
+    formatIssuePath(['tabs', 0, 'sections', 1, 'id']),
+    'tabs[0].sections[1].id',
+  );
+  assert.equal(formatIssuePath([0, 'name']), '[0].name');
+});
+
+test('collectFieldsFromList traverses nested repeater item schemas', () => {
+  const fields: FieldDefinition[] = [
+    {
+      id: 'items',
+      label: 'Items',
+      type: 'repeater',
+      itemSchema: [
+        { id: 'name', label: 'Name', type: 'text' },
+        {
+          id: 'mods',
+          label: 'Mods',
+          type: 'repeater',
+          itemSchema: [{ id: 'val', label: 'Value', type: 'number' }],
+        },
+      ],
+    },
+  ];
+
+  assert.deepEqual(
+    collectFieldsFromList(fields).map((f) => f.id),
+    ['items', 'name', 'mods', 'val'],
+  );
+});
+
+test('auth wire schemas parse valid platform and payloads', () => {
+  assert.equal(clientPlatformSchema.parse('web'), 'web');
+  assert.equal(clientPlatformSchema.parse('mobile'), 'mobile');
+  assert.equal(clientPlatformSchema.safeParse('desktop').success, false);
+
+  assert.deepEqual(
+    loginPayloadSchema.parse({ email: 'a@b.com', password: 'secret' }),
+    { email: 'a@b.com', password: 'secret' },
+  );
+
+  const registerResp = authRegisterResponseSchema.parse({
+    user: {
+      id: '00000000-0000-4000-8000-000000000001',
+      email: 'a@b.com',
+      name: null,
+      emailVerified: false,
+    },
+    email_verification_required: true,
+  });
+  assert.equal(registerResp.email_verification_required, true);
 });
