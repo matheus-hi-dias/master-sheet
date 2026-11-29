@@ -26,6 +26,7 @@ export {
 } from './endpoints/templates';
 export {
   ApiError,
+  createApiErrorFormatter,
   formatApiErrorMessage,
   isApiError,
   normalizeApiError,
@@ -49,3 +50,9 @@ export type {
   TokenProvider,
 } from './provider';
 export { buildQueryString, withQuery, type QueryParamValue } from './query';
+export {
+  createSessionEmitter,
+  singleFlight,
+  type SessionEmitter,
+  type SessionListener,
+} from './session';

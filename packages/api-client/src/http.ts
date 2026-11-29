@@ -1,6 +1,7 @@
 import { ApiError, normalizeApiError } from './errors';
 import type { RequestCredentialsMode, TokenProvider } from './provider';
 import { withQuery, type QueryParamValue } from './query';
+import { singleFlight } from './session';
 
 export const DEFAULT_TIMEOUT_MS = 15_000;
 
@@ -50,7 +51,12 @@ export type RequestFn = <T>(
 ) => Promise<T>;
 
 export function normalizeBaseUrl(baseUrl: string): string {
-  return baseUrl.trim().replace(/\/+$/, '');
+  const trimmed = baseUrl.trim();
+  let end = trimmed.length;
+  while (end > 0 && trimmed.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return trimmed.slice(0, end);
 }
 
 async function parseResponseBody(
@@ -74,19 +80,11 @@ export function createHttpTransport(config: HttpTransportConfig): RequestFn {
   const fetchImpl: FetchLike =
     config.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
 
-  let inFlightRefresh: Promise<boolean> | null = null;
-
-  const refreshOnce = (): Promise<boolean> => {
-    if (!inFlightRefresh) {
-      inFlightRefresh = Promise.resolve()
-        .then(() => config.tokenProvider.refresh())
-        .catch(() => false)
-        .finally(() => {
-          inFlightRefresh = null;
-        });
-    }
-    return inFlightRefresh;
-  };
+  const refreshOnce = singleFlight(() =>
+    Promise.resolve()
+      .then(() => config.tokenProvider.refresh())
+      .catch(() => false),
+  );
 
   return async function request<T>(
     path: string,

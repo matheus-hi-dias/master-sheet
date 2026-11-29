@@ -1,16 +1,16 @@
 import {
-  ISSUE_CODES,
-  type IssueCode,
-  type ValidationIssue,
+  apiErrorMessageKey,
+  toApiErrorCode,
+  type ApiErrorCode,
+  type ApiValidationIssue,
+  type MessageKey,
 } from '@master-sheet/contracts';
-
-const VALID_ISSUE_CODES = new Set<string>(ISSUE_CODES);
 
 export interface ApiErrorShape {
   readonly status: number;
   readonly message: string;
-  readonly codes: IssueCode[];
-  readonly issues: ValidationIssue[];
+  readonly codes: ApiErrorCode[];
+  readonly issues: ApiValidationIssue[];
 }
 
 /**
@@ -18,8 +18,8 @@ export interface ApiErrorShape {
  */
 export class ApiError extends Error implements ApiErrorShape {
   readonly status: number;
-  readonly codes: IssueCode[];
-  readonly issues: ValidationIssue[];
+  readonly codes: ApiErrorCode[];
+  readonly issues: ApiValidationIssue[];
 
   constructor(shape: ApiErrorShape) {
     super(shape.message);
@@ -71,31 +71,28 @@ function extractMessage(body: unknown, fallbackMessage: string): string {
 }
 
 function extractIssues(body: unknown): {
-  issues: ValidationIssue[];
-  codes: IssueCode[];
+  issues: ApiValidationIssue[];
+  codes: ApiErrorCode[];
 } {
   if (!isRecord(body) || !Array.isArray(body.issues)) {
     return { issues: [], codes: [] };
   }
 
-  const issues: ValidationIssue[] = [];
-  const codes: IssueCode[] = [];
-  const seenCodes = new Set<IssueCode>();
+  const issues: ApiValidationIssue[] = [];
+  const codes: ApiErrorCode[] = [];
+  const seenCodes = new Set<ApiErrorCode>();
 
   for (const item of body.issues) {
     if (!isRecord(item)) {
       continue;
     }
 
-    if (
-      typeof item.code !== 'string' ||
-      !VALID_ISSUE_CODES.has(item.code) ||
-      typeof item.message !== 'string'
-    ) {
+    if (typeof item.code !== 'string' || item.code.trim().length === 0) {
       continue;
     }
 
-    const code = item.code as IssueCode;
+    const code = toApiErrorCode(item.code);
+    const message = typeof item.message === 'string' ? item.message : '';
     const path = Array.isArray(item.path)
       ? item.path.filter(
           (segment): segment is string | number =>
@@ -106,7 +103,7 @@ function extractIssues(body: unknown): {
     issues.push({
       code,
       path,
-      message: item.message,
+      message,
     });
 
     if (!seenCodes.has(code)) {
@@ -145,7 +142,7 @@ export function formatApiErrorMessage(
   error: unknown,
   options: {
     fallback: string;
-    translateCode?: (code: IssueCode) => string;
+    translateCode?: (code: ApiErrorCode) => string;
   },
 ): string {
   if (isApiError(error)) {
@@ -162,4 +159,18 @@ export function formatApiErrorMessage(
   }
 
   return options.fallback;
+}
+
+/**
+ * Binds an application's `MessageKey` catalog translator to produce a concise
+ * `(error, fallback) => string` helper for UI call sites.
+ */
+export function createApiErrorFormatter(
+  translate: (key: MessageKey) => string,
+): (error: unknown, fallback: string) => string {
+  return (error: unknown, fallback: string) =>
+    formatApiErrorMessage(error, {
+      fallback,
+      translateCode: (code) => translate(apiErrorMessageKey(code)),
+    });
 }

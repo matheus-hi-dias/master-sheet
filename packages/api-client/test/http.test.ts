@@ -3,10 +3,14 @@ import test from 'node:test';
 import type { AuthSessionResponse } from '@master-sheet/contracts';
 import {
   ApiError,
+  createApiErrorFormatter,
   createHttpTransport,
+  createSessionEmitter,
   formatApiErrorMessage,
   isApiError,
   normalizeApiError,
+  normalizeBaseUrl,
+  singleFlight,
   type ClientPlatform,
   type FetchLike,
   type FetchRequestInitLike,
@@ -376,19 +380,23 @@ test('normalizes string, array, structured issues, and non-JSON errors', () => {
       {
         code: 'UNKNOWN_OR_IGNORED',
         path: [],
-        message: 'Ignored',
+        message: 'Mapped to INVALID_VALUE',
       },
     ],
   });
   assert.equal(issueError.status, 400);
-  assert.deepEqual(issueError.codes, ['FORMULA_SYNTAX']);
-  assert.equal(issueError.issues.length, 2);
+  assert.deepEqual(issueError.codes, ['FORMULA_SYNTAX', 'INVALID_VALUE']);
+  assert.equal(issueError.issues.length, 3);
+  assert.equal(issueError.issues[2]?.code, 'INVALID_VALUE');
 
   const formatted = formatApiErrorMessage(issueError, {
     fallback: 'Fallback',
     translateCode: (code) => `translated:${code}`,
   });
-  assert.equal(formatted, 'translated:FORMULA_SYNTAX');
+  assert.equal(
+    formatted,
+    'translated:FORMULA_SYNTAX · translated:INVALID_VALUE',
+  );
 
   const textError = normalizeApiError(502, 'Bad Gateway', 'Gateway Error');
   assert.equal(textError.status, 502);
@@ -397,4 +405,94 @@ test('normalizes string, array, structured issues, and non-JSON errors', () => {
   const emptyError = normalizeApiError(500, null, 'Internal Server Error');
   assert.equal(emptyError.status, 500);
   assert.equal(emptyError.message, 'Internal Server Error');
+});
+
+test('normalizeBaseUrl trims trailing slashes in linear time without regex', () => {
+  assert.equal(normalizeBaseUrl('  https://api.example.com///  '), 'https://api.example.com');
+  assert.equal(normalizeBaseUrl('https://api.example.com'), 'https://api.example.com');
+  assert.equal(normalizeBaseUrl('////'), '');
+
+  const longUrl = `https://api.example.com${'/'.repeat(100_000)}`;
+  assert.equal(normalizeBaseUrl(longUrl), 'https://api.example.com');
+});
+
+test('normalizeApiError preserves password rule codes and createApiErrorFormatter translates them', () => {
+  const error = normalizeApiError(400, {
+    statusCode: 400,
+    message: ['Password too weak'],
+    issues: [
+      { code: 'MIN_LENGTH', path: ['password'], message: 'Too short' },
+      { code: 'LOWERCASE', path: ['password'], message: 'Needs lowercase' },
+      { code: 'isEmail', path: ['email'], message: 'Invalid email' },
+    ],
+  });
+
+  assert.deepEqual(error.codes, ['MIN_LENGTH', 'LOWERCASE', 'INVALID_VALUE']);
+  assert.equal(error.issues.length, 3);
+
+  const format = createApiErrorFormatter((key) => `[${key}]`);
+  assert.equal(
+    format(error, 'Fallback'),
+    '[password.MIN_LENGTH] · [password.LOWERCASE] · [issue.INVALID_VALUE]',
+  );
+
+  const noCodeError = normalizeApiError(400, { message: 'Plain server error' });
+  assert.equal(format(noCodeError, 'Fallback'), 'Plain server error');
+  assert.equal(format(null, 'Fallback'), 'Fallback');
+});
+
+test('singleFlight deduplicates concurrent calls and resets after settle', async () => {
+  let runs = 0;
+  let shouldFail = false;
+
+  const task = singleFlight(async () => {
+    runs += 1;
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    if (shouldFail) {
+      throw new Error('boom');
+    }
+    return runs;
+  });
+
+  const [a, b, c] = await Promise.all([task(), task(), task()]);
+  assert.equal(a, 1);
+  assert.equal(b, 1);
+  assert.equal(c, 1);
+  assert.equal(runs, 1);
+
+  shouldFail = true;
+  await assert.rejects(() => Promise.all([task(), task()]), /boom/);
+  assert.equal(runs, 2);
+
+  shouldFail = false;
+  const afterFailure = await task();
+  assert.equal(afterFailure, 3);
+});
+
+test('createSessionEmitter notifies subscribers and supports unsubscribing', () => {
+  const emitter = createSessionEmitter();
+  const seen: Array<string | null> = [];
+
+  const unsubscribe = emitter.subscribe((session) => {
+    seen.push(session ? session.access_token : null);
+  });
+
+  emitter.notify({
+    access_token: 'tok-1',
+    user: {
+      id: '00000000-0000-4000-8000-000000000001',
+      email: 'a@b.com',
+    },
+  });
+  emitter.notify(null);
+  unsubscribe();
+  emitter.notify({
+    access_token: 'tok-2',
+    user: {
+      id: '00000000-0000-4000-8000-000000000001',
+      email: 'a@b.com',
+    },
+  });
+
+  assert.deepEqual(seen, ['tok-1', null]);
 });
