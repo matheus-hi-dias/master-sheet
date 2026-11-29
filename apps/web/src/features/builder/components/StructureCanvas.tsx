@@ -8,7 +8,11 @@ import {
 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import type { FormulaContext } from '@master-sheet/sheet-engine/formula';
-import type { FieldDefinition, FieldType } from '@master-sheet/contracts';
+import {
+  FIELD_TYPE_CODES,
+  type FieldDefinition,
+  type FieldType,
+} from '@master-sheet/contracts';
 import type { Builder } from '../hooks/useBuilder';
 import type { DepCandidate } from '../lib/structureOps';
 import { FieldConfigForm } from './FieldConfigForm';
@@ -20,17 +24,6 @@ interface StructureCanvasProps {
   labelById?: Record<string, string>;
   previewContext?: FormulaContext;
 }
-
-const FIELD_TYPES: FieldType[] = [
-  'number',
-  'text',
-  'textarea',
-  'dots',
-  'select',
-  'checkbox',
-  'formula',
-  'repeater',
-];
 
 function iconButton(
   title: string,
@@ -282,7 +275,7 @@ export function StructureCanvas({
                       <option value="text" disabled>
                         Choose field type…
                       </option>
-                      {FIELD_TYPES.map((type) => (
+                      {FIELD_TYPE_CODES.map((type) => (
                         <option key={type} value={type}>
                           Add {type} field
                         </option>
@@ -317,7 +310,7 @@ export function StructureCanvas({
               }
               className="ml-auto bg-bg-panel border border-border rounded px-2 py-1 text-[11px] text-gold outline-none cursor-pointer"
             >
-              {FIELD_TYPES.map((type) => (
+              {FIELD_TYPE_CODES.map((type) => (
                 <option key={type} value={type}>
                   {type}
                 </option>

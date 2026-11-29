@@ -10,9 +10,13 @@ import { Input } from '../../../components/ui/Input';
 import { Button } from '@master-sheet/ui/button';
 import { useAuthStore } from '../../../store/useAuthStore';
 import {
+  PASSWORD_RULE_CODES,
+  passwordMessageKey,
+} from '@master-sheet/contracts';
+import { translate } from '../../../lib/i18n/pt-BR';
+import {
   loginSchema,
   registerSchema,
-  passwordRulesText,
   type LoginFormData,
   type RegisterFormData,
 } from '../schemas/authSchema';
@@ -130,9 +134,15 @@ export function Login() {
             label="Senha"
             type="password"
             placeholder="••••••••"
-            tooltip={passwordRulesText}
+            tooltip={PASSWORD_RULE_CODES.map((code) =>
+              translate(passwordMessageKey(code)),
+            ).join(' · ')}
             {...register('password')}
-            error={errors.password?.message}
+            error={
+              errors.password?.message
+                ? translate(errors.password.message)
+                : undefined
+            }
           />
 
           {tab === 'register' && (

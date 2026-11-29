@@ -1,19 +1,9 @@
-import type {
-  FieldDefinition,
-  FieldType,
-  TemplateStructure,
+import {
+  SUPPORTED_FIELD_TYPES,
+  isSupportedFieldType,
+  type FieldDefinition,
+  type TemplateStructure,
 } from '@master-sheet/contracts';
-
-const FIELD_TYPES: FieldType[] = [
-  'number',
-  'text',
-  'textarea',
-  'dots',
-  'select',
-  'checkbox',
-  'formula',
-  'repeater',
-];
 
 export function parseTemplateStructure(raw: string) {
   let parsed: unknown;
@@ -96,9 +86,10 @@ function validateNode(
 function parseFields(fields: unknown[], depth: number): FieldDefinition[] {
   return fields.map((fieldNode, index) => {
     const field = fieldNode as Record<string, unknown>;
-    const type = FIELD_TYPES.includes(field.type as FieldType)
-      ? (field.type as FieldType)
-      : 'text';
+    const rawType = typeof field.type === 'string' ? field.type : '';
+    const type = isSupportedFieldType(rawType)
+      ? rawType
+      : SUPPORTED_FIELD_TYPES[1];
     const id = typeof field.id === 'string' ? field.id : `f_${index}`;
     const label = typeof field.label === 'string' ? field.label : id;
 

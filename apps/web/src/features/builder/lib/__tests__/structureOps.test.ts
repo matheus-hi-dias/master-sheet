@@ -1,4 +1,8 @@
-import type { TemplateStructure } from '@master-sheet/contracts';
+import {
+  issueMessageKey,
+  type TemplateStructure,
+} from '@master-sheet/contracts';
+import { translate } from '../../../../lib/i18n/pt-BR';
 import {
   addField,
   createField,
@@ -86,7 +90,9 @@ describe('structureOps', () => {
       dependencies: ['other_formula'],
     });
     const errors = validateStructure(structure);
-    expect(errors.some((error) => error.includes('other_formula'))).toBe(true);
+    expect(errors).toContain(
+      translate(issueMessageKey('FORMULA_DEPENDENCY_ON_FORMULA')),
+    );
   });
 
   it('creates fields with readable, label-derived ids', () => {

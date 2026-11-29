@@ -1,23 +1,20 @@
 import { replaceIdentifier } from '@master-sheet/sheet-engine/formula';
 import { validateTemplateStructure } from '@master-sheet/sheet-engine/validation';
-import type {
-  FieldDefinition,
-  FieldType,
-  SectionDefinition,
-  TabDefinition,
-  TemplateStructure,
+import {
+  NUMERIC_FIELD_TYPES,
+  issueMessageKey,
+  type FieldDefinition,
+  type FieldType,
+  type SectionDefinition,
+  type TabDefinition,
+  type TemplateStructure,
 } from '@master-sheet/contracts';
+import { translate } from '../../../lib/i18n/pt-BR';
 
 export interface DepCandidate {
   id: string;
   label: string;
 }
-
-export const NUMERIC_FIELD_TYPES: readonly FieldType[] = [
-  'number',
-  'dots',
-  'checkbox',
-];
 
 const DEFAULT_LABELS: Record<FieldType, string> = {
   number: 'Number',
@@ -458,5 +455,7 @@ export function dependencyCandidates(
 export function validateStructure(structure: TemplateStructure): string[] {
   const result = validateTemplateStructure(structure);
 
-  return result.ok ? [] : result.issues.map((item) => item.message);
+  return result.ok
+    ? []
+    : result.issues.map((item) => translate(issueMessageKey(item.code)));
 }
