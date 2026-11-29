@@ -17,10 +17,8 @@ export interface SecureStorageAdapter {
   deleteItemAsync(key: string): Promise<void>;
 }
 
-export type MobileSessionListener = SessionListener;
-
 export interface MobileTokenProvider extends TokenProvider {
-  subscribe(listener: MobileSessionListener): () => void;
+  subscribe(listener: SessionListener): () => void;
   getStoredRefreshToken(): Promise<string | null>;
 }
 

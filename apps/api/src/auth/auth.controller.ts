@@ -81,10 +81,16 @@ export class AuthController {
     @Req() request: Request,
     @Headers('x-client-platform') platform = 'web',
   ) {
-    return this.authService.register(user, this.resolvePlatform(platform), {
-      ip: request.ip,
-      userAgent: request.headers['user-agent'],
-    });
+    const result = await this.authService.register(
+      user,
+      this.resolvePlatform(platform),
+      {
+        ip: request.ip,
+        userAgent: request.headers['user-agent'],
+      },
+    );
+
+    return result.payload;
   }
 
   @Post('login')

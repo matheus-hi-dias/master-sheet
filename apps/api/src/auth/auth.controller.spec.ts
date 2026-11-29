@@ -4,8 +4,11 @@ jest.mock('../prisma/prisma.service', () => ({
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { authRegisterResponseSchema } from '@master-sheet/contracts';
+import type { Request } from 'express';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import type { RegisterDto } from './dto/register.dto';
 
 describe('AuthController', () => {
   let controller: AuthController;
@@ -30,6 +33,52 @@ describe('AuthController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  describe('register', () => {
+    it('returns the unwrapped flat AuthRegisterResponse payload', async () => {
+      const registerMock = jest.fn().mockResolvedValue({
+        payload: {
+          user: {
+            id: '00000000-0000-4000-8000-000000000001',
+            email: 'hero@example.com',
+            name: 'Hero',
+            emailVerified: false,
+          },
+          email_verification_required: true,
+        },
+      });
+      (
+        controller['authService'] as unknown as { register: jest.Mock }
+      ).register = registerMock;
+
+      const dto: RegisterDto = {
+        email: 'hero@example.com',
+        password: 'Password123!',
+        name: 'Hero',
+      };
+      const req = {
+        ip: '127.0.0.1',
+        headers: { 'user-agent': 'jest-test' },
+      } as unknown as Request;
+
+      const response = await controller.register(dto, req, 'web');
+
+      expect(registerMock).toHaveBeenCalledWith(dto, 'web', {
+        ip: '127.0.0.1',
+        userAgent: 'jest-test',
+      });
+      expect(authRegisterResponseSchema.parse(response)).toEqual({
+        user: {
+          id: '00000000-0000-4000-8000-000000000001',
+          email: 'hero@example.com',
+          name: 'Hero',
+          emailVerified: false,
+        },
+        email_verification_required: true,
+      });
+      expect('payload' in response).toBe(false);
+    });
   });
 
   describe('verifyEmailGet', () => {

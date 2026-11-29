@@ -7,10 +7,8 @@ import {
 } from '@master-sheet/api-client';
 import type { AuthSessionResponse } from '@master-sheet/contracts';
 
-export type WebSessionListener = SessionListener;
-
 export interface WebTokenProvider extends TokenProvider {
-  subscribe(listener: WebSessionListener): () => void;
+  subscribe(listener: SessionListener): () => void;
 }
 
 export interface CreateWebTokenProviderOptions {

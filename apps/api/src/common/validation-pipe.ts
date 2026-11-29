@@ -10,8 +10,6 @@ import {
   type ApiValidationIssue,
 } from '@master-sheet/contracts';
 
-export type ValidationPipeIssue = ApiValidationIssue;
-
 function resolveConstraintCode(
   constraintName: string,
   contextCode?: string,
@@ -30,9 +28,9 @@ function resolveConstraintCode(
 function collectIssues(
   errors: ValidationError[],
   parentPath: Array<string | number> = [],
-): { messages: string[]; issues: ValidationPipeIssue[] } {
+): { messages: string[]; issues: ApiValidationIssue[] } {
   const messages: string[] = [];
-  const issues: ValidationPipeIssue[] = [];
+  const issues: ApiValidationIssue[] = [];
 
   for (const error of errors) {
     const path = [...parentPath, error.property];
