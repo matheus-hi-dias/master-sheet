@@ -2,6 +2,7 @@ import { replaceIdentifier } from './formula';
 import { validateTemplateStructure } from './validation';
 import {
   NUMERIC_FIELD_TYPES,
+  collectFields,
   type FieldDefinition,
   type FieldType,
   type SectionDefinition,
@@ -356,11 +357,11 @@ function collectTopLevelFields(
 }
 
 export function collectAllFields(fields: FieldDefinition[]): FieldDefinition[] {
-  return fields.flatMap((field) =>
-    field.type === 'repeater'
-      ? [field, ...collectAllFields(field.itemSchema ?? [])]
-      : [field],
-  );
+  return collectFields({
+    system: '',
+    version: 1,
+    tabs: [{ id: '', label: '', sections: [{ id: '', title: '', fields }] }],
+  });
 }
 
 export function collectAllIds(structure: TemplateStructure): string[] {
@@ -383,7 +384,7 @@ export function fieldLabelMap(
   structure: TemplateStructure,
 ): Record<string, string> {
   const map: Record<string, string> = {};
-  for (const field of collectAllFields(collectTopLevelFields(structure))) {
+  for (const field of collectFields(structure)) {
     map[field.id] = field.label;
   }
   return map;
