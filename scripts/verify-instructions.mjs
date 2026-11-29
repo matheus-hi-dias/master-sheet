@@ -14,6 +14,7 @@ const APP_INSTRUCTION_FILE = 'AGENTS.md';
 const PACKAGE_TOKEN_RE = /packages\/([A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9_-]|[A-Za-z0-9])/g;
 const SCOPED_PACKAGE_RE = /@master-sheet\/([a-z0-9][a-z0-9._-]*[a-z0-9_-]|[a-z0-9])/g;
 const PACKAGE_PATH_START_RE = /^packages\/[A-Za-z0-9][A-Za-z0-9._-]*/;
+const MARKDOWN_LIST_ITEM_RE = /^\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+/;
 const PACKAGE_COLON_LIST_RE = /^packages\/\s*:\s*(.+)$/;
 const PACKAGE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const SUBSET_MARKER_RE = /^<!--\s*package-inventory:\s*subset\s*-->$/;
@@ -83,6 +84,7 @@ function contentOf(line) {
 }
 
 function readLineEntry(line) {
+  const isListItem = MARKDOWN_LIST_ITEM_RE.test(line);
   const content = contentOf(line);
   const colonList = content.match(PACKAGE_COLON_LIST_RE);
 
@@ -105,7 +107,7 @@ function readLineEntry(line) {
   const names = [...content.matchAll(PACKAGE_TOKEN_RE)].map(
     (match) => match[1],
   );
-  return { kind: 'entry', names };
+  return { kind: isListItem ? 'bullet' : 'block', names };
 }
 
 function isSubsetMarkerBefore(lines, startIndex) {
@@ -146,10 +148,11 @@ function extractTablePackageNames(line) {
 }
 
 /**
- * Recognizes three inventory shapes in markdown/YAML:
- * 1. `packages/: a, b, c` colon lists
- * 2. runs of >= 2 consecutive lines beginning with `packages/<name>`
- * 3. markdown tables with >= 1 row containing `packages/<name>` tokens
+ * Recognizes four inventory shapes in markdown/YAML:
+ * 1. `packages/: a, b, c` colon lists (>= 1 item)
+ * 2. markdown bullet/ordered lists of `packages/<name>` entries (>= 1 item)
+ * 3. runs of >= 2 consecutive non-list lines beginning with `packages/<name>`
+ * 4. markdown tables with >= 1 row containing `packages/<name>` tokens
  */
 export function readInventories(source) {
   const lines = source.split(/\r?\n/);
@@ -195,13 +198,15 @@ export function readInventories(source) {
     }
   }
 
-  // 2) Line-leading runs and colon lists outside tables
+  // 2) Markdown bullet lists, line-leading runs, and colon lists outside tables
   let block = null;
+  let blockKind = null;
   let blockStart = -1;
 
   for (let i = 0; i < lines.length; i += 1) {
     if (tableLineIndices.has(i)) {
       block = null;
+      blockKind = null;
       blockStart = -1;
       continue;
     }
@@ -209,12 +214,14 @@ export function readInventories(source) {
     const entry = readLineEntry(lines[i]);
     if (!entry) {
       block = null;
+      blockKind = null;
       blockStart = -1;
       continue;
     }
 
     if (entry.kind === 'list') {
       block = null;
+      blockKind = null;
       blockStart = -1;
       inventories.push({
         kind: 'list',
@@ -225,11 +232,12 @@ export function readInventories(source) {
       continue;
     }
 
-    if (!block) {
+    if (!block || blockKind !== entry.kind) {
       block = [];
+      blockKind = entry.kind;
       blockStart = i;
       inventories.push({
-        kind: 'block',
+        kind: entry.kind,
         names: block,
         count: 0,
         isSubset: isSubsetMarkerBefore(lines, blockStart),

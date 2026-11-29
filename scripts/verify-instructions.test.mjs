@@ -268,3 +268,42 @@ test('checks tables with prose/multiple packages in package cells without flaggi
     rmSync(rootCommandTable, { recursive: true, force: true });
   }
 });
+
+test('rejects incomplete 1-item markdown bullet lists unless marked as subset, without flagging prose', () => {
+  const rootBullet = createFixtureRepo({
+    agents: ['- `packages/contracts`', ''].join('\n'),
+  });
+  try {
+    const result = verifyInstructionsRoot(rootBullet);
+    assert.ok(
+      result.errors.some(
+        (e) =>
+          e.startsWith('AGENTS.md:') &&
+          e.includes('package enumeration does not mention packages/eslint-config'),
+      ),
+      `Expected incomplete bullet list error, got: ${JSON.stringify(result.errors)}`,
+    );
+  } finally {
+    rmSync(rootBullet, { recursive: true, force: true });
+  }
+
+  const rootMarkedBullet = createFixtureRepo({
+    agents: ['<!-- package-inventory: subset -->', '- `packages/contracts`', ''].join('\n'),
+  });
+  try {
+    const result = verifyInstructionsRoot(rootMarkedBullet);
+    assert.deepEqual(result.errors, []);
+  } finally {
+    rmSync(rootMarkedBullet, { recursive: true, force: true });
+  }
+
+  const rootProse = createFixtureRepo({
+    agents: ['`packages/contracts` holds shared domain schemas.', ''].join('\n'),
+  });
+  try {
+    const result = verifyInstructionsRoot(rootProse);
+    assert.deepEqual(result.errors, []);
+  } finally {
+    rmSync(rootProse, { recursive: true, force: true });
+  }
+});

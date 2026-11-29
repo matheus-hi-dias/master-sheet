@@ -11,31 +11,20 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix, resolve, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  APP_SOURCE_ROOTS,
+  COMMON_SKIPPED_DIRECTORIES,
+} from './workspace-scan-config.mjs';
 
 const MIN_TOKENS = 40;
 const MIN_LINES = 5;
 
-const TARGET_ROOTS = [
-  'apps/api/src',
-  'apps/web/src',
-  'apps/mobile/app',
-  'apps/mobile/components',
-  'apps/mobile/context',
-  'apps/mobile/hooks',
-  'apps/mobile/lib',
-  'apps/mobile/services',
-  'apps/mobile/types',
-];
+const TARGET_ROOTS = Object.values(APP_SOURCE_ROOTS);
 
 const IGNORE_PATTERNS = [
-  '**/node_modules/**',
-  '**/dist/**',
-  '**/dist-test/**',
-  '**/coverage/**',
-  '**/.expo/**',
-  '**/.turbo/**',
-  '**/generated/**',
-  '**/__tests__/**',
+  ...[...COMMON_SKIPPED_DIRECTORIES, 'assets', '__tests__'].map(
+    (dir) => `**/${dir}/**`,
+  ),
   '**/*.spec.*',
   '**/*.test.*',
   '**/*.d.ts',
@@ -153,6 +142,8 @@ function runJscpd(root) {
       '--output',
       outputDir,
       '--silent',
+      '--format',
+      'typescript,tsx,javascript,jsx',
       '--ignore',
       IGNORE_PATTERNS,
       ...existingTargets,

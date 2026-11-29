@@ -1,27 +1,18 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-const APP_SOURCE_ROOTS = {
-  api: 'apps/api/src',
-  web: 'apps/web/src',
-  mobile: 'apps/mobile',
-};
+import {
+  APP_SOURCE_ROOTS,
+  COMMON_SKIPPED_DIRECTORIES,
+} from './workspace-scan-config.mjs';
 
 const SKIPPED_DIRECTORIES = new Set([
-  'node_modules',
-  'dist',
-  'dist-test',
-  'coverage',
-  '.expo',
-  '.turbo',
-  '.vscode',
+  ...COMMON_SKIPPED_DIRECTORIES,
   'assets',
   'public',
   'prisma',
   'test',
   '__tests__',
-  'generated',
 ]);
 
 const EXPORT_DECL_RE =

@@ -9,6 +9,7 @@ import {
   sep,
 } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { COMMON_SKIPPED_DIRECTORIES } from './workspace-scan-config.mjs';
 
 const APP_TASKS = ['lint', 'check-types', 'test'];
 const FULL_TASKS = [...APP_TASKS, 'build'];
@@ -54,18 +55,7 @@ const SOURCE_EXTENSIONS = new Set([
   '.cjs',
 ]);
 
-const SKIPPED_DIRECTORIES = new Set([
-  'node_modules',
-  'dist',
-  'dist-test',
-  'build',
-  'coverage',
-  '.expo',
-  '.turbo',
-  'android',
-  'ios',
-  'generated',
-]);
+const SKIPPED_DIRECTORIES = new Set(COMMON_SKIPPED_DIRECTORIES);
 
 const FORBIDDEN_SHARED_IMPORTS = [
   'fs',
@@ -203,7 +193,7 @@ function relativeWorkspacePath(root, dir) {
   return relative(root, dir).split(sep).join('/');
 }
 
-function deriveRuntimeSharedPackages(root, addError) {
+function deriveRuntimeSharedPackages(root) {
   const packagesDir = join(root, 'packages');
   if (!existsSync(packagesDir)) {
     return {
@@ -277,25 +267,21 @@ function isForbiddenSharedImport(specifier, allowedPlatformImports = []) {
   );
 }
 
-function readManifest(root, dir, addError, { reportErrors = true } = {}) {
+function readManifest(root, dir, addError) {
   const workspacePath = relativeWorkspacePath(root, dir);
   const manifestPath = join(dir, 'package.json');
 
   if (!existsSync(manifestPath)) {
-    if (reportErrors) {
-      addError(`${workspacePath}: workspace directory has no package.json.`);
-    }
+    addError(`${workspacePath}: workspace directory has no package.json.`);
     return null;
   }
 
   try {
     return JSON.parse(readFileSync(manifestPath, 'utf8'));
   } catch (error) {
-    if (reportErrors) {
-      addError(
-        `${workspacePath}: package.json is not valid JSON (${error.message}).`,
-      );
-    }
+    addError(
+      `${workspacePath}: package.json is not valid JSON (${error.message}).`,
+    );
     return null;
   }
 }
@@ -560,7 +546,7 @@ export function verifyWorkspaceRoot(
   }
 
   const { runtimeSharedPackages, configOnlyPackages } =
-    deriveRuntimeSharedPackages(targetRoot, addError);
+    deriveRuntimeSharedPackages(targetRoot);
 
   const workspacePathSet = new Set(
     workspaces.map((dir) => relativeWorkspacePath(targetRoot, dir)),
