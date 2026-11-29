@@ -37,6 +37,22 @@ export type ValidationResult<T> =
   | { ok: true; data: T }
   | { ok: false; issues: ValidationIssue[] };
 
+/**
+ * Formats an issue path for display: `['tabs', 0, 'sections', 1, 'id']`
+ * becomes `tabs[0].sections[1].id`. An empty path yields `''`.
+ */
+export function formatIssuePath(path: ReadonlyArray<string | number>): string {
+  let result = '';
+  for (const segment of path) {
+    if (typeof segment === 'number') {
+      result += `[${segment}]`;
+    } else {
+      result += result.length === 0 ? segment : `.${segment}`;
+    }
+  }
+  return result;
+}
+
 export function issue(
   code: IssueCode,
   path: Array<string | number>,

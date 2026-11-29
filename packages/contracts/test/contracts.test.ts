@@ -1,18 +1,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  API_ERROR_CODES,
   FIELD_TYPE_CODES,
   FIELD_TYPE_MESSAGE_KEYS,
+  ISSUE_CODES,
   NUMERIC_FIELD_TYPES,
+  PASSWORD_RULE_CODES,
   SUPPORTED_FIELD_TYPES,
+  apiErrorMessageKey,
   buildDefaultValues,
   buildItemDefaults,
   collectTabFieldLabels,
   fieldTypeMessageKey,
+  formatIssuePath,
+  isApiErrorCode,
+  isIssueCode,
+  isPasswordRuleCode,
   issueMessageKey,
   passwordMessageKey,
   tabFieldCount,
   templateStructureSchema,
+  toApiErrorCode,
   toNumber,
   toStringValue,
   totalFields,
@@ -320,4 +329,51 @@ test('totalFields, tabFieldCount, and collectTabFieldLabels summarize TemplateSt
     'Strength',
     'Dexterity',
   ]);
+});
+
+test('API_ERROR_CODES combines disjoint ISSUE_CODES and PASSWORD_RULE_CODES', () => {
+  const issueSet = new Set<string>(ISSUE_CODES);
+  const passwordSet = new Set<string>(PASSWORD_RULE_CODES);
+
+  for (const code of PASSWORD_RULE_CODES) {
+    assert.equal(issueSet.has(code), false);
+  }
+  for (const code of ISSUE_CODES) {
+    assert.equal(passwordSet.has(code), false);
+  }
+
+  assert.deepEqual(API_ERROR_CODES, [...ISSUE_CODES, ...PASSWORD_RULE_CODES]);
+});
+
+test('type guards, toApiErrorCode, and apiErrorMessageKey resolve wire codes', () => {
+  assert.equal(isIssueCode('FORMULA_SYNTAX'), true);
+  assert.equal(isIssueCode('MIN_LENGTH'), false);
+  assert.equal(isPasswordRuleCode('MIN_LENGTH'), true);
+  assert.equal(isPasswordRuleCode('FORMULA_SYNTAX'), false);
+  assert.equal(isApiErrorCode('FORMULA_SYNTAX'), true);
+  assert.equal(isApiErrorCode('MIN_LENGTH'), true);
+  assert.equal(isApiErrorCode('isEmail'), false);
+
+  assert.equal(toApiErrorCode('FORMULA_SYNTAX'), 'FORMULA_SYNTAX');
+  assert.equal(toApiErrorCode('LOWERCASE'), 'LOWERCASE');
+  assert.equal(toApiErrorCode('isEmail'), 'INVALID_VALUE');
+  assert.equal(toApiErrorCode('UNKNOWN_OR_IGNORED'), 'INVALID_VALUE');
+  assert.equal(toApiErrorCode(''), 'INVALID_VALUE');
+
+  for (const code of ISSUE_CODES) {
+    assert.equal(apiErrorMessageKey(code), `issue.${code}`);
+  }
+  for (const code of PASSWORD_RULE_CODES) {
+    assert.equal(apiErrorMessageKey(code), `password.${code}`);
+  }
+});
+
+test('formatIssuePath formats string and numeric segments consistently', () => {
+  assert.equal(formatIssuePath([]), '');
+  assert.equal(formatIssuePath(['email']), 'email');
+  assert.equal(
+    formatIssuePath(['tabs', 0, 'sections', 1, 'id']),
+    'tabs[0].sections[1].id',
+  );
+  assert.equal(formatIssuePath([0, 'name']), '[0].name');
 });

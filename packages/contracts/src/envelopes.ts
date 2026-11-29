@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { apiValidationIssueSchema } from './api-errors';
 import { sheetDataSchema, tagSchema } from './sheet';
 import { templateStructureSchema } from './template';
 
@@ -97,15 +98,7 @@ export const apiErrorEnvelopeSchema = z.object({
   statusCode: z.number().int().optional(),
   message: z.union([z.string(), z.array(z.string())]),
   error: z.string().optional(),
-  issues: z
-    .array(
-      z.object({
-        code: z.string(),
-        path: z.array(z.union([z.string(), z.number()])),
-        message: z.string(),
-      }),
-    )
-    .optional(),
+  issues: z.array(apiValidationIssueSchema).optional(),
 });
 
 export type ApiErrorEnvelope = z.infer<typeof apiErrorEnvelopeSchema>;
