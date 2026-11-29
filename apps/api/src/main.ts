@@ -3,8 +3,9 @@ import { AppModule } from './app.module';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import helmet from 'helmet';
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
+import { createAppValidationPipe } from './common/validation-pipe';
 
 function assertAuthConfig() {
   const jwtSecret = process.env.JWT_SECRET?.trim();
@@ -71,13 +72,7 @@ async function bootstrap() {
   });
 
   app.use(helmet());
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
-  );
+  app.useGlobalPipes(createAppValidationPipe());
 
   if (configService.get<string>('NODE_ENV') !== 'production') {
     const configSwagger = new DocumentBuilder()
