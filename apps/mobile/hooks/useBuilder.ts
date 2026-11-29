@@ -28,7 +28,9 @@ import {
   slugify,
   uniqueId,
   validateStructure,
-} from '../lib/builder/structureOps';
+} from '@master-sheet/sheet-engine/structure-editor';
+import { issueMessageKey } from '@master-sheet/contracts';
+import { translate } from '../lib/i18n/pt-BR';
 
 export interface BuilderDraft {
   name: string;
@@ -230,7 +232,10 @@ export function useBuilder(initial?: BuilderDraft | null) {
   );
 
   const errors = useMemo(
-    () => validateStructure(draft.structure),
+    () =>
+      validateStructure(draft.structure).map((issue) =>
+        translate(issueMessageKey(issue.code)),
+      ),
     [draft.structure],
   );
 

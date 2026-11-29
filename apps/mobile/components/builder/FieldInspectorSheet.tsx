@@ -25,7 +25,7 @@ import {
   createField,
   slugify,
   type DepCandidate,
-} from '../../lib/builder/structureOps';
+} from '@master-sheet/sheet-engine/structure-editor';
 import { FIELD_TYPE_CODES, fieldTypeMessageKey } from '@master-sheet/contracts';
 import { translate } from '../../lib/i18n/pt-BR';
 import type { FieldDefinition, FieldType } from '../../types/template';

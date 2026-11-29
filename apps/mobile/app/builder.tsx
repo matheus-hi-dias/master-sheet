@@ -23,7 +23,7 @@ import {
   dependencyCandidates,
   fieldLabelMap,
   type DepCandidate,
-} from '../lib/builder/structureOps';
+} from '@master-sheet/sheet-engine/structure-editor';
 import {
   FIELD_TYPE_CODES,
   fieldTypeMessageKey,
