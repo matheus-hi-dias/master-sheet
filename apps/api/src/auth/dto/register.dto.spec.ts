@@ -64,4 +64,65 @@ describe('RegisterDto password policy', () => {
       );
     },
   );
+
+  it('maps unrecognized constraints (e.g. invalid email) to INVALID_VALUE', async () => {
+    let caught: unknown;
+
+    try {
+      await pipe.transform(
+        {
+          email: 'not-an-email',
+          password: 'Password123!',
+          name: 'Hero',
+        },
+        metadata,
+      );
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(BadRequestException);
+    const response = (caught as BadRequestException).getResponse();
+    const parsed = apiErrorEnvelopeSchema.parse(response);
+
+    expect(parsed.issues).toEqual([
+      expect.objectContaining({
+        code: 'INVALID_VALUE',
+        path: ['email'],
+        message: expect.any(String),
+      }),
+    ]);
+  });
+
+  it('maps non-whitelisted properties to UNKNOWN_PROPERTY', async () => {
+    let caught: unknown;
+
+    try {
+      await pipe.transform(
+        {
+          email: 'hero@example.com',
+          password: 'Password123!',
+          name: 'Hero',
+          extraField: 'unexpected',
+        },
+        metadata,
+      );
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(BadRequestException);
+    const response = (caught as BadRequestException).getResponse();
+    const parsed = apiErrorEnvelopeSchema.parse(response);
+
+    expect(parsed.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'UNKNOWN_PROPERTY',
+          path: ['extraField'],
+          message: expect.any(String),
+        }),
+      ]),
+    );
+  });
 });

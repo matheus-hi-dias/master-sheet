@@ -3,12 +3,28 @@ import {
   ValidationPipe,
   type ValidationError,
 } from '@nestjs/common';
-import { evaluatePasswordRules } from '@master-sheet/contracts';
+import {
+  evaluatePasswordRules,
+  isApiErrorCode,
+  type ApiErrorCode,
+  type ApiValidationIssue,
+} from '@master-sheet/contracts';
 
-export interface ValidationPipeIssue {
-  code: string;
-  path: Array<string | number>;
-  message: string;
+export type ValidationPipeIssue = ApiValidationIssue;
+
+function resolveConstraintCode(
+  constraintName: string,
+  contextCode?: string,
+): ApiErrorCode {
+  if (typeof contextCode === 'string' && isApiErrorCode(contextCode)) {
+    return contextCode;
+  }
+
+  if (constraintName === 'whitelistValidation') {
+    return 'UNKNOWN_PROPERTY';
+  }
+
+  return 'INVALID_VALUE';
 }
 
 function collectIssues(
@@ -47,8 +63,7 @@ function collectIssues(
         }
 
         issues.push({
-          code:
-            typeof context?.code === 'string' ? context.code : constraintName,
+          code: resolveConstraintCode(constraintName, context?.code),
           path,
           message: constraintMessage,
         });

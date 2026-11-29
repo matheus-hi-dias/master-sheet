@@ -9,7 +9,7 @@ Reconciled REST endpoint reference, cross-checked against `apps/api` source. DTO
 - **Named throttles** (see `openspec/specs/api-rate-limiting/spec.md`): `strictAuth`, `tokenRefresh`, `passwordReset`, plus the general endpoint limit (120/min).
 - **Errors:** standard NestJS HTTP exceptions; throttled requests return `429` with `{ statusCode: 429, message: "Throttled" }`.
 - **Shared wire contracts:** request/response shapes live in `@master-sheet/contracts` (`packages/contracts/src/envelopes.ts`), with template/sheet schemas in `template.ts`/`sheet.ts`. The API validates `Template.structure` through `validateTemplateStructure` from `@master-sheet/sheet-engine`; web and mobile consume the same schemas, issue codes, and envelope types instead of redeclaring them.
-- **Validation errors:** structured template/sheet failures return HTTP `400` with `message` plus an `issues` array of `{ code, path, message }`, using the stable codes from `@master-sheet/contracts`.
+- **Validation errors:** both the global `ValidationPipe` (`whitelist: true`, `forbidNonWhitelisted: true`, `transform: true`) and structured template/sheet validation return HTTP `400` with `{ statusCode: 400, message: string[], error: "Bad Request", issues: [{ code, path, message }] }` (or `{ message, issues }` for domain guard checks). Every `issues[].code` belongs to `API_ERROR_CODES` in `@master-sheet/contracts`: `ISSUE_CODES` (structural/sheet/generic, including `UNKNOWN_PROPERTY` for unexpected properties and `INVALID_VALUE` for constraints without a dedicated code) and `PASSWORD_RULE_CODES` (`MIN_LENGTH`, `LOWERCASE`, `UPPERCASE`, `DIGIT`, `SPECIAL_CHAR`).
 
 ## Auth Module
 
