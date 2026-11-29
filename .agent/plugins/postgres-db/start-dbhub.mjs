@@ -22,8 +22,8 @@ if (!match) {
 }
 
 const child = spawn(
-  process.platform === 'win32' ? 'npx.cmd' : 'npx',
-  ['-y', '@bytebase/dbhub'],
+  process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
+  ['dlx', '@bytebase/dbhub'],
   {
     stdio: 'inherit',
     shell: process.platform === 'win32',
