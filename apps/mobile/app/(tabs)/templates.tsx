@@ -25,7 +25,11 @@ import {
 import { api } from '../../services/api';
 import { SHEETS_ENABLED } from '../../services/featureFlags';
 import { fetchTemplates } from '../../services/templates';
-import { DEFAULT_SYSTEMS, SYSTEM_LABELS } from '../../types/template';
+import {
+  DEFAULT_SYSTEMS,
+  SYSTEM_LABELS,
+  totalFields,
+} from '@master-sheet/contracts';
 import type { TemplateSummary } from '../../types/template';
 import { TemplatePreviewBottomSheet } from '../../components/TemplatePreviewBottomSheet';
 import { Tag } from '@master-sheet/ui/tag';
@@ -136,11 +140,7 @@ export default function TemplatesScreen() {
   const renderTemplateCard = ({ item }: { item: TemplateSummary }) => {
     const isOfficial = item.isOfficial || item.author?.name === 'Master-Sheet';
     const systemLabel = SYSTEM_LABELS[item.system] ?? item.system;
-    const fieldCount = item.structure.tabs.reduce(
-      (sum, tab) =>
-        sum + tab.sections.reduce((acc, s) => acc + s.fields.length, 0),
-      0,
-    );
+    const fieldCount = totalFields(item.structure);
 
     return (
       <Pressable

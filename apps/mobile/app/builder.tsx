@@ -24,13 +24,19 @@ import {
   fieldLabelMap,
   type DepCandidate,
 } from '../lib/builder/structureOps';
-import { structureDefaultValues, toNumber } from '@master-sheet/contracts';
+import {
+  FIELD_TYPE_CODES,
+  fieldTypeMessageKey,
+  structureDefaultValues,
+  toNumber,
+} from '@master-sheet/contracts';
+import { translate } from '../lib/i18n/pt-BR';
 import {
   createTemplate,
   fetchTemplateDetail,
   updateTemplate,
 } from '../services/templates';
-import type { TemplateSummary, FieldType } from '../types/template';
+import type { TemplateSummary } from '../types/template';
 import { MetaEditor } from '../components/builder/MetaEditor';
 import { BuilderRow, AddRow } from '../components/builder/BuilderRow';
 import { FieldInspectorSheet } from '../components/builder/FieldInspectorSheet';
@@ -48,17 +54,6 @@ interface InspectorTarget {
   sectionId: string;
   fieldId: string;
 }
-
-const TYPE_ACTION_LABELS: Record<FieldType, string> = {
-  number: 'number',
-  text: 'text',
-  textarea: 'textarea',
-  dots: 'dots',
-  select: 'select',
-  checkbox: 'checkbox',
-  formula: 'formula',
-  repeater: 'repeater',
-};
 
 function draftFromTemplate(template: TemplateSummary): BuilderDraft {
   return {
@@ -510,7 +505,7 @@ function FieldsLevel({
           <BuilderRow
             key={field.id}
             onPress={() => onOpenInspector(field.id)}
-            subtitle={field.type}
+            subtitle={translate(fieldTypeMessageKey(field.type))}
             onUp={() =>
               builder.handleMoveField(tabId, section.id, field.id, -1)
             }
@@ -538,7 +533,7 @@ function FieldsLevel({
         Adicionar campo
       </Text>
       <View className="flex-row flex-wrap" style={{ gap: 8 }}>
-        {(Object.keys(TYPE_ACTION_LABELS) as FieldType[]).map((type) => (
+        {FIELD_TYPE_CODES.map((type) => (
           <Pressable
             key={type}
             onPress={() => {
@@ -548,7 +543,7 @@ function FieldsLevel({
             className="px-3 py-1.5 rounded-full border border-gold/60 bg-gold/10 active:bg-gold/20"
           >
             <Text className="text-[10px] font-bold uppercase tracking-wider text-gold">
-              {TYPE_ACTION_LABELS[type]}
+              {translate(fieldTypeMessageKey(type))}
             </Text>
           </Pressable>
         ))}

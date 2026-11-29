@@ -1,5 +1,11 @@
 import { replaceIdentifier } from '@master-sheet/sheet-engine/formula';
 import { validateTemplateStructure } from '@master-sheet/sheet-engine/validation';
+import {
+  NUMERIC_FIELD_TYPES,
+  fieldTypeMessageKey,
+  issueMessageKey,
+} from '@master-sheet/contracts';
+import { translate } from '../i18n/pt-BR';
 import type {
   FieldDefinition,
   FieldType,
@@ -12,23 +18,6 @@ export interface DepCandidate {
   id: string;
   label: string;
 }
-
-export const NUMERIC_FIELD_TYPES: readonly FieldType[] = [
-  'number',
-  'dots',
-  'checkbox',
-];
-
-const DEFAULT_LABELS: Record<FieldType, string> = {
-  number: 'Número',
-  text: 'Texto',
-  textarea: 'Texto longo',
-  dots: 'Pontos',
-  select: 'Seleção',
-  checkbox: 'Caixa',
-  formula: 'Fórmula',
-  repeater: 'Repetidor',
-};
 
 export function slugify(value: string): string {
   const stripped = value
@@ -70,7 +59,7 @@ export function createField(
   type: FieldType,
   taken: Iterable<string> = [],
 ): FieldDefinition {
-  const label = DEFAULT_LABELS[type];
+  const label = translate(fieldTypeMessageKey(type));
   const id = uniqueId(slugify(label), taken);
 
   switch (type) {
@@ -494,7 +483,9 @@ export function validateStructure(structure: TemplateStructure): string[] {
     return [];
   }
 
-  const errors = result.ok ? [] : result.issues.map((item) => item.message);
+  const errors = result.ok
+    ? []
+    : result.issues.map((item) => translate(issueMessageKey(item.code)));
 
   for (const tab of structure.tabs) {
     for (const section of tab.sections) {

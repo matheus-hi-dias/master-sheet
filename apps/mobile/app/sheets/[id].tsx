@@ -17,7 +17,13 @@ import { api } from '@/services/api';
 import { fetchTemplateDetail } from '@/services/templates';
 import { Dices, AlertTriangle, X } from 'lucide-react-native';
 import type { TemplateStructure } from '@/types/template';
-import { structureDefaultValues, toNumber } from '@master-sheet/contracts';
+import {
+  NUMERIC_FIELD_TYPES,
+  issueMessageKey,
+  structureDefaultValues,
+  toNumber,
+} from '@master-sheet/contracts';
+import { translate } from '@/lib/i18n/pt-BR';
 import { evaluateFormula } from '@master-sheet/sheet-engine/formula';
 import { validateSheetData } from '@master-sheet/sheet-engine/validation';
 import { DynamicSheetRenderer } from '@/components/sheet/DynamicSheetRenderer';
@@ -46,7 +52,6 @@ function collectDiceAttributes(
   if (!structure) return [];
 
   const attributes: DiceAttribute[] = [];
-  const numericTypes = new Set(['number', 'dots', 'checkbox']);
 
   for (const tab of structure.tabs) {
     for (const section of tab.sections) {
@@ -74,7 +79,7 @@ function collectDiceAttributes(
           continue;
         }
 
-        if (numericTypes.has(field.type)) {
+        if (NUMERIC_FIELD_TYPES.includes(field.type)) {
           attributes.push({
             id: field.id,
             label: field.label,
@@ -210,7 +215,11 @@ export default function SheetViewScreen() {
 
       if (!validation.ok) {
         setSaveStatus('error');
-        setSaveError(validation.issues.map((item) => item.message).join('\n'));
+        setSaveError(
+          validation.issues
+            .map((item) => translate(issueMessageKey(item.code)))
+            .join('\n'),
+        );
         return;
       }
     }

@@ -46,29 +46,3 @@ export function updateTemplate(
 ): Promise<TemplateSummary> {
   return patchJson<TemplateSummary>(`/templates/${id}`, payload);
 }
-
-export function totalFields(template: TemplateSummary): number {
-  return template.structure.tabs.reduce(
-    (sum, tab) =>
-      sum +
-      tab.sections.reduce((acc, section) => acc + section.fields.length, 0),
-    0,
-  );
-}
-
-export function collectTabFieldLabels(
-  template: TemplateSummary,
-  limitPerTab = 4,
-): string[] {
-  const labels: string[] = [];
-  for (const tab of template.structure.tabs) {
-    for (const section of tab.sections) {
-      for (const field of section.fields) {
-        if (labels.length >= limitPerTab) return labels;
-        if (field.type === 'formula') continue;
-        labels.push(field.label);
-      }
-    }
-  }
-  return labels;
-}

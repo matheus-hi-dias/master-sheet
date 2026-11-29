@@ -15,7 +15,12 @@ import { Button } from '@master-sheet/ui/button';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Swords, Scroll } from 'lucide-react-native';
 import { useMutation } from '@tanstack/react-query';
-import type { AuthSessionResponse } from '@master-sheet/contracts';
+import {
+  passwordMessageKey,
+  passwordPolicySchema,
+  type AuthSessionResponse,
+} from '@master-sheet/contracts';
+import { translate } from '@/lib/i18n/pt-BR';
 import { api, getApiErrorMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { colors } from '@/lib/colors';
@@ -90,14 +95,21 @@ export default function Login() {
     if (!email.trim()) {
       newErrors.email = 'E-mail é obrigatório';
     }
-    if (!password) {
-      newErrors.password = 'Senha é obrigatória';
-    }
 
     if (tab === 'register') {
       if (!name.trim()) {
         newErrors.name = 'Nome é obrigatório';
       }
+
+      const passwordCheck = passwordPolicySchema.safeParse(password);
+      if (!passwordCheck.success) {
+        const firstIssue = passwordCheck.error.issues[0];
+        newErrors.password = firstIssue
+          ? translate(firstIssue.message)
+          : translate(passwordMessageKey('MIN_LENGTH'));
+      }
+    } else if (!password) {
+      newErrors.password = 'Senha é obrigatória';
     }
 
     if (Object.keys(newErrors).length > 0) {
