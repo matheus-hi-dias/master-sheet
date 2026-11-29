@@ -36,12 +36,22 @@ The same schema definitions SHALL validate data on the server and on both fronte
 
 ### Requirement: Normalized Validation Issues
 
-Shared validation SHALL return a structured result containing stable machine-readable issue codes and a path to the offending field, so each client can render its own user-facing message.
+Shared validation SHALL return a structured result containing stable machine-readable issue codes and a path to the offending field, so each client can render its own user-facing message. API validation failures SHALL carry only codes from the shared wire code set — the shared issue codes plus the shared password-rule codes. A constraint without a dedicated shared code SHALL be reported as `INVALID_VALUE`, and an unexpected property SHALL be reported as `UNKNOWN_PROPERTY`.
 
 #### Scenario: Issue identifies the field and rule
 
 - **WHEN** a sheet value violates a constraint (for example a number outside its declared range)
 - **THEN** the validation result includes the field path, a stable code, and enough context for the client to display a localized message
+
+#### Scenario: Unrecognized constraint is reported as INVALID_VALUE
+
+- **WHEN** a request DTO fails a validation constraint that has no dedicated shared code (for example an invalid e-mail format)
+- **THEN** the API response issue carries the code `INVALID_VALUE` and the offending property path, never the validator's internal constraint name
+
+#### Scenario: Unexpected property is reported as UNKNOWN_PROPERTY
+
+- **WHEN** a request body contains a property that is not part of the DTO
+- **THEN** the API response issue carries the code `UNKNOWN_PROPERTY` and the property path
 
 ### Requirement: Canonical Field Defaults and Coercion
 
@@ -120,7 +130,7 @@ Field-type metadata — the supported type list, the subset that accepts numeric
 
 ### Requirement: Password Policy Is Defined Once
 
-The password policy — minimum length and required character classes — SHALL be defined exactly once in `@master-sheet/contracts` as a schema plus stable rule codes. The API DTO, the web registration form, and the mobile registration form SHALL all consume that definition. Applications SHALL NOT maintain independent password rules or independent user-facing password messages.
+The password policy — minimum length and required character classes — SHALL be defined exactly once in `@master-sheet/contracts` as a schema plus stable rule codes. The API DTO, the web registration form, and the mobile registration form SHALL all consume that definition. Applications SHALL NOT maintain independent password rules or independent user-facing password messages. Password-rule codes returned by the API SHALL reach the client unchanged through the shared transport.
 
 #### Scenario: All three consumers agree on a weak password
 
@@ -136,6 +146,11 @@ The password policy — minimum length and required character classes — SHALL 
 
 - **WHEN** a rule code is rendered for a user
 - **THEN** each application resolves the code against its own message catalog, and the API response contains the stable code rather than a single hardcoded-language message
+
+#### Scenario: API password codes survive transport
+
+- **WHEN** the API rejects a password with one or more rule codes
+- **THEN** the shared transport's normalized error carries exactly those rule codes, and the login and registration screens on web and mobile render the localized password message for each
 
 ### Requirement: User-Facing Messages Resolve From Stable Codes
 
@@ -167,7 +182,7 @@ Derived read-only information about a template structure — total field count, 
 
 ### Requirement: Template Structure Import Uses Shared Validation
 
-Parsing and validating a pasted or uploaded template structure SHALL use the shared template schema and shared structural validation from `@master-sheet/sheet-engine`. Applications SHALL NOT implement an alternative structural validator for the import path, and SHALL NOT declare a local list of accepted field types or a local nesting limit for it.
+Parsing and validating a pasted or uploaded template structure SHALL use the shared template schema and shared structural validation from `@master-sheet/sheet-engine`. Applications SHALL NOT implement an alternative structural validator for the import path, and SHALL NOT declare a local list of accepted field types or a local nesting limit for it. Rejections SHALL show the offending path, formatted by a shared helper.
 
 #### Scenario: Import accepts what the API accepts
 
@@ -177,7 +192,7 @@ Parsing and validating a pasted or uploaded template structure SHALL use the sha
 #### Scenario: Import rejects with shared issue codes
 
 - **WHEN** an imported document is structurally invalid
-- **THEN** the rejection is expressed with the shared issue codes and field paths, and the client renders its own message for each code
+- **THEN** the rejection is expressed with the shared issue codes and field paths, and the client renders its own message for each code prefixed by the issue path formatted with the shared `formatIssuePath` helper
 
 #### Scenario: Local validator is removed
 
@@ -186,7 +201,7 @@ Parsing and validating a pasted or uploaded template structure SHALL use the sha
 
 ### Requirement: Typed Transport Layer Is Shared
 
-The HTTP transport — request construction, the endpoint catalog, query-parameter building, credential attachment, and error normalization — SHALL be implemented exactly once in a shared workspace package consumed by both frontends. Applications SHALL NOT maintain their own request helpers, their own endpoint wrappers for the same routes, or their own error normalization.
+The HTTP transport — request construction, the endpoint catalog, query-parameter building, credential attachment, error normalization, refresh de-duplication, and session-change notification primitives — SHALL be implemented exactly once in a shared workspace package consumed by both frontends. Applications SHALL NOT maintain their own request helpers, their own endpoint wrappers for the same routes, their own error normalization, or their own refresh mutex and listener plumbing.
 
 #### Scenario: One endpoint catalog
 
@@ -201,7 +216,7 @@ The HTTP transport — request construction, the endpoint catalog, query-paramet
 #### Scenario: Errors normalize once
 
 - **WHEN** the API returns a non-success response
-- **THEN** the shared transport converts it into one error shape carrying the status, the message, and the structured issue codes, and each client renders messages from those codes
+- **THEN** the shared transport converts it into one error shape carrying the status, the message, and the structured codes from the shared wire code set, mapping any unrecognized code to `INVALID_VALUE` rather than dropping it, and each client renders messages from those codes
 
 #### Scenario: The transport stays platform-neutral
 
@@ -211,4 +226,9 @@ The HTTP transport — request construction, the endpoint catalog, query-paramet
 #### Scenario: Application transport modules are removed
 
 - **WHEN** the workspace is inspected for HTTP request helpers
-- **THEN** no application declares its own base URL normalization, bearer-header logic, or response-error mapping
+- **THEN** no application declares its own base URL normalization, bearer-header logic, response-error mapping, in-flight refresh mutex, or session listener set
+
+#### Scenario: Base URL normalization is linear
+
+- **WHEN** a base URL with an arbitrarily long run of trailing slashes is normalized
+- **THEN** the trailing slashes are removed in linear time, without a backtracking regular expression

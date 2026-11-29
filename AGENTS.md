@@ -29,11 +29,12 @@ Load these on a need-to-know basis for the task at hand (do not preload all of t
   - **Web application:** React SPA (Dashboard, Template Creator, Sheet Editor).
   - **Mobile application:** Expo / React Native app (fast inspection, swipeable tabs, quick dice overlay).
   - **Contracts package:** canonical Zod schemas, inferred domain types, validation issue codes, field defaults/coercion helpers, and API envelopes.
+  - **API client package:** shared typed HTTP transport, endpoint catalog, injected `TokenProvider` contract, error normalization, and session refresh/listener helpers.
   - **Sheet engine package:** formula parser/evaluator, dependency graph/cycle detection, structure evaluation, and template/sheet validation.
   - **Design tokens package:** single source of truth for visual tokens, themes, fonts, and generated platform artifacts.
   - **Shared UI package:** selective, platform-split controlled primitives shared by web and mobile (`GemLogo`, `Button`, `Tag`, `DotTracker`).
   - **Lint & TypeScript config packages:** shared frontend/build configuration.
-- **Dependency direction:** applications depend on `@master-sheet/sheet-engine` (and/or `@master-sheet/contracts`) and `@master-sheet/ui`; `sheet-engine` depends only on `contracts`; `ui` depends only on `design-tokens`; `contracts` and `design-tokens` are leaf-level. Applications must never import from one another. `pnpm verify:workspace` and ESLint enforce these boundaries.
+- **Dependency direction:** applications depend on `@master-sheet/sheet-engine`, `@master-sheet/contracts`, `@master-sheet/api-client`, and `@master-sheet/ui`; `sheet-engine` and `api-client` depend only on `contracts`; `ui` depends only on `design-tokens`; `contracts` and `design-tokens` are leaf-level. Applications must never import from one another. `pnpm verify:workspace` and ESLint enforce these boundaries.
 - **Design tokens & shared primitives:** edit tokens only in `packages/design-tokens/src/tokens.ts`, then run `pnpm tokens:generate`; never hand-edit `generated/**` or restate token values in app styles. `packages/ui` contains controlled primitives only — feature components, layouts, form mappers, and toasts stay app-local. Run `pnpm verify:design-system` before opening a PR.
 - **Data Identification:** All primary keys MUST use **UUID v4** (`@default(uuid())`).
 - **Dependencies:** Always use `pnpm` for installing, running, and managing monorepo scripts (`pnpm add`, `pnpm dev`, `pnpm --filter`). Never suggest `npm` or `yarn` commands.
@@ -42,6 +43,7 @@ Load these on a need-to-know basis for the task at hand (do not preload all of t
 
 Platform-neutral logic consumed by two or more workspaces belongs in `packages/`, not inside an application. Decide ownership before writing code:
 
+<!-- package-inventory: subset -->
 | if the work introduces…                                                        | it belongs in            |
 | :----------------------------------------------------------------------------- | :----------------------- |
 | schemas, inferred types, field metadata, defaults, coercion, domain rules      | `packages/contracts`     |
