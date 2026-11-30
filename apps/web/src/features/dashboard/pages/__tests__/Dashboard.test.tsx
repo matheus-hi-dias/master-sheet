@@ -64,17 +64,17 @@ describe('FichasPage', () => {
     (apiClient.sheets.create as jest.Mock).mockResolvedValue({
       ...sampleSheet,
       id: '00000000-0000-4000-8000-000000000002',
-      character: 'Aragorn (Copy)',
+      character: 'Aragorn (Cópia)',
     });
 
     renderDashboard();
     expect(await screen.findByText('Aragorn')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Duplicate Aragorn' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicar Aragorn' }));
     await waitFor(() =>
       expect(apiClient.sheets.create).toHaveBeenCalledWith({
         templateId: sampleSheet.templateId,
-        character: 'Aragorn (Copy)',
+        character: 'Aragorn (Cópia)',
         data: sampleSheet.data,
       }),
     );
@@ -99,6 +99,44 @@ describe('FichasPage', () => {
     );
   });
 
+  it('renders pagination controls and advances page', async () => {
+    (apiClient.sheets.list as jest.Mock).mockResolvedValue({
+      data: [sampleSheet],
+      meta: { total: 24, page: 1, limit: 12, totalPages: 2 },
+    });
+
+    renderDashboard();
+    expect(await screen.findByText('Página 1 de 2')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Próxima' }));
+    await waitFor(() =>
+      expect(apiClient.sheets.list).toHaveBeenCalledWith({
+        search: undefined,
+        page: 2,
+        limit: 12,
+      }),
+    );
+  });
+
+  it('renders error and empty states cleanly', async () => {
+    (apiClient.sheets.list as jest.Mock).mockRejectedValueOnce(
+      new Error('Server down'),
+    );
+    renderDashboard();
+    expect(
+      await screen.findByText('Erro ao carregar fichas'),
+    ).toBeInTheDocument();
+
+    (apiClient.sheets.list as jest.Mock).mockResolvedValueOnce({
+      data: [],
+      meta: { total: 0, page: 1, limit: 12, totalPages: 1 },
+    });
+    renderDashboard();
+    expect(
+      await screen.findByText('Nenhuma ficha encontrada'),
+    ).toBeInTheDocument();
+  });
+
   it('optimistically removes a sheet and rolls back if delete fails', async () => {
     jest.spyOn(window, 'confirm').mockReturnValue(true);
     (apiClient.sheets.remove as jest.Mock).mockRejectedValue(
@@ -108,7 +146,7 @@ describe('FichasPage', () => {
     renderDashboard();
     expect(await screen.findByText('Aragorn')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Aragorn' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir Aragorn' }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(await screen.findByText('Aragorn')).toBeInTheDocument();
   });

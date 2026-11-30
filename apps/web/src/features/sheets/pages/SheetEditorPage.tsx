@@ -99,7 +99,7 @@ export function SheetEditorPage() {
 
         <div className="flex-1 min-w-[200px]">
           <input
-            aria-label="Character name"
+            aria-label="Nome do personagem"
             value={characterDraft}
             maxLength={120}
             onChange={(e) => setCharacterOverride(e.target.value)}

@@ -1,15 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   NUMERIC_FIELD_TYPES,
   collectFields,
   issueMessageKey,
   structureDefaultValues,
   type SheetData,
-  type SheetDetail,
   type TemplateStructure,
-  type UpdateSheetPayload,
+  type ValidationIssue,
 } from '@master-sheet/contracts';
 import {
   collectRollableAttributes,
@@ -18,10 +16,14 @@ import {
 } from '@master-sheet/sheet-engine/formula';
 import { validateSheetData } from '@master-sheet/sheet-engine/validation';
 import { apiClient } from '../../../lib/apiClient';
-import { formatApiError, translate } from '../../../lib/i18n/pt-BR';
+import { translate } from '../../../lib/i18n/pt-BR';
 import type { SheetFormValues } from '../types/sheet.types';
+import {
+  type SaveStatus,
+  useSheetUpdateMutation,
+} from './useSheetUpdateMutation';
 
-export type SaveStatus = 'saved' | 'saving' | 'error';
+export type { SaveStatus };
 
 function normalizeEditableValues(
   structure: TemplateStructure,
@@ -51,9 +53,23 @@ function normalizeEditableValues(
   return normalized;
 }
 
-export function useSheetEditor(id: string | undefined) {
-  const queryClient = useQueryClient();
+function buildValidationFeedback(issues: ValidationIssue[]) {
+  const fieldErrors: Record<string, string> = {};
+  const messages: string[] = [];
 
+  for (const item of issues) {
+    const message = translate(issueMessageKey(item.code));
+    const pathText = item.path.join('.');
+    if (item.path.length > 0 && !fieldErrors[String(item.path[0])]) {
+      fieldErrors[String(item.path[0])] = message;
+    }
+    messages.push(pathText ? `${pathText}: ${message}` : message);
+  }
+
+  return { fieldErrors, summary: messages.join(' • ') };
+}
+
+export function useSheetEditor(id: string | undefined) {
   const [characterOverride, setCharacterOverride] = useState<string | null>(
     null,
   );
@@ -74,7 +90,12 @@ export function useSheetEditor(id: string | undefined) {
   } = useQuery({
     queryKey: ['sheet', id],
     enabled: Boolean(id),
-    queryFn: () => apiClient.sheets.detail(id!),
+    queryFn: () => {
+      if (!id) {
+        return Promise.reject(new Error('ID da ficha ausente'));
+      }
+      return apiClient.sheets.detail(id);
+    },
   });
 
   const seededValues = useMemo(
@@ -89,6 +110,11 @@ export function useSheetEditor(id: string | undefined) {
   const liveValues = editedValues ?? seededValues;
   const characterDraft = characterOverride ?? sheet?.character ?? '';
 
+  const clearValidation = useCallback(() => {
+    setFieldErrors({});
+    setValidationError(null);
+  }, []);
+
   useEffect(() => {
     return () => {
       if (pendingTimerRef.current) {
@@ -97,64 +123,28 @@ export function useSheetEditor(id: string | undefined) {
     };
   }, []);
 
-  const updateMutation = useMutation({
-    mutationFn: (payload: UpdateSheetPayload) =>
-      apiClient.sheets.update(id!, payload),
-    onMutate: async (payload) => {
-      setSaveStatus('saving');
-      setValidationError(null);
-      await queryClient.cancelQueries({ queryKey: ['sheet', id] });
-      const previous = queryClient.getQueryData<SheetDetail>(['sheet', id]);
-
-      if (previous) {
-        queryClient.setQueryData<SheetDetail>(['sheet', id], {
-          ...previous,
-          ...(payload.character !== undefined
-            ? { character: payload.character }
-            : {}),
-          ...(payload.data !== undefined
-            ? { data: { ...previous.data, ...payload.data } }
-            : {}),
-        });
-      }
-
-      return { previous };
+  const updateMutation = useSheetUpdateMutation({
+    id,
+    lastValuesJsonRef,
+    inFlightDataJsonRef,
+    hasPendingSave: () => pendingTimerRef.current !== null,
+    setSaveStatus,
+    setValidationError,
+    clearValidation,
+    onDataAck: () => {
+      lastValuesJsonRef.current = '';
+      setEditedValues(null);
     },
-    onSuccess: (updated, payload) => {
-      queryClient.setQueryData(['sheet', id], updated);
-      queryClient.invalidateQueries({ queryKey: ['sheets'] });
-      if (payload.character !== undefined) {
-        setCharacterOverride((curr) =>
-          curr === null || curr.trim() === payload.character ? null : curr,
-        );
-      }
-      if (
-        payload.data !== undefined &&
-        lastValuesJsonRef.current === inFlightDataJsonRef.current
-      ) {
-        lastValuesJsonRef.current = '';
-        setEditedValues(null);
-      }
-      if (payload.data !== undefined) {
-        inFlightDataJsonRef.current = null;
-      }
-      setSaveStatus('saved');
+    onCharacterAck: (savedCharacter) => {
+      setCharacterOverride((curr) =>
+        curr === null || curr.trim() === savedCharacter ? null : curr,
+      );
     },
-    onError: (err, payload, context) => {
-      setSaveStatus('error');
-      if (payload.data !== undefined) {
-        inFlightDataJsonRef.current = null;
-      }
-      if (context?.previous) {
-        lastValuesJsonRef.current = '';
-        queryClient.setQueryData(['sheet', id], context.previous);
-        setCharacterOverride(null);
-        setEditedValues(null);
-        setFieldErrors({});
-        setValidationError(null);
-        setFormRevision((rev) => rev + 1);
-      }
-      toast.error(formatApiError(err, 'Failed to save character sheet'));
+    onRollback: () => {
+      lastValuesJsonRef.current = '';
+      setCharacterOverride(null);
+      setEditedValues(null);
+      setFormRevision((rev) => rev + 1);
     },
   });
 
@@ -166,6 +156,7 @@ export function useSheetEditor(id: string | undefined) {
       values,
     );
     const nextJson = JSON.stringify(normalized);
+    const wasEditing = lastValuesJsonRef.current !== '';
     if (nextJson === lastValuesJsonRef.current) {
       return;
     }
@@ -176,10 +167,16 @@ export function useSheetEditor(id: string | undefined) {
       pendingTimerRef.current = null;
     }
 
-    if (nextJson === baselineJson) {
+    if (
+      nextJson === baselineJson &&
+      inFlightDataJsonRef.current === null &&
+      !updateMutation.isPending
+    ) {
       setEditedValues(null);
-      setFieldErrors({});
-      setValidationError(null);
+      clearValidation();
+      if (wasEditing) {
+        setSaveStatus('saved');
+      }
       return;
     }
 
@@ -187,26 +184,14 @@ export function useSheetEditor(id: string | undefined) {
 
     const validation = validateSheetData(sheet.template.structure, normalized);
     if (!validation.ok) {
+      const feedback = buildValidationFeedback(validation.issues);
       setSaveStatus('error');
-      const nextFieldErrors: Record<string, string> = {};
-      const messages: string[] = [];
-
-      for (const item of validation.issues) {
-        const message = translate(issueMessageKey(item.code));
-        const pathText = item.path.join('.');
-        if (item.path.length > 0 && !nextFieldErrors[String(item.path[0])]) {
-          nextFieldErrors[String(item.path[0])] = message;
-        }
-        messages.push(pathText ? `${pathText}: ${message}` : message);
-      }
-
-      setFieldErrors(nextFieldErrors);
-      setValidationError(messages.join(' • '));
+      setFieldErrors(feedback.fieldErrors);
+      setValidationError(feedback.summary);
       return;
     }
 
-    setFieldErrors({});
-    setValidationError(null);
+    clearValidation();
     pendingTimerRef.current = setTimeout(() => {
       pendingTimerRef.current = null;
       inFlightDataJsonRef.current = nextJson;

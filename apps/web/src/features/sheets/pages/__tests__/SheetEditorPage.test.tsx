@@ -98,7 +98,7 @@ describe('SheetEditorPage', () => {
     });
 
     renderEditor();
-    const charInput = await screen.findByLabelText('Character name');
+    const charInput = await screen.findByLabelText('Nome do personagem');
     expect(charInput).toHaveValue('Gandalf');
 
     const strInput = screen.getByLabelText(/Strength/i);
@@ -124,6 +124,17 @@ describe('SheetEditorPage', () => {
       fireEvent.click(screen.getByRole('button', { name: /STR Mod/i }));
       expect(screen.getByText('13')).toBeInTheDocument();
       expect(screen.getByText('d20 (11) +2')).toBeInTheDocument();
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Fechar Quick Roll' }),
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Rolar atributo (str)' }),
+      );
+      expect(
+        screen.getByRole('dialog', { name: 'Quick Roll' }),
+      ).toBeInTheDocument();
+      expect(screen.getByText('d20 (11) +14')).toBeInTheDocument();
     } finally {
       randomSpy.mockRestore();
     }
@@ -147,7 +158,7 @@ describe('SheetEditorPage', () => {
     );
   });
 
-  it('cancels pending autosave and renders field error when validation fails', async () => {
+  it('cancels pending autosave, renders field error, and restores Salvo status on baseline revert', async () => {
     renderEditor();
     const strInput = await screen.findByLabelText(/Strength/i);
 
@@ -161,6 +172,11 @@ describe('SheetEditorPage', () => {
     );
     expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(2);
 
+    fireEvent.change(strInput, { target: { value: '10' } });
+    await waitFor(() =>
+      expect(screen.getByTestId('save-status')).toHaveTextContent('Salvo'),
+    );
+
     await new Promise((resolve) => setTimeout(resolve, 650));
     expect(apiClient.sheets.update).not.toHaveBeenCalled();
   });
@@ -171,12 +187,12 @@ describe('SheetEditorPage', () => {
     );
 
     renderEditor();
-    const charInput = await screen.findByLabelText('Character name');
+    const charInput = await screen.findByLabelText('Nome do personagem');
     fireEvent.change(charInput, { target: { value: 'Mithrandir' } });
     fireEvent.blur(charInput);
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(screen.getByLabelText('Character name')).toHaveValue('Gandalf');
+    expect(screen.getByLabelText('Nome do personagem')).toHaveValue('Gandalf');
     expect(screen.getByTestId('save-status')).toHaveTextContent(
       'Erro ao salvar',
     );

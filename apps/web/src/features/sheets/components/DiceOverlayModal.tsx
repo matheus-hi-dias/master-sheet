@@ -48,7 +48,7 @@ export function DiceOverlayModal({
           </h2>
           <button
             type="button"
-            aria-label="Close Quick Roll"
+            aria-label="Fechar Quick Roll"
             onClick={onClose}
             className="text-text-muted hover:text-text-main cursor-pointer"
           >
