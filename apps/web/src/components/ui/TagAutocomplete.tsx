@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
 import {
+  appendNormalizedTag,
   normalizeTagName,
   normalizeTags,
+  removeNormalizedTag,
   type TagScope,
 } from '@master-sheet/contracts';
 import { Tag } from '@master-sheet/ui/tag';
@@ -15,6 +17,7 @@ interface TagAutocompleteProps {
   onChange: (nextTags: string[]) => void;
   placeholder?: string;
   maxTags?: number;
+  allowCreate?: boolean;
 }
 
 export function TagAutocomplete({
@@ -23,6 +26,7 @@ export function TagAutocomplete({
   onChange,
   placeholder = 'Add tag…',
   maxTags = 20,
+  allowCreate = true,
 }: TagAutocompleteProps) {
   const [input, setInput] = useState('');
   const [focused, setFocused] = useState(false);
@@ -45,13 +49,12 @@ export function TagAutocomplete({
   );
 
   const addTag = (raw: string) => {
-    const next = normalizeTags([...selected, raw]).slice(0, maxTags);
-    onChange(next);
+    onChange(appendNormalizedTag(selected, raw, maxTags));
     setInput('');
   };
 
   const removeTag = (name: string) => {
-    onChange(selected.filter((item) => item !== name));
+    onChange(removeNormalizedTag(selected, name));
   };
 
   return (
@@ -77,8 +80,13 @@ export function TagAutocomplete({
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
             if ((e.key === 'Enter' || e.key === ',') && normalizedInput) {
-              e.preventDefault();
-              addTag(normalizedInput);
+              if (
+                allowCreate ||
+                filteredSuggestions.some((s) => s.name === normalizedInput)
+              ) {
+                e.preventDefault();
+                addTag(normalizedInput);
+              }
             } else if (e.key === 'Backspace' && !input && selected.length > 0) {
               removeTag(selected[selected.length - 1]);
             }
@@ -89,23 +97,26 @@ export function TagAutocomplete({
         />
       </div>
 
-      {focused && (filteredSuggestions.length > 0 || normalizedInput) && (
-        <div className="absolute z-20 left-0 right-0 mt-1 p-2 rounded-card border border-border bg-bg-card shadow-card flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
-          {filteredSuggestions.map((suggestion) => (
-            <Tag key={suggestion.id} onClick={() => addTag(suggestion.name)}>
-              {suggestion.name}
-            </Tag>
-          ))}
-          {normalizedInput &&
-            !selected.includes(normalizedInput) &&
-            !filteredSuggestions.some((s) => s.name === normalizedInput) && (
-              <Tag active onClick={() => addTag(normalizedInput)}>
-                <Plus size={11} className="mr-1 inline" />
-                {`Create "${normalizedInput}"`}
+      {focused &&
+        (filteredSuggestions.length > 0 ||
+          (allowCreate && normalizedInput)) && (
+          <div className="absolute z-20 left-0 right-0 mt-1 p-2 rounded-card border border-border bg-bg-card shadow-card flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
+            {filteredSuggestions.map((suggestion) => (
+              <Tag key={suggestion.id} onClick={() => addTag(suggestion.name)}>
+                {suggestion.name}
               </Tag>
-            )}
-        </div>
-      )}
+            ))}
+            {allowCreate &&
+              normalizedInput &&
+              !selected.includes(normalizedInput) &&
+              !filteredSuggestions.some((s) => s.name === normalizedInput) && (
+                <Tag active onClick={() => addTag(normalizedInput)}>
+                  <Plus size={11} className="mr-1 inline" />
+                  {`Create "${normalizedInput}"`}
+                </Tag>
+              )}
+          </div>
+        )}
     </div>
   );
 }

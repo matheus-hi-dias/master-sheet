@@ -15,6 +15,7 @@ import {
 import type { Request } from 'express';
 import { TemplatesService, type ForkSource } from './templates.service';
 import { CreateTemplateDto } from './dto/create-template.dto';
+import { ListTemplatesQueryDto } from './dto/list-templates-query.dto';
 import { UpdateTemplateDto } from './dto/update-template.dto';
 import {
   ApiTags,
@@ -92,25 +93,18 @@ export class TemplatesController {
   })
   findAll(
     @GetCurrentUser('userId') userId: string,
-    @Query('tags') tags?: string,
-    @Query('tagMode') tagMode?: 'and' | 'or',
-    @Query('isPublic') isPublic?: string,
-    @Query('search') search?: string,
-    @Query('system') system?: string,
-    @Query('scope') scope?: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
+    @Query() query: ListTemplatesQueryDto,
   ) {
     return this.templatesService.findAll(
-      tags,
-      isPublic,
+      query.tags,
+      query.isPublic,
       userId,
-      search,
-      system,
-      scope,
-      Number(page) || 1,
-      Number(limit) || 10,
-      tagMode === 'and' ? 'and' : 'or',
+      query.search,
+      query.system,
+      query.scope,
+      query.page ?? 1,
+      query.limit ?? 10,
+      query.tagMode ?? 'or',
     );
   }
 

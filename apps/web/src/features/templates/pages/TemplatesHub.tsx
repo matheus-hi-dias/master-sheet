@@ -16,6 +16,7 @@ import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { Button } from '@master-sheet/ui/button';
 import { Input } from '../../../components/ui/Input';
+import { TagAutocomplete } from '../../../components/ui/TagAutocomplete';
 import { Tag } from '@master-sheet/ui/tag';
 import { TemplateCard, type TemplateData } from '../components/TemplateCard';
 import { TemplateDetailDrawer } from '../components/TemplateDetailDrawer';
@@ -73,11 +74,6 @@ export function TemplatesHub() {
 
   const scope: 'public' | 'mine' = tab === 'gallery' ? 'public' : 'mine';
 
-  const { data: scopedTags = [] } = useQuery({
-    queryKey: ['tags', 'template'],
-    queryFn: () => apiClient.tags.list({ scope: 'template' }),
-  });
-
   const { data, isLoading, isError, isFetching } = useQuery({
     queryKey: [
       'templates',
@@ -107,9 +103,6 @@ export function TemplatesHub() {
 
   const tagCloud = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const tag of scopedTags) {
-      counts.set(tag.name, 0);
-    }
     for (const t of data?.data ?? []) {
       for (const tag of t.tags) {
         counts.set(tag.name, (counts.get(tag.name) ?? 0) + 1);
@@ -119,7 +112,7 @@ export function TemplatesHub() {
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .slice(0, 15)
       .map(([name, count]) => ({ name, count }));
-  }, [data, scopedTags]);
+  }, [data]);
 
   const changeTab = (next: HubTab) => {
     setTab(next);
@@ -233,6 +226,19 @@ export function TemplatesHub() {
           <ChevronDown
             size={14}
             className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-muted"
+          />
+        </div>
+
+        <div className="w-full md:w-72">
+          <TagAutocomplete
+            scope="template"
+            allowCreate={false}
+            value={selectedTags}
+            onChange={(next) => {
+              setPage(1);
+              setSelectedTags(next);
+            }}
+            placeholder="Filter by tags…"
           />
         </div>
 

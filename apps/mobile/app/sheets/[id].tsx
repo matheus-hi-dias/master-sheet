@@ -346,11 +346,11 @@ export default function SheetViewScreen() {
             ))}
             <Pressable
               onPress={() => setTagsModalOpen(true)}
-              className="flex-row items-center px-2.5 py-1 rounded-full border border-border bg-bg-card active:border-gold"
+              className="min-h-[44px] flex-row items-center px-3 rounded-full border border-border bg-bg-card active:border-gold"
             >
               <Plus size={12} color={colors.gold} />
               <Text className="ml-1 text-[11px] font-bold text-gold">
-                Add Tag
+                + Tag
               </Text>
             </Pressable>
           </View>

@@ -25,6 +25,22 @@ export function normalizeTags(tags: readonly string[] = []): string[] {
   return Array.from(new Set(tags.map(normalizeTagName).filter(Boolean)));
 }
 
+export function appendNormalizedTag(
+  tags: readonly string[],
+  raw: string,
+  maxTags = 20,
+): string[] {
+  return normalizeTags([...tags, raw]).slice(0, maxTags);
+}
+
+export function removeNormalizedTag(
+  tags: readonly string[],
+  target: string,
+): string[] {
+  const normalized = normalizeTagName(target);
+  return tags.filter((item) => normalizeTagName(item) !== normalized);
+}
+
 export const sheetDataSchema = z.record(z.string(), z.unknown());
 
 export type SheetData = z.infer<typeof sheetDataSchema>;
@@ -48,7 +64,7 @@ export const sheetSummarySchema = z.object({
   userId: z.string().uuid(),
   templateId: z.string().uuid(),
   template: sheetTemplateInfoSchema.optional(),
-  tags: z.array(tagSchema).optional(),
+  tags: z.array(tagSchema).default([]),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

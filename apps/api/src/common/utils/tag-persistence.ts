@@ -1,5 +1,7 @@
 import { normalizeTags, type TagFilterMode } from '@master-sheet/contracts';
-import type { PrismaService } from '../../prisma/prisma.service';
+import type { Prisma, PrismaClient } from '../../generated/prisma/client';
+
+type PrismaDbClient = Pick<PrismaClient, 'tag'>;
 
 export function buildTagConnectOrCreate(tags: readonly string[] = []) {
   return normalizeTags(tags).map((name) => ({
@@ -18,7 +20,9 @@ export function parseCsvTags(raw?: string): string[] {
 export function buildTagFilterConditions(
   rawTags?: string,
   tagMode: TagFilterMode = 'or',
-): Record<string, unknown>[] {
+): Array<{
+  tags: { some: { name: string } | { name: { in: string[] } } };
+}> {
   const tagList = parseCsvTags(rawTags);
   if (tagList.length === 0) {
     return [];
@@ -43,8 +47,10 @@ export function buildTagFilterConditions(
   ];
 }
 
-export async function sweepOrphanTags(prisma: PrismaService): Promise<void> {
-  await prisma.tag.deleteMany({
+export async function sweepOrphanTags(
+  db: PrismaDbClient | Prisma.TransactionClient,
+): Promise<void> {
+  await db.tag.deleteMany({
     where: {
       templates: { none: {} },
       sheets: { none: {} },

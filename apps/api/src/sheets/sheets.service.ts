@@ -157,7 +157,7 @@ export class SheetsService {
           : {}),
       },
       include: {
-        tags: { select: { id: true, name: true } },
+        tags: { select: SHEET_TAG_SELECT },
       },
     });
 
@@ -198,9 +198,7 @@ export class SheetsService {
             },
           }
         : {}),
-      ...(tagConditions.length > 0
-        ? { AND: tagConditions as Prisma.SheetWhereInput[] }
-        : {}),
+      ...(tagConditions.length > 0 ? { AND: tagConditions } : {}),
     };
 
     const [rows, total] = await Promise.all([
@@ -316,8 +314,12 @@ export class SheetsService {
           : prismaUpdated;
       }
 
-      return currentRow!;
+      return currentRow;
     });
+
+    if (!updated) {
+      return toSheetDetail(sheet);
+    }
 
     if (tagConnections !== undefined) {
       await sweepOrphanTags(this.prisma);
@@ -331,9 +333,11 @@ export class SheetsService {
   }
 
   async remove(sheetId: string): Promise<void> {
-    await this.prisma.sheet.delete({
-      where: { id: sheetId },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.sheet.delete({
+        where: { id: sheetId },
+      });
+      await sweepOrphanTags(tx);
     });
-    await sweepOrphanTags(this.prisma);
   }
 }

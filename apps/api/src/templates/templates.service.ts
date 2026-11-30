@@ -253,7 +253,11 @@ export class TemplatesService {
       );
     }
 
-    return this.prisma.template.delete({ where: { id } });
+    return this.prisma.$transaction(async (tx) => {
+      const deleted = await tx.template.delete({ where: { id } });
+      await sweepOrphanTags(tx);
+      return deleted;
+    });
   }
 
   async fork(userId: string, source: ForkSource) {

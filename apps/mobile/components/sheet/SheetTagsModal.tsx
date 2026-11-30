@@ -12,7 +12,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { Plus, Tag as TagIcon, X } from 'lucide-react-native';
-import { normalizeTagName, normalizeTags } from '@master-sheet/contracts';
+import {
+  appendNormalizedTag,
+  normalizeTagName,
+  normalizeTags,
+  removeNormalizedTag,
+} from '@master-sheet/contracts';
 import { Tag } from '@master-sheet/ui/tag';
 import { apiClient } from '@/lib/apiClient';
 import { colors } from '@/lib/colors';
@@ -59,13 +64,12 @@ export function SheetTagsModal({
   );
 
   const addTag = (raw: string) => {
-    const next = normalizeTags([...draftTags, raw]).slice(0, 20);
-    setDraftTags(next);
+    setDraftTags((prev) => appendNormalizedTag(prev, raw));
     setInput('');
   };
 
   const removeTag = (name: string) => {
-    setDraftTags((prev) => prev.filter((item) => item !== name));
+    setDraftTags((prev) => removeNormalizedTag(prev, name));
   };
 
   return (
@@ -117,7 +121,7 @@ export function SheetTagsModal({
                   normalizedInput ? 'text-on-gold' : 'text-text-muted'
                 }`}
               >
-                Add
+                Adicionar
               </Text>
             </Pressable>
           </View>

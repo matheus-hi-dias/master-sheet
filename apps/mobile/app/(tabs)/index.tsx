@@ -6,7 +6,6 @@ import {
   Pressable,
   ActivityIndicator,
   RefreshControl,
-  ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -97,21 +96,21 @@ export default function SheetsScreen() {
           Seus personagens ativos
         </Text>
         {availableTags.length > 0 && (
-          <ScrollView
+          <FlatList
             horizontal
+            data={availableTags}
+            keyExtractor={(tag) => tag.id}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ gap: 8, paddingTop: 10, paddingBottom: 4 }}
-          >
-            {availableTags.map((tag) => (
+            renderItem={({ item: tag }) => (
               <Tag
-                key={tag.id}
                 active={selectedTags.includes(tag.name)}
                 onPress={() => toggleTag(tag.name)}
               >
                 {tag.name}
               </Tag>
-            ))}
-          </ScrollView>
+            )}
+          />
         )}
       </View>
 
