@@ -1,7 +1,7 @@
 {
   "minTokens": 40,
   "minLines": 5,
-  "expectedCount": 29,
+  "expectedCount": 28,
   "clones": [
     {
       "id": "6c5fb4eb24fb",
@@ -50,14 +50,6 @@
       "lines": 13,
       "tokens": 42,
       "reason": "Prisma template create/update include and tag connectOrCreate projection in the same service."
-    },
-    {
-      "id": "b6a71ee65c0b",
-      "firstFile": "apps/api/src/templates/templates.service.ts",
-      "secondFile": "apps/api/src/templates/templates.service.ts",
-      "lines": 7,
-      "tokens": 43,
-      "reason": "Tag normalization and connectOrCreate mapping shared across template create and update mutations."
     },
     {
       "id": "ec8de94f58ed",

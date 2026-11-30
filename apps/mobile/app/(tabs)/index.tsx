@@ -10,6 +10,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { SheetSummary } from '@master-sheet/contracts';
+import { Tag } from '@master-sheet/ui/tag';
 import { apiClient } from '../../lib/apiClient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FileText, Dices, AlertTriangle } from 'lucide-react-native';
@@ -18,6 +19,12 @@ import { colors } from '@/lib/colors';
 export default function SheetsScreen() {
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+
+  const { data: availableTags = [] } = useQuery({
+    queryKey: ['tags', 'sheet'],
+    queryFn: () => apiClient.tags.list({ scope: 'sheet' }),
+  });
 
   const {
     data: sheetsResponse,
@@ -25,9 +32,18 @@ export default function SheetsScreen() {
     isError,
     refetch,
   } = useQuery({
-    queryKey: ['mobile-sheets'],
-    queryFn: () => apiClient.sheets.list(),
+    queryKey: ['mobile-sheets', { tags: selectedTags }],
+    queryFn: () =>
+      apiClient.sheets.list({
+        tags: selectedTags.length > 0 ? selectedTags : undefined,
+      }),
   });
+
+  const toggleTag = (name: string) => {
+    setSelectedTags((prev) =>
+      prev.includes(name) ? prev.filter((t) => t !== name) : [...prev, name],
+    );
+  };
 
   const sheets = sheetsResponse?.data ?? [];
 
@@ -79,6 +95,23 @@ export default function SheetsScreen() {
         <Text className="text-[10px] text-text-muted uppercase tracking-[0.1em] mt-0.5">
           Seus personagens ativos
         </Text>
+        {availableTags.length > 0 && (
+          <FlatList
+            horizontal
+            data={availableTags}
+            keyExtractor={(tag) => tag.id}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, paddingTop: 10, paddingBottom: 4 }}
+            renderItem={({ item: tag }) => (
+              <Tag
+                active={selectedTags.includes(tag.name)}
+                onPress={() => toggleTag(tag.name)}
+              >
+                {tag.name}
+              </Tag>
+            )}
+          />
+        )}
       </View>
 
       {isLoading ? (

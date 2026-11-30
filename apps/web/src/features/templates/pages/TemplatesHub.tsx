@@ -16,11 +16,16 @@ import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { Button } from '@master-sheet/ui/button';
 import { Input } from '../../../components/ui/Input';
+import { TagAutocomplete } from '../../../components/ui/TagAutocomplete';
 import { Tag } from '@master-sheet/ui/tag';
 import { TemplateCard, type TemplateData } from '../components/TemplateCard';
 import { TemplateDetailDrawer } from '../components/TemplateDetailDrawer';
 import { apiClient } from '../../../lib/apiClient';
-import { DEFAULT_SYSTEMS, SYSTEM_LABELS } from '@master-sheet/contracts';
+import {
+  DEFAULT_SYSTEMS,
+  SYSTEM_LABELS,
+  type TagFilterMode,
+} from '@master-sheet/contracts';
 import type { TemplateSummary } from '../types/templates';
 import { useDebounce } from '../hooks/useDebounce';
 import { useForkTemplate } from '../hooks/useForkTemplate';
@@ -57,6 +62,7 @@ export function TemplatesHub() {
   const [search, setSearch] = useState('');
   const [system, setSystem] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [tagMode, setTagMode] = useState<TagFilterMode>('or');
   const [page, setPage] = useState(1);
   const [drawerTemplate, setDrawerTemplate] = useState<TemplateSummary | null>(
     null,
@@ -71,7 +77,14 @@ export function TemplatesHub() {
   const { data, isLoading, isError, isFetching } = useQuery({
     queryKey: [
       'templates',
-      { scope, search: debouncedSearch, system, tags: selectedTags, page },
+      {
+        scope,
+        search: debouncedSearch,
+        system,
+        tags: selectedTags,
+        tagMode,
+        page,
+      },
     ],
     queryFn: () =>
       apiClient.templates.list({
@@ -79,6 +92,7 @@ export function TemplatesHub() {
         search: debouncedSearch || undefined,
         system: system || undefined,
         tags: selectedTags.length > 0 ? selectedTags : undefined,
+        tagMode: selectedTags.length > 1 ? tagMode : undefined,
         page,
         limit: PAGE_SIZE,
       }),
@@ -95,7 +109,8 @@ export function TemplatesHub() {
       }
     }
     return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1])
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 15)
       .map(([name, count]) => ({ name, count }));
   }, [data]);
 
@@ -214,15 +229,41 @@ export function TemplatesHub() {
           />
         </div>
 
+        <div className="w-full md:w-72">
+          <TagAutocomplete
+            scope="template"
+            allowCreate={false}
+            value={selectedTags}
+            onChange={(next) => {
+              setPage(1);
+              setSelectedTags(next);
+            }}
+            placeholder="Filter by tags…"
+          />
+        </div>
+
         {tagCloud.length > 0 && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedTags.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPage(1);
+                  setTagMode((m) => (m === 'or' ? 'and' : 'or'));
+                }}
+                className="px-2.5 py-1 rounded-full border border-gold/40 bg-gold/10 text-gold text-[10px] font-bold uppercase tracking-[0.12em] cursor-pointer"
+                title="Toggle tag matching mode"
+              >
+                Match: {tagMode.toUpperCase()}
+              </button>
+            )}
             {tagCloud.map(({ name, count }) => (
               <Tag
                 key={name}
                 active={selectedTags.includes(name)}
                 onClick={() => toggleTag(name)}
               >
-                {name} · {count}
+                {count > 0 ? `${name} · ${count}` : name}
               </Tag>
             ))}
           </div>

@@ -23,7 +23,10 @@ import {
   isPasswordRuleCode,
   issueMessageKey,
   listSheetsQuerySchema,
+  listTagsQuerySchema,
   loginPayloadSchema,
+  normalizeTagName,
+  normalizeTags,
   passwordMessageKey,
   sheetDetailSchema,
   sheetSummarySchema,
@@ -489,4 +492,21 @@ test('sheet wire schemas parse create, update, list query, summary, and detail p
   });
   assert.equal(detail.computed.str_mod, 3);
   assert.equal(detail.computed.broken, null);
+});
+
+test('tag normalization and listTagsQuerySchema enforce canonical dual-scope rules', () => {
+  assert.equal(normalizeTagName('  D&D 5e '), 'd&d 5e');
+  assert.deepEqual(normalizeTags([' D&D ', 'd&d', 'Fantasy  ', '   ']), [
+    'd&d',
+    'fantasy',
+  ]);
+
+  assert.deepEqual(
+    listTagsQuerySchema.parse({ scope: 'sheet', search: 'cam' }),
+    { scope: 'sheet', search: 'cam' },
+  );
+  assert.equal(
+    listTagsQuerySchema.safeParse({ scope: 'invalid' }).success,
+    false,
+  );
 });

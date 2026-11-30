@@ -23,6 +23,11 @@ export {
   type SheetsEndpoints,
 } from './endpoints/sheets';
 export {
+  createTagsEndpoints,
+  type ListTagsParams,
+  type TagsEndpoints,
+} from './endpoints/tags';
+export {
   createTemplatesEndpoints,
   DEFAULT_TEMPLATES_LIMIT,
   DEFAULT_TEMPLATES_PAGE,

@@ -4,7 +4,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { TagFilterMode } from '@master-sheet/contracts';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  buildTagConnectOrCreate,
+  buildTagFilterConditions,
+  sweepOrphanTags,
+} from '../common/utils/tag-persistence';
 import { CreateTemplateDto } from './dto/create-template.dto';
 import { UpdateTemplateDto } from './dto/update-template.dto';
 import { assertTemplateStructure } from './validation/template-validation';
@@ -17,12 +23,6 @@ export type ForkSource = Prisma.TemplateGetPayload<{
 @Injectable()
 export class TemplatesService {
   constructor(private readonly prisma: PrismaService) {}
-
-  private normalizeTags(tags: string[] = []): string[] {
-    return Array.from(
-      new Set(tags.map((tag) => tag.toLowerCase().trim()).filter(Boolean)),
-    );
-  }
 
   private resolveSystem(
     structure: { system?: string },
@@ -46,11 +46,7 @@ export class TemplatesService {
     } = createTemplateDto;
     const structure = assertTemplateStructure(rawStructure);
 
-    const normalizedTags = this.normalizeTags(tags);
-    const tagConnections = normalizedTags.map((tag) => ({
-      where: { name: tag },
-      create: { name: tag },
-    }));
+    const tagConnections = buildTagConnectOrCreate(tags);
 
     return await this.prisma.template.create({
       data: {
@@ -81,6 +77,7 @@ export class TemplatesService {
     scope?: string,
     page = 1,
     limit = 10,
+    tagMode: TagFilterMode = 'or',
   ) {
     const pageNumber = Math.max(1, Number(page) || 1);
     const pageSize = Math.min(100, Math.max(1, Number(limit) || 10));
@@ -122,21 +119,7 @@ export class TemplatesService {
       conditions.push({ system: system.toLowerCase().trim() });
     }
 
-    if (tags) {
-      const tagList = tags
-        .split(',')
-        .map((t) => t.toLowerCase().trim())
-        .filter(Boolean);
-      if (tagList.length > 0) {
-        conditions.push({
-          tags: {
-            some: {
-              name: { in: tagList },
-            },
-          },
-        });
-      }
-    }
+    conditions.push(...buildTagFilterConditions(tags, tagMode));
 
     const where = conditions.length > 0 ? { AND: conditions } : {};
 
@@ -226,11 +209,7 @@ export class TemplatesService {
     }
 
     if (tags !== undefined) {
-      const normalizedTags = this.normalizeTags(tags);
-      const tagConnections = normalizedTags.map((tag) => ({
-        where: { name: tag },
-        create: { name: tag },
-      }));
+      const tagConnections = buildTagConnectOrCreate(tags);
 
       updateData.tags = {
         set: [],
@@ -252,9 +231,7 @@ export class TemplatesService {
     if (tags !== undefined) {
       // Tags detached by `set: []` are not removed by Prisma; sweep the ones
       // that no longer belong to any template or sheet.
-      await this.prisma.tag.deleteMany({
-        where: { templates: { none: {} }, sheets: { none: {} } },
-      });
+      await sweepOrphanTags(this.prisma);
     }
 
     return updated;
@@ -276,7 +253,11 @@ export class TemplatesService {
       );
     }
 
-    return this.prisma.template.delete({ where: { id } });
+    return this.prisma.$transaction(async (tx) => {
+      const deleted = await tx.template.delete({ where: { id } });
+      await sweepOrphanTags(tx);
+      return deleted;
+    });
   }
 
   async fork(userId: string, source: ForkSource) {

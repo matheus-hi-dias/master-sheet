@@ -49,6 +49,8 @@ export class SheetsController {
   @ApiOperation({ summary: 'List sheets owned by the current user' })
   @ApiQuery({ name: 'search', required: false, type: String })
   @ApiQuery({ name: 'templateId', required: false, type: String })
+  @ApiQuery({ name: 'tags', required: false, type: String })
+  @ApiQuery({ name: 'tagMode', required: false, enum: ['and', 'or'] })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   findAll(

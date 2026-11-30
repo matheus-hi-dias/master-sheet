@@ -8,6 +8,10 @@ import {
 import type { Request } from 'express';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { ActiveUser } from '../../auth/types/auth.types';
+import {
+  SHEET_TAG_SELECT,
+  SHEET_TEMPLATE_DETAIL_SELECT,
+} from '../sheets.select';
 
 export interface SheetWithTemplate {
   id: string;
@@ -17,6 +21,7 @@ export interface SheetWithTemplate {
   templateId: string;
   createdAt: Date;
   updatedAt: Date;
+  tags?: Array<{ id: string; name: string }>;
   template: {
     id: string;
     name: string;
@@ -47,14 +52,11 @@ export class SheetOwnerGuard implements CanActivate {
     const sheet = await this.prisma.sheet.findUnique({
       where: { id: sheetId },
       include: {
+        tags: {
+          select: SHEET_TAG_SELECT,
+        },
         template: {
-          select: {
-            id: true,
-            name: true,
-            system: true,
-            version: true,
-            structure: true,
-          },
+          select: SHEET_TEMPLATE_DETAIL_SELECT,
         },
       },
     });

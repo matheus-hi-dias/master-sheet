@@ -29,6 +29,8 @@ export function createSheetsEndpoints(request: RequestFn): SheetsEndpoints {
         query: {
           search: params.search,
           templateId: params.templateId,
+          tags: params.tags,
+          tagMode: params.tagMode,
           page: params.page ?? DEFAULT_SHEETS_PAGE,
           limit: params.limit ?? DEFAULT_SHEETS_LIMIT,
         },
