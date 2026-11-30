@@ -30,5 +30,5 @@
 
 ## 5. Documentation & Verification
 
-- [x] 5.1 Update `docs/api/contracts.md` to move the Sheets Module from *Planned* to implemented, documenting all 5 routes, DTOs, guards, and `computed` response contract
+- [x] 5.1 Update `docs/api/contracts.md` to move the Sheets Module from _Planned_ to implemented, documenting all 5 routes, DTOs, guards, and `computed` response contract
 - [x] 5.2 Run workspace tests and `pnpm verify:invariants` (`verify:workspace`, `test:scripts`, `verify:instructions`, `check:export-overlap`, `check:duplication`) and confirm all pass

@@ -10,14 +10,16 @@ The `Sheet` model exists in Prisma and shared validation/formula primitives are 
 - **Validation & Read-Time Formulas (`apps/api`)**: Validate incoming `Sheet.data` with `validateSheetData` from `@master-sheet/sheet-engine/validation`, and compute formula fields read-time via `@master-sheet/sheet-engine/formula`, returning them in a separate `computed: Record<string, number | null>` property without persisting them in `Sheet.data`.
 - **Shared Contracts & API Client**: Extend `@master-sheet/contracts` with `createdAt`/`updatedAt` on `sheetSummarySchema`, `createSheetPayloadSchema`, `sheetDetailSchema`, and `listSheetsQuerySchema`; add typed `sheets` endpoints (`endpoints/sheets.ts`) to `@master-sheet/api-client`.
 - **Mobile Integration (`apps/mobile`)**: Replace raw `apiClient.request('/sheets...')` calls in `app/(tabs)/index.tsx`, `app/(tabs)/templates.tsx`, and `app/sheets/[id].tsx` with `apiClient.sheets.*`, align `name` to `character` and `updatedAt`, and enable/remove the `SHEETS_ENABLED` feature flag. Web Dashboard & Sheet Editor remain out of scope (deferred to `web-sheet-editor`).
-- **Documentation**: Update `docs/api/contracts.md` to move the Sheets Module from *Planned* to implemented.
+- **Documentation**: Update `docs/api/contracts.md` to move the Sheets Module from _Planned_ to implemented.
 
 ## Capabilities
 
 ### New Capabilities
+
 - `sheet-management`: Full CRUD lifecycle for user-owned character sheets (`POST /sheets`, `GET /sheets`, `GET /sheets/:id`, `PATCH /sheets/:id`, `DELETE /sheets/:id`), template accessibility checks on instantiation, `SheetOwnerGuard` isolation, and typed `apiClient.sheets.*` transport.
 
 ### Modified Capabilities
+
 - `sheet-engine`: Specify that read-time computed formula values are exposed in a dedicated `computed: Record<string, number | null>` field on sheet response DTOs rather than merged into `data`.
 - `mobile-dynamic-sheets`: Switch mobile sheet list, instantiation, and detail/editor screens from raw `/sheets` requests and `SHEETS_ENABLED` gating to typed `apiClient.sheets.*` endpoints using canonical `character` and `updatedAt` fields.
 

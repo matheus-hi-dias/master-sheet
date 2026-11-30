@@ -57,6 +57,11 @@ export default function SheetsScreen() {
           <Text className="text-xs text-text-muted font-body uppercase tracking-widest">
             {systemName}
           </Text>
+          {item.updatedAt && (
+            <Text className="text-[10px] text-text-muted mt-0.5">
+              Atualizado em {new Date(item.updatedAt).toLocaleDateString()}
+            </Text>
+          )}
         </View>
         <View className="w-10 h-10 rounded-full bg-bg-panel items-center justify-center border border-border">
           <Dices size={20} color={colors.gold} />
