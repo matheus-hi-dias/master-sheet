@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { apiValidationIssueSchema } from './api-errors';
-import { sheetDataSchema, tagSchema } from './sheet';
+import {
+  sheetComputedSchema,
+  sheetDataSchema,
+  sheetSummarySchema,
+  tagSchema,
+} from './sheet';
 import { templateStructureSchema } from './template';
 
 export const authorSummarySchema = z.object({
@@ -63,12 +68,43 @@ export type PaginatedResult<T> = {
   meta: PaginatedMeta;
 };
 
+export const createSheetPayloadSchema = z.object({
+  templateId: z.string().uuid(),
+  character: z.string().min(1).max(120),
+  data: sheetDataSchema.optional(),
+});
+
+export type CreateSheetPayload = z.infer<typeof createSheetPayloadSchema>;
+
 export const updateSheetPayloadSchema = z.object({
-  data: sheetDataSchema,
+  character: z.string().min(1).max(120).optional(),
+  data: sheetDataSchema.optional(),
   tags: z.array(z.string().max(32)).max(20).optional(),
 });
 
 export type UpdateSheetPayload = z.infer<typeof updateSheetPayloadSchema>;
+
+export const listSheetsQuerySchema = z.object({
+  search: z.string().max(120).optional(),
+  templateId: z.string().uuid().optional(),
+  page: z.number().int().min(1).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+});
+
+export type ListSheetsQuery = z.infer<typeof listSheetsQuerySchema>;
+
+export const sheetDetailSchema = sheetSummarySchema.extend({
+  computed: sheetComputedSchema,
+  template: z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    system: z.string(),
+    version: z.number().int(),
+    structure: templateStructureSchema,
+  }),
+});
+
+export type SheetDetail = z.infer<typeof sheetDetailSchema>;
 
 export const authUserResponseSchema = z.object({
   id: z.string().uuid(),

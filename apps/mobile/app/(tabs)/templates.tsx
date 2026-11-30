@@ -23,7 +23,6 @@ import {
   Plus,
 } from 'lucide-react-native';
 import { apiClient } from '../../lib/apiClient';
-import { SHEETS_ENABLED } from '../../services/featureFlags';
 import {
   DEFAULT_SYSTEMS,
   SYSTEM_LABELS,
@@ -99,21 +98,10 @@ export default function TemplatesScreen() {
 
   const createSheetMutation = useMutation({
     mutationFn: async (tmpl: TemplateSummary) => {
-      if (!SHEETS_ENABLED) {
-        throw new Error('Sheet creation is not available yet');
-      }
-
-      return apiClient.request<{
-        id: string;
-        templateId?: string;
-        template?: { id: string };
-      }>('/sheets', {
-        method: 'POST',
-        body: {
-          templateId: tmpl.id,
-          name: `Ficha de ${tmpl.name}`,
-          data: {},
-        },
+      return apiClient.sheets.create({
+        templateId: tmpl.id,
+        character: `Ficha de ${tmpl.name}`,
+        data: {},
       });
     },
     onSuccess: (data) => {
@@ -126,7 +114,7 @@ export default function TemplatesScreen() {
             text: 'Abrir Ficha',
             onPress: () =>
               router.push(
-                `/sheets/${data.id}?templateId=${data.templateId || data.template?.id}`,
+                `/sheets/${data.id}?templateId=${data.templateId}`,
               ),
           },
         ],
@@ -414,7 +402,7 @@ export default function TemplatesScreen() {
         template={previewTemplate}
         visible={previewTemplate !== null}
         creating={createSheetMutation.isPending}
-        sheetsEnabled={SHEETS_ENABLED}
+        sheetsEnabled={true}
         onClose={() => setPreviewTemplate(null)}
         onCreate={(template) => createSheetMutation.mutate(template)}
       />

@@ -1,5 +1,9 @@
 import { createAuthEndpoints, type AuthEndpoints } from './endpoints/auth';
 import {
+  createSheetsEndpoints,
+  type SheetsEndpoints,
+} from './endpoints/sheets';
+import {
   createTemplatesEndpoints,
   type TemplatesEndpoints,
 } from './endpoints/templates';
@@ -16,6 +20,7 @@ export interface CreateApiClientOptions {
 export interface ApiClient {
   readonly request: RequestFn;
   readonly auth: AuthEndpoints;
+  readonly sheets: SheetsEndpoints;
   readonly templates: TemplatesEndpoints;
 }
 
@@ -30,6 +35,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
   return {
     request,
     auth: createAuthEndpoints(request),
+    sheets: createSheetsEndpoints(request),
     templates: createTemplatesEndpoints(request),
   };
 }

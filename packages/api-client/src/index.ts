@@ -16,6 +16,13 @@ export {
   type VerifyEmailPayload,
 } from './endpoints/auth';
 export {
+  createSheetsEndpoints,
+  DEFAULT_SHEETS_LIMIT,
+  DEFAULT_SHEETS_PAGE,
+  type ListSheetsParams,
+  type SheetsEndpoints,
+} from './endpoints/sheets';
+export {
   createTemplatesEndpoints,
   DEFAULT_TEMPLATES_LIMIT,
   DEFAULT_TEMPLATES_PAGE,

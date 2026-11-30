@@ -9,36 +9,27 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import type { SheetSummary } from '@master-sheet/contracts';
 import { apiClient } from '../../lib/apiClient';
-import { SHEETS_ENABLED } from '../../services/featureFlags';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FileText, Dices, AlertTriangle } from 'lucide-react-native';
 import { colors } from '@/lib/colors';
-
-interface SheetItem {
-  id: string;
-  name?: string;
-  data?: Record<string, unknown>;
-  template?: {
-    name: string;
-  };
-  updatedAt?: string;
-}
 
 export default function SheetsScreen() {
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
 
   const {
-    data: sheets = [],
+    data: sheetsResponse,
     isLoading,
     isError,
     refetch,
-  } = useQuery<SheetItem[]>({
+  } = useQuery({
     queryKey: ['mobile-sheets'],
-    enabled: SHEETS_ENABLED,
-    queryFn: () => apiClient.request<SheetItem[]>('/sheets'),
+    queryFn: () => apiClient.sheets.list(),
   });
+
+  const sheets = sheetsResponse?.data ?? [];
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -46,9 +37,9 @@ export default function SheetsScreen() {
     setRefreshing(false);
   }, [refetch]);
 
-  const renderItem = ({ item }: { item: SheetItem }) => {
+  const renderItem = ({ item }: { item: SheetSummary }) => {
     const sheetName =
-      item.name ||
+      item.character ||
       (typeof item.data?.name === 'string'
         ? item.data.name
         : 'Aventureiro Sem Nome');

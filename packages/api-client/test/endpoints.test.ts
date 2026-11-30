@@ -180,3 +180,36 @@ test('auth catalog covers login, register, refresh, logout, resendVerification, 
   }
   assert.equal(requests[6].headers?.Authorization, 'Bearer bearer-token');
 });
+
+test('sheets catalog covers list, detail, create, update, and remove', async () => {
+  const { client, requests } = createRecordingClient();
+  const tplId = '00000000-0000-4000-8000-000000000010';
+
+  await client.sheets.list();
+  await client.sheets.list({
+    search: 'aragorn',
+    templateId: tplId,
+    page: 2,
+    limit: 10,
+  });
+  await client.sheets.detail('sheet-1');
+  await client.sheets.create({
+    templateId: tplId,
+    character: 'Aragorn',
+    data: { str: 16 },
+  });
+  await client.sheets.update('sheet-1', { data: { hp: 35 } });
+  await client.sheets.remove('sheet-1');
+
+  assert.deepEqual(
+    requests.map((entry) => `${entry.method} ${entry.url}`),
+    [
+      'GET http://localhost:3000/sheets?page=1&limit=20',
+      `GET http://localhost:3000/sheets?search=aragorn&templateId=${tplId}&page=2&limit=10`,
+      'GET http://localhost:3000/sheets/sheet-1',
+      'POST http://localhost:3000/sheets',
+      'PATCH http://localhost:3000/sheets/sheet-1',
+      'DELETE http://localhost:3000/sheets/sheet-1',
+    ],
+  );
+});

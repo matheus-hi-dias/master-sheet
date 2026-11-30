@@ -30,8 +30,9 @@ import { colors } from '@/lib/colors';
 
 interface SheetData {
   id: string;
-  name?: string;
+  character: string;
   data: Record<string, unknown>;
+  computed?: Record<string, number | null>;
   template?: {
     name: string;
     structure?: TemplateStructure;
@@ -131,12 +132,12 @@ export default function SheetViewScreen() {
 
         return {
           id: id as string,
-          name: 'Personagem em Treinamento',
+          character: 'Personagem em Treinamento',
           data: {},
           template: { name: tmplName, structure },
         };
       }
-      return apiClient.request<SheetData>(`/sheets/${id}`);
+      return apiClient.sheets.detail(String(id));
     },
   });
 
@@ -170,10 +171,7 @@ export default function SheetViewScreen() {
   const updateSheetMutation = useMutation({
     mutationFn: async (newData: Record<string, unknown>) => {
       if (isMock) return newData;
-      return apiClient.request<Record<string, unknown>>(`/sheets/${id}`, {
-        method: 'PATCH',
-        body: { data: newData },
-      });
+      return apiClient.sheets.update(String(id), { data: newData });
     },
     onMutate: async (newData) => {
       setSaveStatus('saving');
@@ -245,7 +243,7 @@ export default function SheetViewScreen() {
 
   const localName =
     typeof localData.name === 'string' ? localData.name : undefined;
-  const sheetName = sheet?.name || localName || 'Ficha do Aventureiro';
+  const sheetName = sheet?.character || localName || 'Ficha do Aventureiro';
   const systemName = sheet?.template?.name || 'Sistema Dinâmico';
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
