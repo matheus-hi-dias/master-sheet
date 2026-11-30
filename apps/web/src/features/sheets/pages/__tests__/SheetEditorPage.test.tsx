@@ -1,0 +1,134 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+
+jest.mock('sonner', () => ({
+  toast: {
+    error: jest.fn(),
+  },
+}));
+
+jest.mock('../../../../lib/apiClient', () => ({
+  apiClient: {
+    sheets: {
+      detail: jest.fn(),
+      update: jest.fn(),
+    },
+  },
+}));
+
+import { toast } from 'sonner';
+import { apiClient } from '../../../../lib/apiClient';
+import { SheetEditorPage } from '../SheetEditorPage';
+
+const detailFixture = {
+  id: '00000000-0000-4000-8000-000000000001',
+  character: 'Gandalf',
+  data: { str: 10 },
+  computed: { str_mod: 0 },
+  userId: '00000000-0000-4000-8000-000000000010',
+  templateId: '00000000-0000-4000-8000-000000000020',
+  template: {
+    id: '00000000-0000-4000-8000-000000000020',
+    name: 'D&D 5e',
+    system: 'dnd5e',
+    version: 1,
+    structure: {
+      system: 'dnd5e',
+      version: 1,
+      tabs: [
+        {
+          id: 'main',
+          label: 'Main',
+          sections: [
+            {
+              id: 'core',
+              title: 'Core',
+              fields: [
+                { id: 'str', label: 'Strength', type: 'number' as const },
+                {
+                  id: 'str_mod',
+                  label: 'STR Mod',
+                  type: 'formula' as const,
+                  expression: 'floor((str - 10) / 2)',
+                  dependencies: ['str'],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  },
+  createdAt: '2026-11-29T00:00:00.000Z',
+  updatedAt: '2026-11-29T00:00:00.000Z',
+};
+
+function renderEditor() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[`/sheets/${detailFixture.id}`]}>
+        <Routes>
+          <Route path="/sheets/:id" element={<SheetEditorPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('SheetEditorPage', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (apiClient.sheets.detail as jest.Mock).mockResolvedValue(detailFixture);
+  });
+
+  it('loads the sheet, debounces autosave edits, and opens Quick Roll overlay', async () => {
+    (apiClient.sheets.update as jest.Mock).mockResolvedValue({
+      ...detailFixture,
+      data: { str: 14 },
+      computed: { str_mod: 2 },
+    });
+
+    renderEditor();
+    const charInput = await screen.findByLabelText('Character name');
+    expect(charInput).toHaveValue('Gandalf');
+
+    const strInput = screen.getByLabelText(/Strength/i);
+    fireEvent.change(strInput, { target: { value: '14' } });
+
+    expect(apiClient.sheets.update).not.toHaveBeenCalled();
+
+    await waitFor(
+      () =>
+        expect(apiClient.sheets.update).toHaveBeenCalledWith(detailFixture.id, {
+          data: { str: 14 },
+        }),
+      { timeout: 2000 },
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Quick Roll/i }));
+    expect(
+      screen.getByRole('dialog', { name: 'Quick Roll' }),
+    ).toBeInTheDocument();
+  });
+
+  it('rolls back character edit and surfaces toast error when update fails', async () => {
+    (apiClient.sheets.update as jest.Mock).mockRejectedValue(
+      new Error('Save failed'),
+    );
+
+    renderEditor();
+    const charInput = await screen.findByLabelText('Character name');
+    fireEvent.change(charInput, { target: { value: 'Mithrandir' } });
+    fireEvent.blur(charInput);
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(screen.getByLabelText('Character name')).toHaveValue('Gandalf');
+    expect(screen.getByTestId('save-status')).toHaveTextContent(
+      'Erro ao salvar',
+    );
+  });
+});

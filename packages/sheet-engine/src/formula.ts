@@ -1,4 +1,10 @@
-import { MAX_FORMULA_LENGTH, MAX_NESTING_DEPTH } from '@master-sheet/contracts';
+import {
+  MAX_FORMULA_LENGTH,
+  MAX_NESTING_DEPTH,
+  NUMERIC_FIELD_TYPES,
+  toNumber,
+  type TemplateStructure,
+} from '@master-sheet/contracts';
 
 export type FormulaValues = Record<string, unknown>;
 
@@ -538,4 +544,68 @@ export function renderExpressionWithLabels(
   return expression.replace(IDENTIFIER_GLOBAL_RE, (token) =>
     hasOwn(labelById, token) ? `⟨${labelById[token]}⟩` : token,
   );
+}
+
+export interface RollableAttribute {
+  id: string;
+  label: string;
+  value: number;
+}
+
+export function collectRollableAttributes(
+  structure: TemplateStructure | undefined,
+  values: Record<string, unknown>,
+  computed?: Record<string, number | null>,
+): RollableAttribute[] {
+  if (!structure) return [];
+
+  const attributes: RollableAttribute[] = [];
+
+  for (const tab of structure.tabs) {
+    for (const section of tab.sections) {
+      for (const field of section.fields) {
+        if (field.type === 'repeater') continue;
+
+        if (field.type === 'formula') {
+          const precomputed = computed?.[field.id];
+          if (typeof precomputed === 'number') {
+            attributes.push({
+              id: field.id,
+              label: field.label,
+              value: precomputed,
+            });
+            continue;
+          }
+
+          try {
+            const context: Record<string, number> = {};
+            for (const dep of field.dependencies) {
+              context[dep] = toNumber(values[dep]);
+            }
+            const result = evaluateFormula(field.expression, context);
+            if (result !== null) {
+              attributes.push({
+                id: field.id,
+                label: field.label,
+                value: result,
+              });
+            }
+          } catch {
+            // Formulas with unresolved dependencies are skipped.
+          }
+          continue;
+        }
+
+        if (NUMERIC_FIELD_TYPES.includes(field.type)) {
+          attributes.push({
+            id: field.id,
+            label: field.label,
+            value: toNumber(values[field.id]),
+          });
+        }
+      }
+    }
+  }
+
+  return attributes;
 }
