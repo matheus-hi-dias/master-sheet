@@ -47,13 +47,13 @@ Field `id`s are the canonical reference for formula `expression` identifiers and
 
 Everything under `/sheets` applies `JwtAuthGuard` at the controller level; ownership is enforced per-route via `SheetOwnerGuard`. Read/mutation responses return `SheetDetail` with read-time formula values in `computed: Record<string, number | null>` without persisting them in `Sheet.data`.
 
-| Method   | Route         | Description                                                                                                                   | DTO / Protection                 |
-| :------- | :------------ | :---------------------------------------------------------------------------------------------------------------------------- | :------------------------------- |
-| `POST`   | `/sheets`     | Instantiate a `Sheet` from an accessible `templateId` (public or owned); validates `data` via `validateSheetData`.            | `CreateSheetDto` / `JwtAuthGuard` |
-| `GET`    | `/sheets`     | List current user's sheets (`PaginatedResult<SheetSummary>`). Query: `search`, `templateId`, `page`, `limit` (max 100).       | `ListSheetsQueryDto` / `JwtAuthGuard` |
-| `GET`    | `/sheets/:id` | Retrieve a single sheet with `template.structure` and read-time `computed` values (owner only).                               | `SheetOwnerGuard`                |
-| `PATCH`  | `/sheets/:id` | Update `character` and/or merge partial `data` via PostgreSQL JSONB merge (`\|\|`) after `validateSheetData` (owner only).    | `UpdateSheetDto` / `SheetOwnerGuard` |
-| `DELETE` | `/sheets/:id` | Delete an owned sheet; returns `204` (owner only).                                                                            | `SheetOwnerGuard`                |
+| Method   | Route         | Description                                                                                                                | DTO / Protection                      |
+| :------- | :------------ | :------------------------------------------------------------------------------------------------------------------------- | :------------------------------------ |
+| `POST`   | `/sheets`     | Instantiate a `Sheet` from an accessible `templateId` (public or owned); validates `data` via `validateSheetData`.         | `CreateSheetDto` / `JwtAuthGuard`     |
+| `GET`    | `/sheets`     | List current user's sheets (`PaginatedResult<SheetSummary>`). Query: `search`, `templateId`, `page`, `limit` (max 100).    | `ListSheetsQueryDto` / `JwtAuthGuard` |
+| `GET`    | `/sheets/:id` | Retrieve a single sheet with `template.structure` and read-time `computed` values (owner only).                            | `SheetOwnerGuard`                     |
+| `PATCH`  | `/sheets/:id` | Update `character` and/or merge partial `data` via PostgreSQL JSONB merge (`\|\|`) after `validateSheetData` (owner only). | `UpdateSheetDto` / `SheetOwnerGuard`  |
+| `DELETE` | `/sheets/:id` | Delete an owned sheet; returns `204` (owner only).                                                                         | `SheetOwnerGuard`                     |
 
 ## Root
 

@@ -113,9 +113,7 @@ export default function TemplatesScreen() {
           {
             text: 'Abrir Ficha',
             onPress: () =>
-              router.push(
-                `/sheets/${data.id}?templateId=${data.templateId}`,
-              ),
+              router.push(`/sheets/${data.id}?templateId=${data.templateId}`),
           },
         ],
       );
@@ -402,7 +400,6 @@ export default function TemplatesScreen() {
         template={previewTemplate}
         visible={previewTemplate !== null}
         creating={createSheetMutation.isPending}
-        sheetsEnabled={true}
         onClose={() => setPreviewTemplate(null)}
         onCreate={(template) => createSheetMutation.mutate(template)}
       />

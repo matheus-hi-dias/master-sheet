@@ -2,7 +2,10 @@ import {
   MAX_FORMULA_LENGTH,
   MAX_NESTING_DEPTH,
   NUMERIC_FIELD_TYPES,
+  collectFields,
   toNumber,
+  type SheetComputed,
+  type SheetData,
   type TemplateStructure,
 } from '@master-sheet/contracts';
 
@@ -552,6 +555,50 @@ export interface RollableAttribute {
   value: number;
 }
 
+export function stripFormulaKeys(
+  data: SheetData,
+  structure: TemplateStructure,
+): SheetData {
+  const formulaIds = new Set(
+    collectFields(structure)
+      .filter((field) => field.type === 'formula')
+      .map((field) => field.id),
+  );
+  if (formulaIds.size === 0) {
+    return data;
+  }
+
+  const cleaned: SheetData = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (!formulaIds.has(key)) {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned;
+}
+
+export function computeStructureFormulas(
+  structure: TemplateStructure,
+  data: SheetData,
+): SheetComputed {
+  const computed: SheetComputed = {};
+
+  for (const field of collectFields(structure)) {
+    if (field.type !== 'formula') continue;
+    try {
+      const context: Record<string, number> = {};
+      for (const dep of field.dependencies) {
+        context[dep] = toNumber(data[dep]);
+      }
+      computed[field.id] = evaluateFormula(field.expression, context);
+    } catch {
+      computed[field.id] = null;
+    }
+  }
+
+  return computed;
+}
+
 export function collectRollableAttributes(
   structure: TemplateStructure | undefined,
   values: Record<string, unknown>,
@@ -559,51 +606,27 @@ export function collectRollableAttributes(
 ): RollableAttribute[] {
   if (!structure) return [];
 
+  const computedMap =
+    computed ?? computeStructureFormulas(structure, values as SheetData);
   const attributes: RollableAttribute[] = [];
 
-  for (const tab of structure.tabs) {
-    for (const section of tab.sections) {
-      for (const field of section.fields) {
-        if (field.type === 'repeater') continue;
+  for (const field of collectFields(structure)) {
+    if (field.type === 'repeater') continue;
 
-        if (field.type === 'formula') {
-          const precomputed = computed?.[field.id];
-          if (typeof precomputed === 'number') {
-            attributes.push({
-              id: field.id,
-              label: field.label,
-              value: precomputed,
-            });
-            continue;
-          }
-
-          try {
-            const context: Record<string, number> = {};
-            for (const dep of field.dependencies) {
-              context[dep] = toNumber(values[dep]);
-            }
-            const result = evaluateFormula(field.expression, context);
-            if (result !== null) {
-              attributes.push({
-                id: field.id,
-                label: field.label,
-                value: result,
-              });
-            }
-          } catch {
-            // Formulas with unresolved dependencies are skipped.
-          }
-          continue;
-        }
-
-        if (NUMERIC_FIELD_TYPES.includes(field.type)) {
-          attributes.push({
-            id: field.id,
-            label: field.label,
-            value: toNumber(values[field.id]),
-          });
-        }
+    if (field.type === 'formula') {
+      const val = computedMap[field.id];
+      if (typeof val === 'number') {
+        attributes.push({ id: field.id, label: field.label, value: val });
       }
+      continue;
+    }
+
+    if (NUMERIC_FIELD_TYPES.includes(field.type)) {
+      attributes.push({
+        id: field.id,
+        label: field.label,
+        value: toNumber(values[field.id]),
+      });
     }
   }
 

@@ -2,24 +2,17 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import {
-  AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
-  ExternalLink,
-  FileText,
-  Search,
-  Trash2,
-} from 'lucide-react';
+import { Copy, ExternalLink, FileText, Search, Trash2 } from 'lucide-react';
 import {
   SYSTEM_LABELS,
   type PaginatedResult,
   type SheetSummary,
 } from '@master-sheet/contracts';
 import { Button } from '@master-sheet/ui/button';
+import { AsyncListState } from '../../../components/ui/AsyncListState';
 import { Input } from '../../../components/ui/Input';
 import { PageHeader } from '../../../components/ui/PageHeader';
+import { PaginationControls } from '../../../components/ui/PaginationControls';
 import { apiClient } from '../../../lib/apiClient';
 import { formatApiError } from '../../../lib/i18n/pt-BR';
 import { useDebounce } from '../../templates/hooks/useDebounce';
@@ -130,127 +123,103 @@ export function FichasPage() {
         />
       </div>
 
-      {isLoading ? (
-        <div className="flex justify-center py-20">
-          <div className="w-8 h-8 rounded-full border-4 border-gold border-t-transparent animate-spin" />
-        </div>
-      ) : isError ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-danger/50 rounded-card bg-bg-panel/50">
-          <AlertTriangle size={48} className="text-danger mb-4 animate-pulse" />
-          <h3 className="font-display font-bold text-lg text-danger mb-1">
-            Erro ao carregar fichas
-          </h3>
-          <p className="text-sm text-text-muted">
-            Tente novamente em instantes.
-          </p>
-        </div>
-      ) : sheets.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-border rounded-card bg-bg-panel/50">
+      <AsyncListState
+        isLoading={isLoading}
+        isError={isError}
+        isEmpty={sheets.length === 0}
+        errorTitle="Erro ao carregar fichas"
+        errorSubtitle="Tente novamente em instantes."
+        emptyIcon={
           <FileText size={48} className="text-gold/50 mb-4 animate-pulse" />
-          <h3 className="font-display font-bold text-lg text-text-main mb-1">
-            Nenhuma ficha encontrada
-          </h3>
-          <p className="text-sm text-text-muted mb-4">
-            {debouncedSearch
-              ? 'Nenhuma ficha corresponde à sua busca.'
-              : 'Comece explorando os templates disponíveis para criar a sua primeira ficha.'}
-          </p>
+        }
+        emptyTitle="Nenhuma ficha encontrada"
+        emptySubtitle={
+          debouncedSearch
+            ? 'Nenhuma ficha corresponde à sua busca.'
+            : 'Comece explorando os templates disponíveis para criar a sua primeira ficha.'
+        }
+        emptyAction={
           <Button variant="gold" onClick={() => navigate('/templates')}>
             Explorar Galeria de Templates
           </Button>
-        </div>
-      ) : (
-        <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {sheets.map((sheet) => {
-              const systemKey = sheet.template?.system ?? 'custom';
-              const systemLabel = SYSTEM_LABELS[systemKey] ?? systemKey;
+        }
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {sheets.map((sheet) => {
+            const systemKey = sheet.template?.system ?? 'custom';
+            const systemLabel = SYSTEM_LABELS[systemKey] ?? systemKey;
 
-              return (
-                <article
-                  key={sheet.id}
-                  className="bg-bg-card border border-border rounded-card p-5 flex flex-col justify-between gap-4 hover:border-gold/50 transition-colors"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2 mb-2">
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/sheets/${sheet.id}`)}
-                        className="text-left font-display font-bold text-lg text-gold hover:underline cursor-pointer"
-                      >
-                        {sheet.character}
-                      </button>
-                      <span className="shrink-0 bg-gold/10 border border-gold/30 text-gold text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded">
-                        {systemLabel}
-                      </span>
-                    </div>
-                    <p className="text-xs text-text-muted">
-                      Template: {sheet.template?.name ?? 'Customizado'}
-                    </p>
-                    <p className="text-[11px] text-text-muted mt-1">
-                      Atualizado em{' '}
-                      {new Date(sheet.updatedAt).toLocaleDateString()}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2 pt-3 border-t border-border">
-                    <Button
-                      variant="gold"
-                      size="sm"
-                      className="flex-1"
+            return (
+              <article
+                key={sheet.id}
+                className="bg-bg-card border border-border rounded-card p-5 flex flex-col justify-between gap-4 hover:border-gold/50 transition-colors"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <button
+                      type="button"
                       onClick={() => navigate(`/sheets/${sheet.id}`)}
+                      className="text-left font-display font-bold text-lg text-gold hover:underline cursor-pointer"
                     >
-                      <ExternalLink size={13} /> Abrir
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      accessibilityLabel={`Duplicate ${sheet.character}`}
-                      disabled={duplicateMutation.isPending}
-                      onClick={() => duplicateMutation.mutate(sheet)}
-                    >
-                      <Copy size={13} />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      accessibilityLabel={`Delete ${sheet.character}`}
-                      disabled={deleteMutation.isPending}
-                      onClick={() => handleDelete(sheet)}
-                    >
-                      <Trash2 size={13} className="text-danger" />
-                    </Button>
+                      {sheet.character}
+                    </button>
+                    <span className="shrink-0 bg-gold/10 border border-gold/30 text-gold text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded">
+                      {systemLabel}
+                    </span>
                   </div>
-                </article>
-              );
-            })}
-          </div>
+                  <p className="text-xs text-text-muted">
+                    Template: {sheet.template?.name ?? 'Customizado'}
+                  </p>
+                  <p className="text-[11px] text-text-muted mt-1">
+                    Atualizado em{' '}
+                    {new Date(sheet.updatedAt).toLocaleDateString()}
+                  </p>
+                </div>
 
-          {meta && meta.totalPages > 1 && (
-            <div className="flex items-center justify-center gap-3 mt-8">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                <ChevronLeft size={14} /> Anterior
-              </Button>
-              <span className="text-xs text-text-muted">
-                Página {meta.page} de {meta.totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page >= meta.totalPages}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                Próxima <ChevronRight size={14} />
-              </Button>
-            </div>
-          )}
-        </>
-      )}
+                <div className="flex items-center gap-2 pt-3 border-t border-border">
+                  <Button
+                    variant="gold"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => navigate(`/sheets/${sheet.id}`)}
+                  >
+                    <ExternalLink size={13} /> Abrir
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    accessibilityLabel={`Duplicate ${sheet.character}`}
+                    disabled={duplicateMutation.isPending}
+                    onClick={() => duplicateMutation.mutate(sheet)}
+                  >
+                    <Copy size={13} />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    accessibilityLabel={`Delete ${sheet.character}`}
+                    disabled={deleteMutation.isPending}
+                    onClick={() => handleDelete(sheet)}
+                  >
+                    <Trash2 size={13} className="text-danger" />
+                  </Button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        {meta && (
+          <PaginationControls
+            page={page}
+            totalPages={meta.totalPages}
+            summary={`Página ${meta.page} de ${meta.totalPages}`}
+            previousLabel="Anterior"
+            nextLabel="Próxima"
+            onPageChange={setPage}
+          />
+        )}
+      </AsyncListState>
     </div>
   );
 }

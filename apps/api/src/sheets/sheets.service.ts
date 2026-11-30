@@ -4,16 +4,17 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  toNumber,
-  type PaginatedResult,
-  type SheetComputed,
-  type SheetData,
-  type SheetDetail,
-  type SheetSummary,
-  type TemplateStructure,
+import type {
+  PaginatedResult,
+  SheetData,
+  SheetDetail,
+  SheetSummary,
+  TemplateStructure,
 } from '@master-sheet/contracts';
-import { evaluateFormula } from '@master-sheet/sheet-engine/formula';
+import {
+  computeStructureFormulas,
+  stripFormulaKeys,
+} from '@master-sheet/sheet-engine/formula';
 import { validateSheetData } from '@master-sheet/sheet-engine/validation';
 import { PrismaService } from '../prisma/prisma.service';
 import type { Prisma } from '../generated/prisma/client';
@@ -37,69 +38,6 @@ function asRecord(value: unknown): SheetData {
     return value as SheetData;
   }
   return {};
-}
-
-function collectFormulaFields(structure: TemplateStructure) {
-  const formulas: Array<{
-    id: string;
-    expression: string;
-    dependencies: string[];
-  }> = [];
-
-  for (const tab of structure.tabs) {
-    for (const section of tab.sections) {
-      for (const field of section.fields) {
-        if (field.type === 'formula') {
-          formulas.push({
-            id: field.id,
-            expression: field.expression,
-            dependencies: field.dependencies,
-          });
-        }
-      }
-    }
-  }
-
-  return formulas;
-}
-
-function stripFormulaKeys(
-  data: SheetData,
-  structure: TemplateStructure,
-): SheetData {
-  const formulaIds = new Set(collectFormulaFields(structure).map((f) => f.id));
-  if (formulaIds.size === 0) {
-    return data;
-  }
-
-  const cleaned: SheetData = {};
-  for (const [key, value] of Object.entries(data)) {
-    if (!formulaIds.has(key)) {
-      cleaned[key] = value;
-    }
-  }
-  return cleaned;
-}
-
-function computeFormulas(
-  structure: TemplateStructure,
-  data: SheetData,
-): SheetComputed {
-  const computed: SheetComputed = {};
-
-  for (const formula of collectFormulaFields(structure)) {
-    try {
-      const context: Record<string, number> = {};
-      for (const dep of formula.dependencies) {
-        context[dep] = toNumber(data[dep]);
-      }
-      computed[formula.id] = evaluateFormula(formula.expression, context);
-    } catch {
-      computed[formula.id] = null;
-    }
-  }
-
-  return computed;
 }
 
 function toSheetSummary(
@@ -129,7 +67,7 @@ function toSheetDetail(sheet: SheetWithTemplate): SheetDetail {
   const structure = sheet.template.structure as TemplateStructure;
   const rawData = asRecord(sheet.data);
   const data = stripFormulaKeys(rawData, structure);
-  const computed = computeFormulas(structure, data);
+  const computed = computeStructureFormulas(structure, data);
 
   return {
     id: sheet.id,
@@ -154,12 +92,11 @@ function toSheetDetail(sheet: SheetWithTemplate): SheetDetail {
 export class SheetsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private validateAndSanitizeData(
+  private validateData(
     structure: TemplateStructure,
-    input: SheetData,
+    candidate: SheetData,
   ): SheetData {
-    const sanitizedData = stripFormulaKeys(input, structure);
-    const validation = validateSheetData(structure, sanitizedData);
+    const validation = validateSheetData(structure, candidate);
 
     if (!validation.ok) {
       throw new BadRequestException({
@@ -194,10 +131,8 @@ export class SheetsService {
     }
 
     const structure = template.structure as unknown as TemplateStructure;
-    const validatedData = this.validateAndSanitizeData(
-      structure,
-      dto.data ?? {},
-    );
+    const sanitized = stripFormulaKeys(dto.data ?? {}, structure);
+    const validatedData = this.validateData(structure, sanitized);
 
     const created = await this.prisma.sheet.create({
       data: {
@@ -285,12 +220,17 @@ export class SheetsService {
       dto.character !== undefined ? dto.character.trim() : undefined;
 
     if (dto.data !== undefined) {
-      const validatedData = this.validateAndSanitizeData(structure, dto.data);
+      const sanitizedDelta = stripFormulaKeys(dto.data, structure);
+      const mergedForValidation = {
+        ...stripFormulaKeys(asRecord(sheet.data), structure),
+        ...sanitizedDelta,
+      };
+      this.validateData(structure, mergedForValidation);
 
       const [merged] = await this.prisma.$queryRaw<SheetRow[]>`
         UPDATE "Sheet"
         SET
-          "data" = COALESCE("data", '{}'::jsonb) || ${JSON.stringify(validatedData)}::jsonb,
+          "data" = COALESCE("data", '{}'::jsonb) || ${JSON.stringify(sanitizedDelta)}::jsonb,
           "character" = COALESCE(${nextCharacter ?? null}, "character"),
           "updatedAt" = NOW()
         WHERE "id" = ${sheet.id}

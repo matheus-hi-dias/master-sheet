@@ -19,6 +19,8 @@ import type { TemplateStructure } from '@/types/template';
 import {
   issueMessageKey,
   structureDefaultValues,
+  type SheetData,
+  type SheetDetail,
 } from '@master-sheet/contracts';
 import { formatApiError, translate } from '@/lib/i18n/pt-BR';
 import {
@@ -29,16 +31,16 @@ import { validateSheetData } from '@master-sheet/sheet-engine/validation';
 import { DynamicSheetRenderer } from '@/components/sheet/DynamicSheetRenderer';
 import { colors } from '@/lib/colors';
 
-interface SheetData {
-  id: string;
-  character: string;
-  data: Record<string, unknown>;
-  computed?: Record<string, number | null>;
+type MobileSheetRecord = Pick<
+  SheetDetail,
+  'id' | 'character' | 'data' | 'computed'
+> & {
+  updatedAt?: string;
   template?: {
     name: string;
     structure?: TemplateStructure;
   };
-}
+};
 
 export default function SheetViewScreen() {
   const { id, templateId } = useLocalSearchParams();
@@ -60,7 +62,7 @@ export default function SheetViewScreen() {
     isLoading,
     isError,
     refetch,
-  } = useQuery<SheetData>({
+  } = useQuery<MobileSheetRecord>({
     queryKey: ['sheet', id],
     queryFn: async () => {
       if (isMock) {
@@ -81,6 +83,7 @@ export default function SheetViewScreen() {
           id: id as string,
           character: 'Personagem em Treinamento',
           data: {},
+          computed: {},
           template: { name: tmplName, structure },
         };
       }
@@ -116,35 +119,45 @@ export default function SheetViewScreen() {
 
   // Mutação para Auto-save com Optimistic UI
   const updateSheetMutation = useMutation({
-    mutationFn: async (newData: Record<string, unknown>) => {
-      if (isMock) return newData;
-      return apiClient.sheets.update(String(id), { data: newData });
+    mutationFn: async (partialData: SheetData) => {
+      if (isMock) return partialData;
+      return apiClient.sheets.update(String(id), { data: partialData });
     },
-    onMutate: async (newData) => {
+    onMutate: async (partialData) => {
       setSaveStatus('saving');
       setSaveError(null);
       await queryClient.cancelQueries({ queryKey: ['sheet', id] });
-      const previousSheet = queryClient.getQueryData<SheetData>(['sheet', id]);
+      const previousSheet = queryClient.getQueryData<MobileSheetRecord>([
+        'sheet',
+        id,
+      ]);
 
       if (previousSheet) {
-        queryClient.setQueryData(['sheet', id], {
+        queryClient.setQueryData<MobileSheetRecord>(['sheet', id], {
           ...previousSheet,
-          data: newData,
+          data: { ...previousSheet.data, ...partialData },
         });
       }
       return { previousSheet };
     },
-    onSuccess: () => {
+    onSuccess: (updated) => {
+      if (!isMock && updated && 'id' in updated) {
+        queryClient.setQueryData(['sheet', id], updated);
+      }
       setSaveStatus('saved');
       setSaveError(null);
     },
-    onError: (err, _newData, context) => {
+    onError: (err, _partialData, context) => {
       setSaveStatus('error');
       setSaveError(
         formatApiError(err, 'Não foi possível salvar as últimas alterações.'),
       );
       if (context?.previousSheet) {
         queryClient.setQueryData(['sheet', id], context.previousSheet);
+        const restored = structure
+          ? structureDefaultValues(structure, context.previousSheet.data)
+          : context.previousSheet.data;
+        setLocalData(restored);
       }
     },
   });
@@ -168,7 +181,7 @@ export default function SheetViewScreen() {
     }
 
     setSaveError(null);
-    updateSheetMutation.mutate(updated);
+    updateSheetMutation.mutate({ [key]: value });
   };
 
   const diceAttributes = useMemo(
