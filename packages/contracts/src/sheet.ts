@@ -9,6 +9,22 @@ export type Tag = z.infer<typeof tagSchema>;
 
 export const tagNameSchema = z.string().min(1).max(32);
 
+export const tagScopeSchema = z.enum(['template', 'sheet']);
+
+export type TagScope = z.infer<typeof tagScopeSchema>;
+
+export const tagFilterModeSchema = z.enum(['and', 'or']);
+
+export type TagFilterMode = z.infer<typeof tagFilterModeSchema>;
+
+export function normalizeTagName(raw: string): string {
+  return raw.toLowerCase().trim();
+}
+
+export function normalizeTags(tags: readonly string[] = []): string[] {
+  return Array.from(new Set(tags.map(normalizeTagName).filter(Boolean)));
+}
+
 export const sheetDataSchema = z.record(z.string(), z.unknown());
 
 export type SheetData = z.infer<typeof sheetDataSchema>;

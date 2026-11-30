@@ -1,0 +1,53 @@
+## MODIFIED Requirements
+
+### Requirement: Tag Normalization
+
+All tag names MUST be normalized with `.toLowerCase().trim()` via the shared `normalizeTagName` and `normalizeTags` helpers in `@master-sheet/contracts` before persistence, filtering, or client submission to guarantee canonical, case-insensitive uniqueness.
+
+#### Scenario: Normalizing mixed-case and padded tags
+
+- **WHEN** a client or API receives `[" D&D ", "d&d", "Fantasy  ", ""]`
+- **THEN** `normalizeTags` produces `["d&d", "fantasy"]` without duplicates or empty entries
+
+### Requirement: Guarded Tag Mutations
+
+Endpoints that mutate tag relations MUST validate ownership (`OwnerGuard` / `SheetOwnerGuard` / `TemplateAccessGuard`) before changing template or sheet tags. Sheet endpoints may only change `Sheet` tags (`tags` on `POST /sheets` and `PATCH /sheets/:id`); template endpoints may only change `Template` tags. Orphaned `Tag` records with zero template and zero sheet links MUST be swept after tag updates or deletions.
+
+#### Scenario: Updating sheet tags leaves template tags and other users untouched
+
+- **WHEN** an authenticated sheet owner sends `PATCH /sheets/:id` with `{ "tags": ["campaign-1", "boss"] }`
+- **THEN** only that sheet's tag links are updated via `connectOrCreate`, orphaned tags are swept, and the source template's tags remain unchanged
+
+### Requirement: Complex Filtering
+
+Gallery discovery MUST support `AND`/`OR` tag filters via query parameters (`?tags=d&d,fantasy&tagMode=and|or`, defaulting to `or`) for template filtering. A user's sheet listing (`GET /sheets`) MUST allow filtering their private sheets by `?tags=...&tagMode=and|or`.
+
+#### Scenario: Filtering with tagMode=and requires every specified tag
+
+- **WHEN** a client requests `GET /templates?tags=dnd,homebrew&tagMode=and` or `GET /sheets?tags=campaign,active&tagMode=and`
+- **THEN** only records associated with both tags are returned
+
+## ADDED Requirements
+
+### Requirement: Scope-Isolated Tag Discovery (`GET /tags`)
+
+Authenticated users SHALL be able to query tag suggestions via `GET /tags?scope=template|sheet&search=...`. When `scope=template`, the API MUST return only tags linked to public templates or templates authored by `currentUser.userId`. When `scope=sheet`, the API MUST return only tags linked to sheets owned by `currentUser.userId`.
+
+#### Scenario: Sheet tag autocomplete excludes other users' and template-only tags
+
+- **WHEN** an authenticated user requests `GET /tags?scope=sheet&search=cam`
+- **THEN** the API returns only tags matching `"cam"` that belong to sheets owned by `currentUser.userId`
+
+#### Scenario: Template tag autocomplete returns accessible template tags
+
+- **WHEN** an authenticated user requests `GET /tags?scope=template`
+- **THEN** the API returns tags linked to public templates or the user's own templates, excluding tags used exclusively on other users' private templates or sheets
+
+### Requirement: Web & Mobile Tag Autocomplete and Management UI
+
+Web SHALL provide a reusable `TagAutocomplete` component (`apps/web/src/components/ui/TagAutocomplete.tsx`) backed by `apiClient.tags.list`, integrated into `BuilderHeader.tsx` (`scope="template"`) and `TemplatesHub.tsx` (with `AND`/`OR` filter mode toggle). Mobile SHALL provide a dedicated `SheetTagsModal` for managing private sheet tags on `apps/mobile/app/sheets/[id].tsx` and tag filter chips on `apps/mobile/app/(tabs)/index.tsx`.
+
+#### Scenario: Mobile user manages sheet tags in dedicated modal
+
+- **WHEN** a user opens `SheetTagsModal` on a character sheet in `apps/mobile` and adds or removes a tag
+- **THEN** the modal queries `apiClient.tags.list({ scope: 'sheet' })` for suggestions and saves normalized tags via `apiClient.sheets.update`

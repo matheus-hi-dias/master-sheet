@@ -55,6 +55,12 @@ export class TemplatesController {
     required: false,
     description: 'Comma separated tags (e.g. D&D,Fantasy)',
   })
+  @ApiQuery({
+    name: 'tagMode',
+    required: false,
+    enum: ['and', 'or'],
+    description: 'Tag matching mode (default: or)',
+  })
   @ApiQuery({ name: 'isPublic', required: false, type: Boolean })
   @ApiQuery({
     name: 'search',
@@ -87,6 +93,7 @@ export class TemplatesController {
   findAll(
     @GetCurrentUser('userId') userId: string,
     @Query('tags') tags?: string,
+    @Query('tagMode') tagMode?: 'and' | 'or',
     @Query('isPublic') isPublic?: string,
     @Query('search') search?: string,
     @Query('system') system?: string,
@@ -103,6 +110,7 @@ export class TemplatesController {
       scope,
       Number(page) || 1,
       Number(limit) || 10,
+      tagMode === 'and' ? 'and' : 'or',
     );
   }
 

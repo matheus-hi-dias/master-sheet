@@ -17,6 +17,7 @@ function createContext(request: Partial<SheetRequest>): ExecutionContext {
 describe('SheetOwnerGuard', () => {
   let prisma: { sheet: { findUnique: jest.Mock } };
   let guard: SheetOwnerGuard;
+  const user = { userId: 'user-1', email: 'a@b.com', jti: 'jti-1' };
 
   beforeEach(() => {
     prisma = {
@@ -30,7 +31,7 @@ describe('SheetOwnerGuard', () => {
   it('throws NotFoundException when sheet does not exist', async () => {
     prisma.sheet.findUnique.mockResolvedValue(null);
     const req: Partial<SheetRequest> = {
-      user: { userId: 'user-1', email: 'a@b.com' },
+      user,
       params: { id: 'sheet-1' },
     };
 
@@ -45,7 +46,7 @@ describe('SheetOwnerGuard', () => {
       userId: 'other-user',
     });
     const req: Partial<SheetRequest> = {
-      user: { userId: 'user-1', email: 'a@b.com' },
+      user,
       params: { id: 'sheet-1' },
     };
 
@@ -58,11 +59,17 @@ describe('SheetOwnerGuard', () => {
     const sheet = {
       id: 'sheet-1',
       userId: 'user-1',
-      template: { id: 'tpl-1', name: 'D&D 5e', system: 'dnd5e', version: 1, structure: {} },
+      template: {
+        id: 'tpl-1',
+        name: 'D&D 5e',
+        system: 'dnd5e',
+        version: 1,
+        structure: {},
+      },
     };
     prisma.sheet.findUnique.mockResolvedValue(sheet);
     const req: Partial<SheetRequest> = {
-      user: { userId: 'user-1', email: 'a@b.com' },
+      user,
       params: { id: 'sheet-1' },
     };
 

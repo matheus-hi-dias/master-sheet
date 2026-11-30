@@ -14,18 +14,27 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiClient } from '@/lib/apiClient';
-import { Dices, AlertTriangle, X } from 'lucide-react-native';
+import {
+  Dices,
+  AlertTriangle,
+  Plus,
+  Tag as TagIcon,
+  X,
+} from 'lucide-react-native';
 import type { TemplateStructure } from '@/types/template';
 import {
   NUMERIC_FIELD_TYPES,
   issueMessageKey,
   structureDefaultValues,
   toNumber,
+  type Tag as SheetTag,
 } from '@master-sheet/contracts';
+import { Tag } from '@master-sheet/ui/tag';
 import { formatApiError, translate } from '@/lib/i18n/pt-BR';
 import { evaluateFormula } from '@master-sheet/sheet-engine/formula';
 import { validateSheetData } from '@master-sheet/sheet-engine/validation';
 import { DynamicSheetRenderer } from '@/components/sheet/DynamicSheetRenderer';
+import { SheetTagsModal } from '@/components/sheet/SheetTagsModal';
 import { colors } from '@/lib/colors';
 
 interface SheetData {
@@ -33,6 +42,7 @@ interface SheetData {
   character: string;
   data: Record<string, unknown>;
   computed?: Record<string, number | null>;
+  tags?: SheetTag[];
   template?: {
     name: string;
     structure?: TemplateStructure;
@@ -105,6 +115,7 @@ export default function SheetViewScreen() {
   );
   const [saveError, setSaveError] = useState<string | null>(null);
   const [rollOpen, setRollOpen] = useState(false);
+  const [tagsModalOpen, setTagsModalOpen] = useState(false);
 
   const isMock = typeof id === 'string' && id.startsWith('mock-');
 
@@ -202,6 +213,27 @@ export default function SheetViewScreen() {
     },
   });
 
+  const updateTagsMutation = useMutation({
+    mutationFn: async (nextTags: string[]) => {
+      if (isMock) return null;
+      return apiClient.sheets.update(String(id), { tags: nextTags });
+    },
+    onSuccess: (updated) => {
+      if (updated) {
+        queryClient.setQueryData(['sheet', id], updated);
+      }
+      queryClient.invalidateQueries({ queryKey: ['mobile-sheets'] });
+      queryClient.invalidateQueries({ queryKey: ['tags', 'sheet'] });
+      setTagsModalOpen(false);
+    },
+    onError: (err) => {
+      Alert.alert(
+        'Erro ao salvar tags',
+        formatApiError(err, 'Não foi possível atualizar as tags da ficha.'),
+      );
+    },
+  });
+
   const handleFieldChange = (key: string, value: unknown) => {
     const updated = { ...localData, [key]: value };
     setLocalData(updated);
@@ -290,6 +322,26 @@ export default function SheetViewScreen() {
             <Text className="text-[11px] text-danger">{saveError}</Text>
           </View>
         ) : null}
+
+        {!isMock && !isLoading && !isError && (
+          <View className="px-4 py-2 bg-bg-panel/60 border-b border-border flex-row items-center flex-wrap gap-2">
+            <TagIcon size={13} color={colors.gold} />
+            {(sheet?.tags ?? []).map((tag) => (
+              <Tag key={tag.id} variant="display" active>
+                {tag.name}
+              </Tag>
+            ))}
+            <Pressable
+              onPress={() => setTagsModalOpen(true)}
+              className="flex-row items-center px-2.5 py-1 rounded-full border border-border bg-bg-card active:border-gold"
+            >
+              <Plus size={12} color={colors.gold} />
+              <Text className="ml-1 text-[11px] font-bold text-gold">
+                Add Tag
+              </Text>
+            </Pressable>
+          </View>
+        )}
 
         {isLoading ? (
           <View className="flex-1 items-center justify-center">
@@ -435,6 +487,14 @@ export default function SheetViewScreen() {
             </View>
           </View>
         </Modal>
+
+        <SheetTagsModal
+          visible={tagsModalOpen}
+          tags={(sheet?.tags ?? []).map((t) => t.name)}
+          saving={updateTagsMutation.isPending}
+          onClose={() => setTagsModalOpen(false)}
+          onSave={(nextTags) => updateTagsMutation.mutate(nextTags)}
+        />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

@@ -1,22 +1,6 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsNotEmpty,
-  IsObject,
-  IsOptional,
-  IsString,
-  MaxLength,
-} from 'class-validator';
+import { OmitType, PartialType } from '@nestjs/swagger';
+import { CreateSheetDto } from './create-sheet.dto';
 
-export class UpdateSheetDto {
-  @ApiPropertyOptional({ example: 'Strider', maxLength: 120 })
-  @IsOptional()
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(120)
-  character?: string;
-
-  @ApiPropertyOptional({ type: 'object', additionalProperties: true })
-  @IsOptional()
-  @IsObject()
-  data?: Record<string, unknown>;
-}
+export class UpdateSheetDto extends PartialType(
+  OmitType(CreateSheetDto, ['templateId'] as const),
+) {}

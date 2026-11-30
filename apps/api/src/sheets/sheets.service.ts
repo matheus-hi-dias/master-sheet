@@ -11,16 +11,27 @@ import {
   type SheetData,
   type SheetDetail,
   type SheetSummary,
+  type Tag,
   type TemplateStructure,
 } from '@master-sheet/contracts';
 import { evaluateFormula } from '@master-sheet/sheet-engine/formula';
 import { validateSheetData } from '@master-sheet/sheet-engine/validation';
+import {
+  buildTagConnectOrCreate,
+  buildTagFilterConditions,
+  sweepOrphanTags,
+} from '../common/utils/tag-persistence';
 import { PrismaService } from '../prisma/prisma.service';
 import type { Prisma } from '../generated/prisma/client';
 import type { CreateSheetDto } from './dto/create-sheet.dto';
 import type { ListSheetsQueryDto } from './dto/list-sheets-query.dto';
 import type { UpdateSheetDto } from './dto/update-sheet.dto';
 import type { SheetWithTemplate } from './guards/sheet-owner.guard';
+import {
+  SHEET_TAG_SELECT,
+  SHEET_TEMPLATE_DETAIL_SELECT,
+  SHEET_TEMPLATE_SUMMARY_SELECT,
+} from './sheets.select';
 
 interface SheetRow {
   id: string;
@@ -30,6 +41,7 @@ interface SheetRow {
   templateId: string;
   createdAt: Date;
   updatedAt: Date;
+  tags?: Tag[];
 }
 
 function asRecord(value: unknown): SheetData {
@@ -120,6 +132,7 @@ function toSheetSummary(
           system: row.template.system,
         }
       : undefined,
+    tags: row.tags ?? [],
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -138,6 +151,7 @@ function toSheetDetail(sheet: SheetWithTemplate): SheetDetail {
     computed,
     userId: sheet.userId,
     templateId: sheet.templateId,
+    tags: sheet.tags ?? [],
     template: {
       id: sheet.template.id,
       name: sheet.template.name,
@@ -175,11 +189,7 @@ export class SheetsService {
     const template = await this.prisma.template.findUnique({
       where: { id: dto.templateId },
       select: {
-        id: true,
-        name: true,
-        system: true,
-        version: true,
-        structure: true,
+        ...SHEET_TEMPLATE_DETAIL_SELECT,
         isPublic: true,
         authorId: true,
       },
@@ -199,12 +209,20 @@ export class SheetsService {
       dto.data ?? {},
     );
 
+    const tagConnections = buildTagConnectOrCreate(dto.tags);
+
     const created = await this.prisma.sheet.create({
       data: {
         character: dto.character.trim(),
         data: validatedData as Prisma.InputJsonValue,
         userId,
         templateId: template.id,
+        ...(tagConnections.length > 0
+          ? { tags: { connectOrCreate: tagConnections } }
+          : {}),
+      },
+      include: {
+        tags: { select: { id: true, name: true } },
       },
     });
 
@@ -229,6 +247,11 @@ export class SheetsService {
     const skip = (page - 1) * limit;
     const search = query.search?.trim();
 
+    const tagConditions = buildTagFilterConditions(
+      query.tags,
+      query.tagMode === 'and' ? 'and' : 'or',
+    );
+
     const where: Prisma.SheetWhereInput = {
       userId,
       ...(query.templateId ? { templateId: query.templateId } : {}),
@@ -240,6 +263,9 @@ export class SheetsService {
             },
           }
         : {}),
+      ...(tagConditions.length > 0
+        ? { AND: tagConditions as Prisma.SheetWhereInput[] }
+        : {}),
     };
 
     const [rows, total] = await Promise.all([
@@ -249,12 +275,11 @@ export class SheetsService {
         take: limit,
         orderBy: { updatedAt: 'desc' },
         include: {
+          tags: {
+            select: SHEET_TAG_SELECT,
+          },
           template: {
-            select: {
-              id: true,
-              name: true,
-              system: true,
-            },
+            select: SHEET_TEMPLATE_SUMMARY_SELECT,
           },
         },
       }),
@@ -283,44 +308,88 @@ export class SheetsService {
     const structure = sheet.template.structure as TemplateStructure;
     const nextCharacter =
       dto.character !== undefined ? dto.character.trim() : undefined;
+    const validatedData =
+      dto.data !== undefined
+        ? this.validateAndSanitizeData(structure, dto.data)
+        : undefined;
+    const tagConnections =
+      dto.tags !== undefined ? buildTagConnectOrCreate(dto.tags) : undefined;
 
-    if (dto.data !== undefined) {
-      const validatedData = this.validateAndSanitizeData(structure, dto.data);
-
-      const [merged] = await this.prisma.$queryRaw<SheetRow[]>`
-        UPDATE "Sheet"
-        SET
-          "data" = COALESCE("data", '{}'::jsonb) || ${JSON.stringify(validatedData)}::jsonb,
-          "character" = COALESCE(${nextCharacter ?? null}, "character"),
-          "updatedAt" = NOW()
-        WHERE "id" = ${sheet.id}
-        RETURNING "id", "character", "data", "userId", "templateId", "createdAt", "updatedAt"
-      `;
-
-      return toSheetDetail({
-        ...merged,
-        template: sheet.template,
-      });
+    if (
+      validatedData === undefined &&
+      nextCharacter === undefined &&
+      tagConnections === undefined
+    ) {
+      return toSheetDetail(sheet);
     }
 
-    if (nextCharacter !== undefined) {
-      const updated = await this.prisma.sheet.update({
-        where: { id: sheet.id },
-        data: { character: nextCharacter },
-      });
+    const updated = await this.prisma.$transaction(async (tx) => {
+      let currentRow: SheetRow | undefined;
 
-      return toSheetDetail({
-        ...updated,
-        template: sheet.template,
-      });
+      if (validatedData !== undefined) {
+        const [merged] = await tx.$queryRaw<SheetRow[]>`
+          UPDATE "Sheet"
+          SET
+            "data" = COALESCE("data", '{}'::jsonb) || ${JSON.stringify(validatedData)}::jsonb,
+            "character" = COALESCE(${nextCharacter ?? null}, "character"),
+            "updatedAt" = NOW()
+          WHERE "id" = ${sheet.id}
+          RETURNING "id", "character", "data", "userId", "templateId", "createdAt", "updatedAt"
+        `;
+        currentRow = merged;
+      }
+
+      if (
+        tagConnections !== undefined ||
+        (validatedData === undefined && nextCharacter !== undefined)
+      ) {
+        const prismaUpdated = await tx.sheet.update({
+          where: { id: sheet.id },
+          data: {
+            ...(validatedData === undefined && nextCharacter !== undefined
+              ? { character: nextCharacter }
+              : {}),
+            ...(tagConnections !== undefined
+              ? {
+                  tags: {
+                    set: [],
+                    connectOrCreate: tagConnections,
+                  },
+                }
+              : {}),
+          },
+          include: {
+            tags: { select: { id: true, name: true } },
+          },
+        });
+
+        currentRow = currentRow
+          ? {
+              ...currentRow,
+              tags: prismaUpdated.tags,
+              updatedAt: prismaUpdated.updatedAt,
+            }
+          : prismaUpdated;
+      }
+
+      return currentRow!;
+    });
+
+    if (tagConnections !== undefined) {
+      await sweepOrphanTags(this.prisma);
     }
 
-    return toSheetDetail(sheet);
+    return toSheetDetail({
+      ...updated,
+      tags: updated.tags ?? sheet.tags ?? [],
+      template: sheet.template,
+    });
   }
 
   async remove(sheetId: string): Promise<void> {
     await this.prisma.sheet.delete({
       where: { id: sheetId },
     });
+    await sweepOrphanTags(this.prisma);
   }
 }

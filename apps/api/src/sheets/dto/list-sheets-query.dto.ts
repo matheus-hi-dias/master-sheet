@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -9,6 +10,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import type { TagFilterMode } from '@master-sheet/contracts';
 
 export class ListSheetsQueryDto {
   @ApiPropertyOptional({ maxLength: 120 })
@@ -21,6 +23,18 @@ export class ListSheetsQueryDto {
   @IsOptional()
   @IsUUID()
   templateId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Comma separated tags (e.g. campaign-1,boss)',
+  })
+  @IsOptional()
+  @IsString()
+  tags?: string;
+
+  @ApiPropertyOptional({ enum: ['and', 'or'], default: 'or' })
+  @IsOptional()
+  @IsIn(['and', 'or'])
+  tagMode?: TagFilterMode;
 
   @ApiPropertyOptional({ minimum: 1, default: 1 })
   @IsOptional()

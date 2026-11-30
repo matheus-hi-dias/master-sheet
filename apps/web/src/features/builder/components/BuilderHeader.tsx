@@ -1,8 +1,13 @@
 import { ArrowLeft, Download, Save, Upload, TriangleAlert } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@master-sheet/ui/button';
+import { TagAutocomplete } from '../../../components/ui/TagAutocomplete';
 import { cn } from '../../../lib/utils';
-import { DEFAULT_SYSTEMS, SYSTEM_LABELS } from '@master-sheet/contracts';
+import {
+  DEFAULT_SYSTEMS,
+  SYSTEM_LABELS,
+  normalizeTags,
+} from '@master-sheet/contracts';
 import type { Builder } from '../hooks/useBuilder';
 
 interface BuilderHeaderProps {
@@ -115,17 +120,17 @@ export function BuilderHeader({
           </select>
         </label>
 
-        <label>
+        <div>
           <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-text-muted mb-1">
-            Tags (comma separated)
+            Tags
           </span>
-          <input
-            value={builder.draft.tags}
-            onChange={(e) => builder.updateMeta('tags', e.target.value)}
-            className={inputClass}
+          <TagAutocomplete
+            scope="template"
+            value={normalizeTags(builder.draft.tags.split(','))}
+            onChange={(next) => builder.updateMeta('tags', next.join(', '))}
             placeholder="fantasy, dark, 5e"
           />
-        </label>
+        </div>
 
         <div className="flex items-end pb-1">
           <button

@@ -24,10 +24,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CreateSheetDto } from './dto/create-sheet.dto';
 import { ListSheetsQueryDto } from './dto/list-sheets-query.dto';
 import { UpdateSheetDto } from './dto/update-sheet.dto';
-import {
-  SheetOwnerGuard,
-  type SheetRequest,
-} from './guards/sheet-owner.guard';
+import { SheetOwnerGuard, type SheetRequest } from './guards/sheet-owner.guard';
 import { SheetsService } from './sheets.service';
 
 @ApiTags('sheets')
@@ -51,6 +48,8 @@ export class SheetsController {
   @ApiOperation({ summary: 'List sheets owned by the current user' })
   @ApiQuery({ name: 'search', required: false, type: String })
   @ApiQuery({ name: 'templateId', required: false, type: String })
+  @ApiQuery({ name: 'tags', required: false, type: String })
+  @ApiQuery({ name: 'tagMode', required: false, enum: ['and', 'or'] })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   findAll(
@@ -63,10 +62,7 @@ export class SheetsController {
   @Get(':id')
   @UseGuards(SheetOwnerGuard)
   @ApiOperation({ summary: 'Retrieve a sheet with read-time computed fields' })
-  findOne(
-    @Param('id', ParseUUIDPipe) _id: string,
-    @Req() req: SheetRequest,
-  ) {
+  findOne(@Param('id', ParseUUIDPipe) _id: string, @Req() req: SheetRequest) {
     return this.sheetsService.findOne(req.sheet!);
   }
 

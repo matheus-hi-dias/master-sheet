@@ -153,6 +153,31 @@ describe('TemplatesService', () => {
       expect(args.take).toBe(100);
       expect(args.skip).toBe(0);
     });
+
+    it('supports tagMode=and vs tagMode=or filtering', async () => {
+      prisma.template.count.mockResolvedValue(0);
+      prisma.template.findMany.mockResolvedValue([]);
+
+      await service.findAll(
+        ' D&D , Fantasy ',
+        undefined,
+        'user-1',
+        undefined,
+        undefined,
+        'public',
+        1,
+        10,
+        'and',
+      );
+
+      const andArgs = prisma.template.findMany.mock.calls[0][0];
+      expect(andArgs.where.AND).toContainEqual({
+        tags: { some: { name: 'd&d' } },
+      });
+      expect(andArgs.where.AND).toContainEqual({
+        tags: { some: { name: 'fantasy' } },
+      });
+    });
   });
 
   describe('create', () => {

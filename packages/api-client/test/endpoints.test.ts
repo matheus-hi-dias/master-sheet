@@ -213,3 +213,28 @@ test('sheets catalog covers list, detail, create, update, and remove', async () 
     ],
   );
 });
+
+test('tags catalog and tagMode filters encode scope, search, tags, and tagMode', async () => {
+  const { client, requests } = createRecordingClient();
+
+  await client.tags.list({ scope: 'sheet', search: 'cam' });
+  await client.tags.list({ scope: 'template' });
+  await client.templates.list({
+    tags: ['dnd', 'homebrew'],
+    tagMode: 'and',
+  });
+  await client.sheets.list({
+    tags: ['campaign', 'active'],
+    tagMode: 'and',
+  });
+
+  assert.deepEqual(
+    requests.map((entry) => `${entry.method} ${entry.url}`),
+    [
+      'GET http://localhost:3000/tags?scope=sheet&search=cam',
+      'GET http://localhost:3000/tags?scope=template',
+      'GET http://localhost:3000/templates?tags=dnd%2Chomebrew&tagMode=and&scope=public&page=1&limit=12',
+      'GET http://localhost:3000/sheets?tags=campaign%2Cactive&tagMode=and&page=1&limit=20',
+    ],
+  );
+});

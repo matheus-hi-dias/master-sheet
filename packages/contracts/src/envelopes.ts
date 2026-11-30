@@ -4,7 +4,9 @@ import {
   sheetComputedSchema,
   sheetDataSchema,
   sheetSummarySchema,
+  tagFilterModeSchema,
   tagSchema,
+  tagScopeSchema,
 } from './sheet';
 import { templateStructureSchema } from './template';
 
@@ -72,6 +74,7 @@ export const createSheetPayloadSchema = z.object({
   templateId: z.string().uuid(),
   character: z.string().min(1).max(120),
   data: sheetDataSchema.optional(),
+  tags: z.array(z.string().max(32)).max(20).optional(),
 });
 
 export type CreateSheetPayload = z.infer<typeof createSheetPayloadSchema>;
@@ -87,11 +90,20 @@ export type UpdateSheetPayload = z.infer<typeof updateSheetPayloadSchema>;
 export const listSheetsQuerySchema = z.object({
   search: z.string().max(120).optional(),
   templateId: z.string().uuid().optional(),
+  tags: z.array(z.string().max(32)).max(20).optional(),
+  tagMode: tagFilterModeSchema.optional(),
   page: z.number().int().min(1).optional(),
   limit: z.number().int().min(1).max(100).optional(),
 });
 
 export type ListSheetsQuery = z.infer<typeof listSheetsQuerySchema>;
+
+export const listTagsQuerySchema = z.object({
+  scope: tagScopeSchema,
+  search: z.string().max(32).optional(),
+});
+
+export type ListTagsQuery = z.infer<typeof listTagsQuerySchema>;
 
 export const sheetDetailSchema = sheetSummarySchema.extend({
   computed: sheetComputedSchema,

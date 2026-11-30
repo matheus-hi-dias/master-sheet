@@ -3,6 +3,7 @@ import {
   createSheetsEndpoints,
   type SheetsEndpoints,
 } from './endpoints/sheets';
+import { createTagsEndpoints, type TagsEndpoints } from './endpoints/tags';
 import {
   createTemplatesEndpoints,
   type TemplatesEndpoints,
@@ -21,6 +22,7 @@ export interface ApiClient {
   readonly request: RequestFn;
   readonly auth: AuthEndpoints;
   readonly sheets: SheetsEndpoints;
+  readonly tags: TagsEndpoints;
   readonly templates: TemplatesEndpoints;
 }
 
@@ -36,6 +38,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
     request,
     auth: createAuthEndpoints(request),
     sheets: createSheetsEndpoints(request),
+    tags: createTagsEndpoints(request),
     templates: createTemplatesEndpoints(request),
   };
 }
