@@ -9,7 +9,6 @@ import {
   User,
   Database,
 } from 'lucide-react';
-import { toast } from 'sonner';
 
 import { Button } from '@master-sheet/ui/button';
 import { Tag } from '@master-sheet/ui/tag';
@@ -17,9 +16,10 @@ import { DynamicFormMapper } from '../../sheets/components/DynamicFormMapper';
 import {
   buildItemDefaults,
   structureDefaultValues,
+  SYSTEM_LABELS,
 } from '@master-sheet/contracts';
 import { apiClient } from '../../../lib/apiClient';
-import { SYSTEM_LABELS } from '@master-sheet/contracts';
+import { useCreateSheet } from '../../sheets/hooks/useCreateSheet';
 import type { TemplateSummary } from '../types/templates';
 import { useForkTemplate } from '../hooks/useForkTemplate';
 
@@ -33,6 +33,7 @@ export function TemplateDetailDrawer({
   onClose,
 }: TemplateDetailDrawerProps) {
   const forkMutation = useForkTemplate();
+  const createSheetMutation = useCreateSheet(onClose);
 
   const { data: detail } = useQuery({
     queryKey: ['template-detail', template.id],
@@ -63,7 +64,7 @@ export function TemplateDetailDrawer({
   }, [structure]);
 
   const handleCreateSheet = () => {
-    toast.info('Sheet creation is coming soon');
+    createSheetMutation.mutate(template);
   };
 
   return (
@@ -150,8 +151,10 @@ export function TemplateDetailDrawer({
               variant="gold"
               className="flex-1"
               onClick={handleCreateSheet}
+              disabled={createSheetMutation.isPending}
             >
-              <FilePlus2 size={14} /> Create Sheet
+              <FilePlus2 size={14} />{' '}
+              {createSheetMutation.isPending ? 'Creating…' : 'Create Sheet'}
             </Button>
             <Button
               variant="outline"

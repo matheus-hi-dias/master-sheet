@@ -23,17 +23,18 @@ import {
 } from 'lucide-react-native';
 import type { TemplateStructure } from '@/types/template';
 import {
-  NUMERIC_FIELD_TYPES,
   issueMessageKey,
   structureDefaultValues,
-  toNumber,
   type SheetData,
   type SheetDetail,
   type Tag as SheetTag,
 } from '@master-sheet/contracts';
 import { Tag } from '@master-sheet/ui/tag';
 import { formatApiError, translate } from '@/lib/i18n/pt-BR';
-import { evaluateFormula } from '@master-sheet/sheet-engine/formula';
+import {
+  collectRollableAttributes,
+  type RollableAttribute,
+} from '@master-sheet/sheet-engine/formula';
 import { validateSheetData } from '@master-sheet/sheet-engine/validation';
 import { DynamicSheetRenderer } from '@/components/sheet/DynamicSheetRenderer';
 import { SheetTagsModal } from '@/components/sheet/SheetTagsModal';
@@ -50,60 +51,6 @@ type MobileSheetRecord = Pick<
     structure?: TemplateStructure;
   };
 };
-
-interface DiceAttribute {
-  id: string;
-  label: string;
-  value: number;
-}
-
-function collectDiceAttributes(
-  structure: TemplateStructure | undefined,
-  values: Record<string, unknown>,
-): DiceAttribute[] {
-  if (!structure) return [];
-
-  const attributes: DiceAttribute[] = [];
-
-  for (const tab of structure.tabs) {
-    for (const section of tab.sections) {
-      for (const field of section.fields) {
-        if (field.type === 'repeater') continue;
-
-        if (field.type === 'formula') {
-          try {
-            const context: Record<string, number> = {};
-            for (const dep of field.dependencies) {
-              context[dep] = toNumber(values[dep]);
-            }
-            const result = evaluateFormula(field.expression, context);
-
-            if (result !== null) {
-              attributes.push({
-                id: field.id,
-                label: field.label,
-                value: result,
-              });
-            }
-          } catch {
-            // Formulas with unresolved dependencies are skipped.
-          }
-          continue;
-        }
-
-        if (NUMERIC_FIELD_TYPES.includes(field.type)) {
-          attributes.push({
-            id: field.id,
-            label: field.label,
-            value: toNumber(values[field.id]),
-          });
-        }
-      }
-    }
-  }
-
-  return attributes;
-}
 
 export default function SheetViewScreen() {
   const { id, templateId } = useLocalSearchParams();
@@ -270,11 +217,11 @@ export default function SheetViewScreen() {
   };
 
   const diceAttributes = useMemo(
-    () => collectDiceAttributes(structure, localData),
-    [structure, localData],
+    () => collectRollableAttributes(structure, localData, sheet?.computed),
+    [structure, localData, sheet?.computed],
   );
 
-  const handleRoll = (attribute: DiceAttribute) => {
+  const handleRoll = (attribute: RollableAttribute) => {
     setRollOpen(false);
     const d20 = Math.floor(Math.random() * 20) + 1;
     const total = d20 + attribute.value;

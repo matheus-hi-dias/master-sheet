@@ -1,6 +1,7 @@
 import {
   MAX_FORMULA_LENGTH,
   MAX_NESTING_DEPTH,
+  NUMERIC_FIELD_TYPES,
   collectFields,
   toNumber,
   type SheetComputed,
@@ -548,6 +549,12 @@ export function renderExpressionWithLabels(
   );
 }
 
+export interface RollableAttribute {
+  id: string;
+  label: string;
+  value: number;
+}
+
 export function stripFormulaKeys(
   data: SheetData,
   structure: TemplateStructure,
@@ -590,4 +597,38 @@ export function computeStructureFormulas(
   }
 
   return computed;
+}
+
+export function collectRollableAttributes(
+  structure: TemplateStructure | undefined,
+  values: Record<string, unknown>,
+  computed?: Record<string, number | null>,
+): RollableAttribute[] {
+  if (!structure) return [];
+
+  const computedMap =
+    computed ?? computeStructureFormulas(structure, values as SheetData);
+  const attributes: RollableAttribute[] = [];
+
+  for (const field of collectFields(structure)) {
+    if (field.type === 'repeater') continue;
+
+    if (field.type === 'formula') {
+      const val = computedMap[field.id];
+      if (typeof val === 'number') {
+        attributes.push({ id: field.id, label: field.label, value: val });
+      }
+      continue;
+    }
+
+    if (NUMERIC_FIELD_TYPES.includes(field.type)) {
+      attributes.push({
+        id: field.id,
+        label: field.label,
+        value: toNumber(values[field.id]),
+      });
+    }
+  }
+
+  return attributes;
 }

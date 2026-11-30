@@ -1,19 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
-import {
-  Search,
-  FileText,
-  AlertTriangle,
-  Compass,
-  Sparkles,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react';
+import { Search, FileText, Compass, Sparkles, ChevronDown } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 
+import { AsyncListState } from '../../../components/ui/AsyncListState';
 import { PageHeader } from '../../../components/ui/PageHeader';
+import { PaginationControls } from '../../../components/ui/PaginationControls';
 import { Button } from '@master-sheet/ui/button';
 import { Input } from '../../../components/ui/Input';
 import { TagAutocomplete } from '../../../components/ui/TagAutocomplete';
@@ -27,7 +19,8 @@ import {
   type TagFilterMode,
 } from '@master-sheet/contracts';
 import type { TemplateSummary } from '../types/templates';
-import { useDebounce } from '../hooks/useDebounce';
+import { useDebounce } from '../../../hooks/useDebounce';
+import { useCreateSheet } from '../../sheets/hooks/useCreateSheet';
 import { useForkTemplate } from '../hooks/useForkTemplate';
 import { useDeleteTemplate } from '../hooks/useDeleteTemplate';
 
@@ -71,6 +64,7 @@ export function TemplatesHub() {
   const debouncedSearch = useDebounce(search, 350);
   const forkMutation = useForkTemplate();
   const deleteMutation = useDeleteTemplate();
+  const createSheetMutation = useCreateSheet();
 
   const scope: 'public' | 'mine' = tab === 'gallery' ? 'public' : 'mine';
 
@@ -144,7 +138,7 @@ export function TemplatesHub() {
   };
 
   const handleUse = (t: TemplateSummary) => {
-    toast.info(`Character sheet from "${t.name}" — sheet creation coming soon`);
+    createSheetMutation.mutate(t);
   };
 
   return (
@@ -270,73 +264,42 @@ export function TemplatesHub() {
         )}
       </div>
 
-      {isLoading ? (
-        <div className="flex justify-center py-20">
-          <div className="w-8 h-8 rounded-full border-4 border-gold border-t-transparent animate-spin" />
-        </div>
-      ) : isError ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-danger/50 rounded-card bg-bg-panel/50">
-          <AlertTriangle size={48} className="text-danger mb-4 animate-pulse" />
-          <h3 className="font-display font-bold text-lg text-danger mb-1">
-            Failed to load templates
-          </h3>
-          <p className="text-sm text-text-muted">
-            Could not connect to the server.
-          </p>
-        </div>
-      ) : templates.length > 0 ? (
-        <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-            {templates.map((t) => (
-              <TemplateCard
-                key={t.id}
-                tmpl={toTemplateData(t)}
-                mode={tab}
-                onUse={() => handleUse(t)}
-                onDetail={() => setDrawerTemplate(t)}
-                onFork={() => forkMutation.mutate(t.id)}
-                onEdit={() => navigate(`/templates/builder/${t.id}`)}
-                onDelete={() => handleDelete(t)}
-              />
-            ))}
-          </div>
-
-          {meta && meta.totalPages > 1 && (
-            <div className="flex items-center justify-center gap-4 mt-8">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page <= 1}
-              >
-                <ChevronLeft size={14} /> Previous
-              </Button>
-              <span className="text-[12px] text-text-muted">
-                Page {meta.page} of {meta.totalPages} · {meta.total} template
-                {meta.total !== 1 ? 's' : ''}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => Math.min(meta.totalPages, p + 1))}
-                disabled={page >= meta.totalPages}
-              >
-                Next <ChevronRight size={14} />
-              </Button>
-            </div>
-          )}
-        </>
-      ) : (
-        <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-border rounded-card bg-bg-panel/50">
+      <AsyncListState
+        isLoading={isLoading}
+        isError={isError}
+        isEmpty={templates.length === 0}
+        errorTitle="Failed to load templates"
+        errorSubtitle="Could not connect to the server."
+        emptyIcon={
           <Compass size={48} className="text-gold/50 mb-4 animate-pulse" />
-          <h3 className="font-display font-bold text-lg text-text-main mb-1">
-            No templates found
-          </h3>
-          <p className="text-sm text-text-muted">
-            Try adjusting your filters or search terms.
-          </p>
+        }
+        emptyTitle="No templates found"
+        emptySubtitle="Try adjusting your filters or search terms."
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          {templates.map((t) => (
+            <TemplateCard
+              key={t.id}
+              tmpl={toTemplateData(t)}
+              mode={tab}
+              onUse={() => handleUse(t)}
+              onDetail={() => setDrawerTemplate(t)}
+              onFork={() => forkMutation.mutate(t.id)}
+              onEdit={() => navigate(`/templates/builder/${t.id}`)}
+              onDelete={() => handleDelete(t)}
+            />
+          ))}
         </div>
-      )}
+
+        {meta && (
+          <PaginationControls
+            page={page}
+            totalPages={meta.totalPages}
+            summary={`Page ${meta.page} of ${meta.totalPages} · ${meta.total} template${meta.total !== 1 ? 's' : ''}`}
+            onPageChange={setPage}
+          />
+        )}
+      </AsyncListState>
 
       {drawerTemplate && (
         <TemplateDetailDrawer
