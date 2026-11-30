@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { Plus, Tag as TagIcon, X } from 'lucide-react-native';
 import { normalizeTagName, normalizeTags } from '@master-sheet/contracts';
@@ -66,26 +69,23 @@ export function SheetTagsModal({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View className="flex-1 justify-end bg-black/60">
-        <Pressable className="absolute inset-0" onPress={onClose} />
-        <View className="bg-bg-panel border-t border-border rounded-t-3xl max-h-[82%] p-5">
-          <View className="flex-row items-center mb-4">
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView className="flex-1 bg-bg-app">
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          className="flex-1 px-5 py-4"
+        >
+          <View className="flex-row items-center pb-4 mb-4 border-b border-border">
             <TagIcon size={16} color={colors.gold} />
             <Text className="ml-2 font-display font-bold text-sm text-text-main uppercase tracking-widest">
               Tags Privadas da Ficha
             </Text>
             <Pressable onPress={onClose} className="ml-auto p-1" hitSlop={8}>
-              <X size={18} color={colors.textMuted} />
+              <X size={20} color={colors.textMuted} />
             </Pressable>
           </View>
 
-          <View className="flex-row items-center gap-2 mb-4">
+          <View className="flex-row items-center gap-2 mb-5">
             <TextInput
               value={input}
               onChangeText={setInput}
@@ -96,6 +96,7 @@ export function SheetTagsModal({
               placeholderTextColor={colors.textMuted}
               maxLength={32}
               autoCapitalize="none"
+              autoFocus
               className="flex-1 bg-bg-card border border-border rounded-card px-3 py-2.5 text-sm text-text-main"
             />
             <Pressable
@@ -121,16 +122,16 @@ export function SheetTagsModal({
             </Pressable>
           </View>
 
-          <ScrollView className="max-h-72">
+          <ScrollView className="flex-1">
             <Text className="text-[10px] font-bold uppercase tracking-widest text-text-muted mb-2">
               Tags atuais ({draftTags.length}/20)
             </Text>
             {draftTags.length === 0 ? (
-              <Text className="text-xs text-text-muted mb-4">
+              <Text className="text-xs text-text-muted mb-5">
                 Nenhuma tag adicionada ainda.
               </Text>
             ) : (
-              <View className="flex-row flex-wrap gap-2 mb-4">
+              <View className="flex-row flex-wrap gap-2 mb-5">
                 {draftTags.map((tag) => (
                   <Tag
                     key={tag}
@@ -163,7 +164,7 @@ export function SheetTagsModal({
             )}
           </ScrollView>
 
-          <View className="flex-row gap-3 pt-3 border-t border-border">
+          <View className="flex-row gap-3 pt-4 border-t border-border">
             <Pressable
               onPress={onClose}
               className="flex-1 py-3 rounded-card border border-border items-center"
@@ -182,8 +183,8 @@ export function SheetTagsModal({
               </Text>
             </Pressable>
           </View>
-        </View>
-      </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
     </Modal>
   );
 }

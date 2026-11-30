@@ -237,6 +237,30 @@ describe('SheetsService', () => {
     expect(updated.computed).toEqual({ str_mod: 4 });
   });
 
+  it('validates the merged payload on partial PATCH update before persisting', async () => {
+    const existing: SheetWithTemplate = {
+      id: 'sheet-1',
+      character: 'Aragorn',
+      data: { str: 16 },
+      userId: 'user-1',
+      templateId: 'tpl-1',
+      createdAt: now,
+      updatedAt: now,
+      template: {
+        id: 'tpl-1',
+        name: 'D&D 5e',
+        system: 'dnd5e',
+        version: 1,
+        structure,
+      },
+    };
+
+    await expect(
+      service.update(existing, { data: { hp: 'invalid-hp' } }),
+    ).rejects.toThrow(BadRequestException);
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+
   it('deletes an owned sheet and sweeps orphaned tags', async () => {
     prisma.sheet.delete.mockResolvedValue({ id: 'sheet-1' });
     await service.remove('sheet-1');

@@ -16,6 +16,7 @@ import {
 import {
   ApiBearerAuth,
   ApiOperation,
+  ApiParam,
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
@@ -61,19 +62,17 @@ export class SheetsController {
 
   @Get(':id')
   @UseGuards(SheetOwnerGuard)
+  @ApiParam({ name: 'id', format: 'uuid' })
   @ApiOperation({ summary: 'Retrieve a sheet with read-time computed fields' })
-  findOne(@Param('id', ParseUUIDPipe) _id: string, @Req() req: SheetRequest) {
+  findOne(@Req() req: SheetRequest) {
     return this.sheetsService.findOne(req.sheet!);
   }
 
   @Patch(':id')
   @UseGuards(SheetOwnerGuard)
+  @ApiParam({ name: 'id', format: 'uuid' })
   @ApiOperation({ summary: 'Partially update a sheet (JSONB merge)' })
-  update(
-    @Param('id', ParseUUIDPipe) _id: string,
-    @Req() req: SheetRequest,
-    @Body() updateSheetDto: UpdateSheetDto,
-  ) {
+  update(@Req() req: SheetRequest, @Body() updateSheetDto: UpdateSheetDto) {
     return this.sheetsService.update(req.sheet!, updateSheetDto);
   }
 

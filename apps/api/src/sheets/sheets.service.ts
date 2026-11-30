@@ -4,17 +4,18 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  toNumber,
-  type PaginatedResult,
-  type SheetComputed,
-  type SheetData,
-  type SheetDetail,
-  type SheetSummary,
-  type Tag,
-  type TemplateStructure,
+import type {
+  PaginatedResult,
+  SheetData,
+  SheetDetail,
+  SheetSummary,
+  Tag,
+  TemplateStructure,
 } from '@master-sheet/contracts';
-import { evaluateFormula } from '@master-sheet/sheet-engine/formula';
+import {
+  computeStructureFormulas,
+  stripFormulaKeys,
+} from '@master-sheet/sheet-engine/formula';
 import { validateSheetData } from '@master-sheet/sheet-engine/validation';
 import {
   buildTagConnectOrCreate,
@@ -51,69 +52,6 @@ function asRecord(value: unknown): SheetData {
   return {};
 }
 
-function collectFormulaFields(structure: TemplateStructure) {
-  const formulas: Array<{
-    id: string;
-    expression: string;
-    dependencies: string[];
-  }> = [];
-
-  for (const tab of structure.tabs) {
-    for (const section of tab.sections) {
-      for (const field of section.fields) {
-        if (field.type === 'formula') {
-          formulas.push({
-            id: field.id,
-            expression: field.expression,
-            dependencies: field.dependencies,
-          });
-        }
-      }
-    }
-  }
-
-  return formulas;
-}
-
-function stripFormulaKeys(
-  data: SheetData,
-  structure: TemplateStructure,
-): SheetData {
-  const formulaIds = new Set(collectFormulaFields(structure).map((f) => f.id));
-  if (formulaIds.size === 0) {
-    return data;
-  }
-
-  const cleaned: SheetData = {};
-  for (const [key, value] of Object.entries(data)) {
-    if (!formulaIds.has(key)) {
-      cleaned[key] = value;
-    }
-  }
-  return cleaned;
-}
-
-function computeFormulas(
-  structure: TemplateStructure,
-  data: SheetData,
-): SheetComputed {
-  const computed: SheetComputed = {};
-
-  for (const formula of collectFormulaFields(structure)) {
-    try {
-      const context: Record<string, number> = {};
-      for (const dep of formula.dependencies) {
-        context[dep] = toNumber(data[dep]);
-      }
-      computed[formula.id] = evaluateFormula(formula.expression, context);
-    } catch {
-      computed[formula.id] = null;
-    }
-  }
-
-  return computed;
-}
-
 function toSheetSummary(
   row: SheetRow & {
     template?: { id: string; name: string; system: string };
@@ -142,7 +80,7 @@ function toSheetDetail(sheet: SheetWithTemplate): SheetDetail {
   const structure = sheet.template.structure as TemplateStructure;
   const rawData = asRecord(sheet.data);
   const data = stripFormulaKeys(rawData, structure);
-  const computed = computeFormulas(structure, data);
+  const computed = computeStructureFormulas(structure, data);
 
   return {
     id: sheet.id,
@@ -168,12 +106,11 @@ function toSheetDetail(sheet: SheetWithTemplate): SheetDetail {
 export class SheetsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private validateAndSanitizeData(
+  private validateData(
     structure: TemplateStructure,
-    input: SheetData,
+    candidate: SheetData,
   ): SheetData {
-    const sanitizedData = stripFormulaKeys(input, structure);
-    const validation = validateSheetData(structure, sanitizedData);
+    const validation = validateSheetData(structure, candidate);
 
     if (!validation.ok) {
       throw new BadRequestException({
@@ -204,10 +141,8 @@ export class SheetsService {
     }
 
     const structure = template.structure as unknown as TemplateStructure;
-    const validatedData = this.validateAndSanitizeData(
-      structure,
-      dto.data ?? {},
-    );
+    const sanitized = stripFormulaKeys(dto.data ?? {}, structure);
+    const validatedData = this.validateData(structure, sanitized);
 
     const tagConnections = buildTagConnectOrCreate(dto.tags);
 
@@ -308,15 +243,24 @@ export class SheetsService {
     const structure = sheet.template.structure as TemplateStructure;
     const nextCharacter =
       dto.character !== undefined ? dto.character.trim() : undefined;
-    const validatedData =
+    const sanitizedDelta =
       dto.data !== undefined
-        ? this.validateAndSanitizeData(structure, dto.data)
+        ? stripFormulaKeys(dto.data, structure)
         : undefined;
+
+    if (sanitizedDelta !== undefined) {
+      const mergedForValidation = {
+        ...stripFormulaKeys(asRecord(sheet.data), structure),
+        ...sanitizedDelta,
+      };
+      this.validateData(structure, mergedForValidation);
+    }
+
     const tagConnections =
       dto.tags !== undefined ? buildTagConnectOrCreate(dto.tags) : undefined;
 
     if (
-      validatedData === undefined &&
+      sanitizedDelta === undefined &&
       nextCharacter === undefined &&
       tagConnections === undefined
     ) {
@@ -326,11 +270,11 @@ export class SheetsService {
     const updated = await this.prisma.$transaction(async (tx) => {
       let currentRow: SheetRow | undefined;
 
-      if (validatedData !== undefined) {
+      if (sanitizedDelta !== undefined) {
         const [merged] = await tx.$queryRaw<SheetRow[]>`
           UPDATE "Sheet"
           SET
-            "data" = COALESCE("data", '{}'::jsonb) || ${JSON.stringify(validatedData)}::jsonb,
+            "data" = COALESCE("data", '{}'::jsonb) || ${JSON.stringify(sanitizedDelta)}::jsonb,
             "character" = COALESCE(${nextCharacter ?? null}, "character"),
             "updatedAt" = NOW()
           WHERE "id" = ${sheet.id}
@@ -341,12 +285,12 @@ export class SheetsService {
 
       if (
         tagConnections !== undefined ||
-        (validatedData === undefined && nextCharacter !== undefined)
+        (sanitizedDelta === undefined && nextCharacter !== undefined)
       ) {
         const prismaUpdated = await tx.sheet.update({
           where: { id: sheet.id },
           data: {
-            ...(validatedData === undefined && nextCharacter !== undefined
+            ...(sanitizedDelta === undefined && nextCharacter !== undefined
               ? { character: nextCharacter }
               : {}),
             ...(tagConnections !== undefined
@@ -359,7 +303,7 @@ export class SheetsService {
               : {}),
           },
           include: {
-            tags: { select: { id: true, name: true } },
+            tags: { select: SHEET_TAG_SELECT },
           },
         });
 

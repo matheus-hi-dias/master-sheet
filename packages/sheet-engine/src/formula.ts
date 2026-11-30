@@ -1,4 +1,12 @@
-import { MAX_FORMULA_LENGTH, MAX_NESTING_DEPTH } from '@master-sheet/contracts';
+import {
+  MAX_FORMULA_LENGTH,
+  MAX_NESTING_DEPTH,
+  collectFields,
+  toNumber,
+  type SheetComputed,
+  type SheetData,
+  type TemplateStructure,
+} from '@master-sheet/contracts';
 
 export type FormulaValues = Record<string, unknown>;
 
@@ -538,4 +546,48 @@ export function renderExpressionWithLabels(
   return expression.replace(IDENTIFIER_GLOBAL_RE, (token) =>
     hasOwn(labelById, token) ? `⟨${labelById[token]}⟩` : token,
   );
+}
+
+export function stripFormulaKeys(
+  data: SheetData,
+  structure: TemplateStructure,
+): SheetData {
+  const formulaIds = new Set(
+    collectFields(structure)
+      .filter((field) => field.type === 'formula')
+      .map((field) => field.id),
+  );
+  if (formulaIds.size === 0) {
+    return data;
+  }
+
+  const cleaned: SheetData = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (!formulaIds.has(key)) {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned;
+}
+
+export function computeStructureFormulas(
+  structure: TemplateStructure,
+  data: SheetData,
+): SheetComputed {
+  const computed: SheetComputed = {};
+
+  for (const field of collectFields(structure)) {
+    if (field.type !== 'formula') continue;
+    try {
+      const context: Record<string, number> = {};
+      for (const dep of field.dependencies) {
+        context[dep] = toNumber(data[dep]);
+      }
+      computed[field.id] = evaluateFormula(field.expression, context);
+    } catch {
+      computed[field.id] = null;
+    }
+  }
+
+  return computed;
 }
