@@ -80,6 +80,25 @@ describe('FichasPage', () => {
     );
   });
 
+  it('debounces search input and queries sheets with search filter', async () => {
+    renderDashboard();
+    expect(await screen.findByText('Aragorn')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText('Buscar ficha por nome...'), {
+      target: { value: 'Legolas' },
+    });
+
+    await waitFor(
+      () =>
+        expect(apiClient.sheets.list).toHaveBeenCalledWith({
+          search: 'Legolas',
+          page: 1,
+          limit: 12,
+        }),
+      { timeout: 1500 },
+    );
+  });
+
   it('optimistically removes a sheet and rolls back if delete fails', async () => {
     jest.spyOn(window, 'confirm').mockReturnValue(true);
     (apiClient.sheets.remove as jest.Mock).mockRejectedValue(

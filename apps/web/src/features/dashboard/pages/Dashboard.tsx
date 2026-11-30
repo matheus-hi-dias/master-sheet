@@ -15,7 +15,7 @@ import { PageHeader } from '../../../components/ui/PageHeader';
 import { PaginationControls } from '../../../components/ui/PaginationControls';
 import { apiClient } from '../../../lib/apiClient';
 import { formatApiError } from '../../../lib/i18n/pt-BR';
-import { useDebounce } from '../../templates/hooks/useDebounce';
+import { useDebounce } from '../../../hooks/useDebounce';
 
 const PAGE_SIZE = 12;
 

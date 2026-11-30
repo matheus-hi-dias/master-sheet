@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
 import { Search, FileText, Compass, Sparkles, ChevronDown } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 
@@ -15,7 +14,8 @@ import { TemplateDetailDrawer } from '../components/TemplateDetailDrawer';
 import { apiClient } from '../../../lib/apiClient';
 import { DEFAULT_SYSTEMS, SYSTEM_LABELS } from '@master-sheet/contracts';
 import type { TemplateSummary } from '../types/templates';
-import { useDebounce } from '../hooks/useDebounce';
+import { useDebounce } from '../../../hooks/useDebounce';
+import { useCreateSheet } from '../../sheets/hooks/useCreateSheet';
 import { useForkTemplate } from '../hooks/useForkTemplate';
 import { useDeleteTemplate } from '../hooks/useDeleteTemplate';
 
@@ -58,6 +58,7 @@ export function TemplatesHub() {
   const debouncedSearch = useDebounce(search, 350);
   const forkMutation = useForkTemplate();
   const deleteMutation = useDeleteTemplate();
+  const createSheetMutation = useCreateSheet();
 
   const scope: 'public' | 'mine' = tab === 'gallery' ? 'public' : 'mine';
 
@@ -122,7 +123,7 @@ export function TemplatesHub() {
   };
 
   const handleUse = (t: TemplateSummary) => {
-    toast.info(`Character sheet from "${t.name}" — sheet creation coming soon`);
+    createSheetMutation.mutate(t);
   };
 
   return (

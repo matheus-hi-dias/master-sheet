@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { LoadingSpinner } from './LoadingSpinner';
 
 interface AsyncListStateProps {
   isLoading: boolean;
@@ -27,11 +28,7 @@ export function AsyncListState({
   children,
 }: AsyncListStateProps) {
   if (isLoading) {
-    return (
-      <div className="flex justify-center py-20">
-        <div className="w-8 h-8 rounded-full border-4 border-gold border-t-transparent animate-spin" />
-      </div>
-    );
+    return <LoadingSpinner className="py-20" />;
   }
 
   if (isError) {

@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   X,
   Copy,
@@ -10,7 +9,6 @@ import {
   User,
   Database,
 } from 'lucide-react';
-import { toast } from 'sonner';
 
 import { Button } from '@master-sheet/ui/button';
 import { Tag } from '@master-sheet/ui/tag';
@@ -21,7 +19,7 @@ import {
   SYSTEM_LABELS,
 } from '@master-sheet/contracts';
 import { apiClient } from '../../../lib/apiClient';
-import { formatApiError } from '../../../lib/i18n/pt-BR';
+import { useCreateSheet } from '../../sheets/hooks/useCreateSheet';
 import type { TemplateSummary } from '../types/templates';
 import { useForkTemplate } from '../hooks/useForkTemplate';
 
@@ -34,27 +32,8 @@ export function TemplateDetailDrawer({
   template,
   onClose,
 }: TemplateDetailDrawerProps) {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const forkMutation = useForkTemplate();
-
-  const createSheetMutation = useMutation({
-    mutationFn: () =>
-      apiClient.sheets.create({
-        templateId: template.id,
-        character: `${template.name} Sheet`.slice(0, 120),
-        data: {},
-      }),
-    onSuccess: (created) => {
-      queryClient.invalidateQueries({ queryKey: ['sheets'] });
-      toast.success(`"${created.character}" created`);
-      onClose();
-      navigate(`/sheets/${created.id}`);
-    },
-    onError: (err) => {
-      toast.error(formatApiError(err, 'Failed to create character sheet'));
-    },
-  });
+  const createSheetMutation = useCreateSheet(onClose);
 
   const { data: detail } = useQuery({
     queryKey: ['template-detail', template.id],
@@ -85,7 +64,7 @@ export function TemplateDetailDrawer({
   }, [structure]);
 
   const handleCreateSheet = () => {
-    createSheetMutation.mutate();
+    createSheetMutation.mutate(template);
   };
 
   return (

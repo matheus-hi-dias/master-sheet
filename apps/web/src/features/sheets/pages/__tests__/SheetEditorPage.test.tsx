@@ -45,7 +45,12 @@ const detailFixture = {
               id: 'core',
               title: 'Core',
               fields: [
-                { id: 'str', label: 'Strength', type: 'number' as const },
+                {
+                  id: 'str',
+                  label: 'Strength',
+                  type: 'number' as const,
+                  min: 1,
+                },
                 {
                   id: 'str_mod',
                   label: 'STR Mod',
@@ -109,10 +114,55 @@ describe('SheetEditorPage', () => {
       { timeout: 2000 },
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Quick Roll/i }));
-    expect(
-      screen.getByRole('dialog', { name: 'Quick Roll' }),
-    ).toBeInTheDocument();
+    const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /Quick Roll/i }));
+      expect(
+        screen.getByRole('dialog', { name: 'Quick Roll' }),
+      ).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /STR Mod/i }));
+      expect(screen.getByText('13')).toBeInTheDocument();
+      expect(screen.getByText('d20 (11) +2')).toBeInTheDocument();
+    } finally {
+      randomSpy.mockRestore();
+    }
+  });
+
+  it('rolls back data edit and surfaces toast error when update fails', async () => {
+    (apiClient.sheets.update as jest.Mock).mockRejectedValue(
+      new Error('Save failed'),
+    );
+
+    renderEditor();
+    const strInput = await screen.findByLabelText(/Strength/i);
+    fireEvent.change(strInput, { target: { value: '18' } });
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled(), {
+      timeout: 2000,
+    });
+    expect(screen.getByLabelText(/Strength/i)).toHaveValue(10);
+    expect(screen.getByTestId('save-status')).toHaveTextContent(
+      'Erro ao salvar',
+    );
+  });
+
+  it('cancels pending autosave and renders field error when validation fails', async () => {
+    renderEditor();
+    const strInput = await screen.findByLabelText(/Strength/i);
+
+    fireEvent.change(strInput, { target: { value: '16' } });
+    fireEvent.change(strInput, { target: { value: '0' } });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('save-status')).toHaveTextContent(
+        'Erro ao salvar',
+      ),
+    );
+    expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(2);
+
+    await new Promise((resolve) => setTimeout(resolve, 650));
+    expect(apiClient.sheets.update).not.toHaveBeenCalled();
   });
 
   it('rolls back character edit and surfaces toast error when update fails', async () => {
