@@ -108,7 +108,7 @@ export function SheetTagsModal({
               onPress={() => {
                 if (normalizedInput) addTag(normalizedInput);
               }}
-              className={`px-3.5 py-2.5 rounded-card flex-row items-center ${
+              className={`min-h-[44px] px-3.5 rounded-card flex-row items-center justify-center ${
                 normalizedInput ? 'bg-gold' : 'bg-bg-card border border-border'
               }`}
             >
@@ -171,7 +171,7 @@ export function SheetTagsModal({
           <View className="flex-row gap-3 pt-4 border-t border-border">
             <Pressable
               onPress={onClose}
-              className="flex-1 py-3 rounded-card border border-border items-center"
+              className="flex-1 min-h-[44px] py-3 rounded-card border border-border items-center justify-center"
             >
               <Text className="text-xs font-bold uppercase tracking-widest text-text-muted">
                 Cancelar
@@ -180,7 +180,7 @@ export function SheetTagsModal({
             <Pressable
               disabled={saving}
               onPress={() => onSave(draftTags)}
-              className="flex-1 py-3 rounded-card bg-gold items-center"
+              className="flex-1 min-h-[44px] py-3 rounded-card bg-gold items-center justify-center"
             >
               <Text className="text-xs font-bold uppercase tracking-widest text-on-gold">
                 {saving ? 'Salvando...' : 'Salvar Tags'}
