@@ -3,22 +3,17 @@ import { useQuery } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
 import {
   appendNormalizedTag,
+  canCommitTagInput,
+  canOfferCreateTag,
+  filterTagSuggestions,
   normalizeTagName,
   normalizeTags,
+  removeLastTag,
   removeNormalizedTag,
-  type TagScope,
+  type TagInputProps,
 } from '@master-sheet/contracts';
 import { Tag } from '@master-sheet/ui/tag';
 import { apiClient } from '../../lib/apiClient';
-
-interface TagAutocompleteProps {
-  scope: TagScope;
-  value: string[];
-  onChange: (nextTags: string[]) => void;
-  placeholder?: string;
-  maxTags?: number;
-  allowCreate?: boolean;
-}
 
 export function TagAutocomplete({
   scope,
@@ -27,7 +22,7 @@ export function TagAutocomplete({
   placeholder = 'Add tag…',
   maxTags = 20,
   allowCreate = true,
-}: TagAutocompleteProps) {
+}: TagInputProps) {
   const [input, setInput] = useState('');
   const [focused, setFocused] = useState(false);
 
@@ -44,17 +39,11 @@ export function TagAutocomplete({
     enabled: focused || normalizedInput.length > 0,
   });
 
-  const filteredSuggestions = suggestions.filter(
-    (item) => !selected.includes(item.name),
-  );
+  const filteredSuggestions = filterTagSuggestions(suggestions, selected);
 
   const addTag = (raw: string) => {
     onChange(appendNormalizedTag(selected, raw, maxTags));
     setInput('');
-  };
-
-  const removeTag = (name: string) => {
-    onChange(removeNormalizedTag(selected, name));
   };
 
   return (
@@ -64,7 +53,7 @@ export function TagAutocomplete({
           <Tag
             key={tag}
             active
-            onClick={() => removeTag(tag)}
+            onClick={() => onChange(removeNormalizedTag(selected, tag))}
             accessibilityLabel={`Remove ${tag}`}
           >
             <span>{tag}</span>
@@ -79,16 +68,14 @@ export function TagAutocomplete({
           onBlur={() => setTimeout(() => setFocused(false), 150)}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
-            if ((e.key === 'Enter' || e.key === ',') && normalizedInput) {
-              if (
-                allowCreate ||
-                filteredSuggestions.some((s) => s.name === normalizedInput)
-              ) {
-                e.preventDefault();
-                addTag(normalizedInput);
-              }
+            if (
+              (e.key === 'Enter' || e.key === ',') &&
+              canCommitTagInput(input, filteredSuggestions, allowCreate)
+            ) {
+              e.preventDefault();
+              addTag(input);
             } else if (e.key === 'Backspace' && !input && selected.length > 0) {
-              removeTag(selected[selected.length - 1]);
+              onChange(removeLastTag(selected));
             }
           }}
           placeholder={selected.length === 0 ? placeholder : ''}
@@ -99,22 +86,29 @@ export function TagAutocomplete({
 
       {focused &&
         (filteredSuggestions.length > 0 ||
-          (allowCreate && normalizedInput)) && (
+          canOfferCreateTag(
+            normalizedInput,
+            selected,
+            filteredSuggestions,
+            allowCreate,
+          )) && (
           <div className="absolute z-20 left-0 right-0 mt-1 p-2 rounded-card border border-border bg-bg-card shadow-card flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
             {filteredSuggestions.map((suggestion) => (
               <Tag key={suggestion.id} onClick={() => addTag(suggestion.name)}>
                 {suggestion.name}
               </Tag>
             ))}
-            {allowCreate &&
-              normalizedInput &&
-              !selected.includes(normalizedInput) &&
-              !filteredSuggestions.some((s) => s.name === normalizedInput) && (
-                <Tag active onClick={() => addTag(normalizedInput)}>
-                  <Plus size={11} className="mr-1 inline" />
-                  {`Create "${normalizedInput}"`}
-                </Tag>
-              )}
+            {canOfferCreateTag(
+              normalizedInput,
+              selected,
+              filteredSuggestions,
+              allowCreate,
+            ) && (
+              <Tag active onClick={() => addTag(normalizedInput)}>
+                <Plus size={11} className="mr-1 inline" />
+                {`Create "${normalizedInput}"`}
+              </Tag>
+            )}
           </div>
         )}
     </div>

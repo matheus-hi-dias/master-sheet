@@ -1,23 +1,26 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileText, Search } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { Button } from '@master-sheet/ui/button';
 import { AsyncListState } from '../../../components/ui/AsyncListState';
-import { Input } from '../../../components/ui/Input';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { PaginationControls } from '../../../components/ui/PaginationControls';
-import { useDebounce } from '../../../hooks/useDebounce';
+import { SearchInput } from '../../../components/ui/SearchInput';
+import { TagFilterControls } from '../../../components/ui/TagFilterControls';
+import { useListFilters } from '../../../hooks/useListFilters';
 import { SheetCard } from '../components/SheetCard';
 import { useDashboardSheets } from '../hooks/useDashboardSheets';
 
 export function FichasPage() {
   const navigate = useNavigate();
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
-
-  const debouncedSearch = useDebounce(search, 350);
+  const { search, setSearch, debouncedSearch, page, setPage, tagFilter } =
+    useListFilters();
   const { listQuery, duplicateMutation, deleteMutation, handleDelete } =
-    useDashboardSheets(debouncedSearch, page);
+    useDashboardSheets(
+      debouncedSearch,
+      page,
+      tagFilter.selectedTags,
+      tagFilter.tagMode,
+    );
 
   const { data, isLoading, isError } = listQuery;
   const sheets = data?.data ?? [];
@@ -34,16 +37,14 @@ export function FichasPage() {
         </Button>
       </PageHeader>
 
-      <div className="mb-6 w-full md:w-80">
-        <Input
-          icon={<Search size={16} />}
-          placeholder="Buscar ficha por nome..."
+      <div className="flex flex-col md:flex-row gap-3 mb-6 items-start md:items-center">
+        <SearchInput
           value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
+          placeholder="Buscar ficha por nome..."
+          onChange={setSearch}
         />
+
+        <TagFilterControls scope="sheet" filter={tagFilter} locale="pt" />
       </div>
 
       <AsyncListState
@@ -57,7 +58,7 @@ export function FichasPage() {
         }
         emptyTitle="Nenhuma ficha encontrada"
         emptySubtitle={
-          debouncedSearch
+          debouncedSearch || tagFilter.selectedTags.length > 0
             ? 'Nenhuma ficha corresponde à sua busca.'
             : 'Comece explorando os templates disponíveis para criar a sua primeira ficha.'
         }

@@ -135,6 +135,8 @@ export function BuilderHeader({
         <div className="flex items-end pb-1">
           <button
             type="button"
+            role="switch"
+            aria-checked={builder.draft.isPublic}
             onClick={() =>
               builder.updateMeta('isPublic', !builder.draft.isPublic)
             }
@@ -156,7 +158,7 @@ export function BuilderHeader({
               />
             </span>
             <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-text-muted group-hover:text-text-main">
-              {builder.draft.isPublic ? 'Public' : 'Private'}
+              Make public
             </span>
           </button>
         </div>

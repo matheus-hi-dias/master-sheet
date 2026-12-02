@@ -10,7 +10,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useQuery } from '@tanstack/react-query';
 import { Plus, Tag as TagIcon, X } from 'lucide-react-native';
 import {
   appendNormalizedTag,
@@ -19,8 +18,8 @@ import {
   removeNormalizedTag,
 } from '@master-sheet/contracts';
 import { Tag } from '@master-sheet/ui/tag';
-import { apiClient } from '@/lib/apiClient';
 import { colors } from '@/lib/colors';
+import { useTagSuggestions } from '../../hooks/useTagSuggestions';
 
 interface SheetTagsModalProps {
   visible: boolean;
@@ -49,18 +48,11 @@ export function SheetTagsModal({
 
   const normalizedInput = normalizeTagName(input);
 
-  const { data: suggestions = [] } = useQuery({
-    queryKey: ['tags', 'sheet', normalizedInput],
-    enabled: visible,
-    queryFn: () =>
-      apiClient.tags.list({
-        scope: 'sheet',
-        search: normalizedInput || undefined,
-      }),
-  });
-
-  const availableSuggestions = suggestions.filter(
-    (s) => !draftTags.includes(s.name),
+  const availableSuggestions = useTagSuggestions(
+    'sheet',
+    normalizedInput,
+    draftTags,
+    visible,
   );
 
   const addTag = (raw: string) => {

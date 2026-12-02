@@ -1,25 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Search, FileText, Compass, Sparkles, ChevronDown } from 'lucide-react';
+import { FileText, Compass, Sparkles, ChevronDown } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 
 import { AsyncListState } from '../../../components/ui/AsyncListState';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { PaginationControls } from '../../../components/ui/PaginationControls';
 import { Button } from '@master-sheet/ui/button';
-import { Input } from '../../../components/ui/Input';
-import { TagAutocomplete } from '../../../components/ui/TagAutocomplete';
-import { Tag } from '@master-sheet/ui/tag';
+import { SearchInput } from '../../../components/ui/SearchInput';
+import { TagFilterControls } from '../../../components/ui/TagFilterControls';
 import { TemplateCard, type TemplateData } from '../components/TemplateCard';
 import { TemplateDetailDrawer } from '../components/TemplateDetailDrawer';
 import { apiClient } from '../../../lib/apiClient';
-import {
-  DEFAULT_SYSTEMS,
-  SYSTEM_LABELS,
-  type TagFilterMode,
-} from '@master-sheet/contracts';
+import { DEFAULT_SYSTEMS, SYSTEM_LABELS } from '@master-sheet/contracts';
 import type { TemplateSummary } from '../types/templates';
-import { useDebounce } from '../../../hooks/useDebounce';
+import { useListFilters } from '../../../hooks/useListFilters';
 import { useCreateSheet } from '../../sheets/hooks/useCreateSheet';
 import { useForkTemplate } from '../hooks/useForkTemplate';
 import { useDeleteTemplate } from '../hooks/useDeleteTemplate';
@@ -52,16 +47,12 @@ export function TemplatesHub() {
   const [tab, setTab] = useState<HubTab>(() =>
     searchParams.get('tab') === 'mine' ? 'mine' : 'gallery',
   );
-  const [search, setSearch] = useState('');
   const [system, setSystem] = useState('');
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [tagMode, setTagMode] = useState<TagFilterMode>('or');
-  const [page, setPage] = useState(1);
+  const { search, setSearch, debouncedSearch, page, setPage, tagFilter } =
+    useListFilters();
   const [drawerTemplate, setDrawerTemplate] = useState<TemplateSummary | null>(
     null,
   );
-
-  const debouncedSearch = useDebounce(search, 350);
   const forkMutation = useForkTemplate();
   const deleteMutation = useDeleteTemplate();
   const createSheetMutation = useCreateSheet();
@@ -75,8 +66,8 @@ export function TemplatesHub() {
         scope,
         search: debouncedSearch,
         system,
-        tags: selectedTags,
-        tagMode,
+        tags: tagFilter.selectedTags,
+        tagMode: tagFilter.tagMode,
         page,
       },
     ],
@@ -85,8 +76,12 @@ export function TemplatesHub() {
         scope,
         search: debouncedSearch || undefined,
         system: system || undefined,
-        tags: selectedTags.length > 0 ? selectedTags : undefined,
-        tagMode: selectedTags.length > 1 ? tagMode : undefined,
+        tags:
+          tagFilter.selectedTags.length > 0
+            ? tagFilter.selectedTags
+            : undefined,
+        tagMode:
+          tagFilter.selectedTags.length > 0 ? tagFilter.tagMode : undefined,
         page,
         limit: PAGE_SIZE,
       }),
@@ -95,34 +90,14 @@ export function TemplatesHub() {
   const templates = data?.data ?? [];
   const meta = data?.meta;
 
-  const tagCloud = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const t of data?.data ?? []) {
-      for (const tag of t.tags) {
-        counts.set(tag.name, (counts.get(tag.name) ?? 0) + 1);
-      }
-    }
-    return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, 15)
-      .map(([name, count]) => ({ name, count }));
-  }, [data]);
-
   const changeTab = (next: HubTab) => {
     setTab(next);
     setPage(1);
-    setSelectedTags([]);
+    tagFilter.clearTags();
     setDrawerTemplate(null);
     setSearchParams(next === 'mine' ? { tab: 'mine' } : {}, {
       replace: true,
     });
-  };
-
-  const toggleTag = (name: string) => {
-    setPage(1);
-    setSelectedTags((prev) =>
-      prev.includes(name) ? prev.filter((t) => t !== name) : [...prev, name],
-    );
   };
 
   const handleDelete = (t: TemplateSummary) => {
@@ -187,18 +162,12 @@ export function TemplatesHub() {
       </div>
 
       {/* Search + filters */}
-      <div className="flex flex-col md:flex-row gap-4 mb-5 items-start md:items-center">
-        <div className="w-full md:w-80">
-          <Input
-            icon={<Search size={16} />}
-            placeholder="Search templates…"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-          />
-        </div>
+      <div className="flex flex-col md:flex-row md:flex-wrap gap-3 mb-6 items-stretch md:items-center">
+        <SearchInput
+          value={search}
+          placeholder="Search templates…"
+          onChange={setSearch}
+        />
 
         <div className="relative">
           <select
@@ -223,45 +192,7 @@ export function TemplatesHub() {
           />
         </div>
 
-        <div className="w-full md:w-72">
-          <TagAutocomplete
-            scope="template"
-            allowCreate={false}
-            value={selectedTags}
-            onChange={(next) => {
-              setPage(1);
-              setSelectedTags(next);
-            }}
-            placeholder="Filter by tags…"
-          />
-        </div>
-
-        {tagCloud.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            {selectedTags.length > 1 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setPage(1);
-                  setTagMode((m) => (m === 'or' ? 'and' : 'or'));
-                }}
-                className="px-2.5 py-1 rounded-full border border-gold/40 bg-gold/10 text-gold text-[10px] font-bold uppercase tracking-[0.12em] cursor-pointer"
-                title="Toggle tag matching mode"
-              >
-                Match: {tagMode.toUpperCase()}
-              </button>
-            )}
-            {tagCloud.map(({ name, count }) => (
-              <Tag
-                key={name}
-                active={selectedTags.includes(name)}
-                onClick={() => toggleTag(name)}
-              >
-                {count > 0 ? `${name} · ${count}` : name}
-              </Tag>
-            ))}
-          </div>
-        )}
+        <TagFilterControls scope="template" filter={tagFilter} locale="en" />
       </div>
 
       <AsyncListState

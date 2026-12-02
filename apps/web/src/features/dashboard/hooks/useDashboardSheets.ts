@@ -1,20 +1,33 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { PaginatedResult, SheetSummary } from '@master-sheet/contracts';
+import type {
+  PaginatedResult,
+  SheetSummary,
+  TagFilterMode,
+} from '@master-sheet/contracts';
 import { apiClient } from '../../../lib/apiClient';
 import { formatApiError } from '../../../lib/i18n/pt-BR';
 
 const PAGE_SIZE = 12;
 
-export function useDashboardSheets(debouncedSearch: string, page: number) {
+export function useDashboardSheets(
+  debouncedSearch: string,
+  page: number,
+  tags: string[] = [],
+  tagMode: TagFilterMode = 'or',
+) {
   const queryClient = useQueryClient();
-  const queryKey = ['sheets', { search: debouncedSearch, page }] as const;
+  const queryKey = [
+    'sheets',
+    { search: debouncedSearch, page, tags, tagMode },
+  ] as const;
 
   const listQuery = useQuery({
     queryKey,
     queryFn: () =>
       apiClient.sheets.list({
         search: debouncedSearch || undefined,
+        ...(tags.length > 0 ? { tags, tagMode } : {}),
         page,
         limit: PAGE_SIZE,
       }),

@@ -16,6 +16,9 @@ jest.mock('../../../../lib/apiClient', () => ({
       create: jest.fn(),
       remove: jest.fn(),
     },
+    tags: {
+      list: jest.fn(),
+    },
   },
 }));
 
@@ -54,6 +57,7 @@ function renderDashboard() {
 describe('FichasPage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (apiClient.tags.list as jest.Mock).mockResolvedValue([]);
     (apiClient.sheets.list as jest.Mock).mockResolvedValue({
       data: [sampleSheet],
       meta: { total: 1, page: 1, limit: 12, totalPages: 1 },
@@ -135,6 +139,42 @@ describe('FichasPage', () => {
     expect(
       await screen.findByText('Nenhuma ficha encontrada'),
     ).toBeInTheDocument();
+  });
+
+  it('filters by tags and toggles OU/E match mode', async () => {
+    (apiClient.tags.list as jest.Mock).mockResolvedValue([
+      { id: '00000000-0000-4000-8000-000000000099', name: 'boss' },
+    ]);
+
+    renderDashboard();
+    expect(await screen.findByText('Aragorn')).toBeInTheDocument();
+
+    const tagInput = screen.getByPlaceholderText('Filtrar por tags...');
+    fireEvent.focus(tagInput);
+
+    const bossChip = await screen.findByText('boss');
+    fireEvent.click(bossChip);
+
+    await waitFor(() =>
+      expect(apiClient.sheets.list).toHaveBeenCalledWith({
+        search: undefined,
+        tags: ['boss'],
+        tagMode: 'or',
+        page: 1,
+        limit: 12,
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'E' }));
+    await waitFor(() =>
+      expect(apiClient.sheets.list).toHaveBeenCalledWith({
+        search: undefined,
+        tags: ['boss'],
+        tagMode: 'and',
+        page: 1,
+        limit: 12,
+      }),
+    );
   });
 
   it('optimistically removes a sheet and rolls back if delete fails', async () => {

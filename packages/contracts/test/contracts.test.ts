@@ -12,11 +12,15 @@ import {
   authRegisterResponseSchema,
   buildDefaultValues,
   buildItemDefaults,
+  canCommitTagInput,
+  canOfferCreateTag,
   clientPlatformSchema,
   collectFieldsFromList,
   collectTabFieldLabels,
+  commitCommaSeparatedTags,
   createSheetPayloadSchema,
   fieldTypeMessageKey,
+  filterTagSuggestions,
   formatIssuePath,
   isApiErrorCode,
   isIssueCode,
@@ -28,6 +32,7 @@ import {
   normalizeTagName,
   normalizeTags,
   passwordMessageKey,
+  removeLastTag,
   sheetDetailSchema,
   sheetSummarySchema,
   tabFieldCount,
@@ -508,5 +513,39 @@ test('tag normalization and listTagsQuerySchema enforce canonical dual-scope rul
   assert.equal(
     listTagsQuerySchema.safeParse({ scope: 'invalid' }).success,
     false,
+  );
+
+  const suggestions = [
+    { id: '00000000-0000-4000-8000-000000000001', name: 'dnd5e' },
+    { id: '00000000-0000-4000-8000-000000000002', name: 'fantasy' },
+  ];
+  assert.deepEqual(filterTagSuggestions(suggestions, ['dnd5e']), [
+    suggestions[1],
+  ]);
+  assert.equal(canCommitTagInput('fantasy', suggestions, false), true);
+  assert.equal(canCommitTagInput('homebrew', suggestions, false), false);
+  assert.equal(canCommitTagInput('homebrew', suggestions, true), true);
+  assert.equal(
+    canOfferCreateTag('homebrew', ['dnd5e'], suggestions, true),
+    true,
+  );
+  assert.equal(canOfferCreateTag('dnd5e', ['dnd5e'], suggestions, true), false);
+  assert.equal(
+    canOfferCreateTag('fantasy', ['dnd5e'], suggestions, true),
+    false,
+  );
+  assert.deepEqual(removeLastTag(['dnd5e', 'fantasy']), ['dnd5e']);
+  assert.deepEqual(
+    commitCommaSeparatedTags(
+      '  Fantasy , Homebrew, draft',
+      ['dnd5e'],
+      suggestions,
+      true,
+    ),
+    {
+      nextTags: ['dnd5e', 'fantasy', 'homebrew'],
+      remainingInput: ' draft',
+      changed: true,
+    },
   );
 });

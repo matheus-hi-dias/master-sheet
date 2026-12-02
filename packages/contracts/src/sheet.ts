@@ -41,6 +41,77 @@ export function removeNormalizedTag(
   return tags.filter((item) => normalizeTagName(item) !== normalized);
 }
 
+export interface TagInputProps {
+  scope: TagScope;
+  value: string[];
+  onChange: (nextTags: string[]) => void;
+  placeholder?: string;
+  maxTags?: number;
+  allowCreate?: boolean;
+}
+
+export function filterTagSuggestions(
+  suggestions: readonly Tag[],
+  selected: readonly string[],
+): Tag[] {
+  return suggestions.filter((item) => !selected.includes(item.name));
+}
+
+export function canCommitTagInput(
+  raw: string,
+  suggestions: readonly Tag[],
+  allowCreate: boolean,
+): boolean {
+  const candidate = normalizeTagName(raw);
+  if (!candidate) return false;
+  return allowCreate || suggestions.some((item) => item.name === candidate);
+}
+
+export function canOfferCreateTag(
+  normalizedInput: string,
+  selected: readonly string[],
+  suggestions: readonly Tag[],
+  allowCreate: boolean,
+): boolean {
+  return (
+    allowCreate &&
+    normalizedInput.length > 0 &&
+    !selected.includes(normalizedInput) &&
+    !suggestions.some((item) => item.name === normalizedInput)
+  );
+}
+
+export function removeLastTag(tags: readonly string[]): string[] {
+  return tags.slice(0, -1);
+}
+
+export function commitCommaSeparatedTags(
+  input: string,
+  selected: readonly string[],
+  suggestions: readonly Tag[],
+  allowCreate: boolean,
+  maxTags = 20,
+): { nextTags: string[]; remainingInput: string; changed: boolean } {
+  const parts = input.split(',');
+  const remainingInput = parts[parts.length - 1] ?? '';
+  let nextTags: string[] = [...selected];
+  let changed = false;
+
+  for (const part of parts.slice(0, -1)) {
+    const normalized = normalizeTagName(part);
+    if (!canCommitTagInput(normalized, suggestions, allowCreate)) {
+      continue;
+    }
+    const updated = appendNormalizedTag(nextTags, normalized, maxTags);
+    if (updated.length !== nextTags.length) {
+      changed = true;
+    }
+    nextTags = updated;
+  }
+
+  return { nextTags, remainingInput, changed };
+}
+
 export const sheetDataSchema = z.record(z.string(), z.unknown());
 
 export type SheetData = z.infer<typeof sheetDataSchema>;

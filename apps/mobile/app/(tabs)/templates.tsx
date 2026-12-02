@@ -29,6 +29,8 @@ import {
   totalFields,
 } from '@master-sheet/contracts';
 import type { TemplateSummary } from '../../types/template';
+import { TagFilterBar } from '../../components/TagFilterBar';
+import { useTagFilter } from '../../hooks/useTagFilter';
 import { TemplatePreviewBottomSheet } from '../../components/TemplatePreviewBottomSheet';
 import { Tag } from '@master-sheet/ui/tag';
 import { colors } from '@/lib/colors';
@@ -66,6 +68,7 @@ export default function TemplatesScreen() {
     useState<TemplateSummary | null>(null);
 
   const debouncedSearch = useDebouncedValue(search);
+  const tagFilter = useTagFilter('template');
 
   const {
     data,
@@ -79,7 +82,12 @@ export default function TemplatesScreen() {
   } = useInfiniteQuery({
     queryKey: [
       'mobile-templates',
-      { search: debouncedSearch, system: activeSystem, scope },
+      {
+        search: debouncedSearch,
+        system: activeSystem,
+        scope,
+        ...tagFilter.filterParams,
+      },
     ],
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
@@ -87,6 +95,7 @@ export default function TemplatesScreen() {
         search: debouncedSearch || undefined,
         system: activeSystem || undefined,
         scope,
+        ...tagFilter.filterParams,
         page: pageParam,
         limit: 12,
       }),
@@ -232,7 +241,10 @@ export default function TemplatesScreen() {
               return (
                 <Pressable
                   key={option.key}
-                  onPress={() => setScope(option.key)}
+                  onPress={() => {
+                    setScope(option.key);
+                    tagFilter.clearTags();
+                  }}
                   className={`flex-1 py-2 rounded-lg items-center ${
                     active ? 'bg-gold' : ''
                   }`}
@@ -306,6 +318,8 @@ export default function TemplatesScreen() {
             })}
           </ScrollView>
         </View>
+
+        <TagFilterBar filter={tagFilter} />
       </View>
 
       {/* Lista */}
