@@ -1,5 +1,9 @@
+import { Dices } from 'lucide-react';
 import { cn } from '../../../lib/utils';
-import type { FieldDefinition } from '@master-sheet/contracts';
+import {
+  NUMERIC_FIELD_TYPES,
+  type FieldDefinition,
+} from '@master-sheet/contracts';
 import type { SheetForm } from '../types/sheet.types';
 import { Controller } from 'react-hook-form';
 import { DotTracker } from '@master-sheet/ui/dot-tracker';
@@ -9,6 +13,8 @@ import { RepeaterField } from './RepeaterField';
 interface FieldInputProps {
   field: FieldDefinition;
   form: SheetForm;
+  error?: string;
+  onQuickRoll?: (fieldId: string) => void;
 }
 
 const inputClass =
@@ -118,13 +124,47 @@ function renderInput(field: FieldDefinition, form: SheetForm) {
   }
 }
 
-export function FieldInput({ field, form }: FieldInputProps) {
+export function FieldInput({
+  field,
+  form,
+  error,
+  onQuickRoll,
+}: FieldInputProps) {
+  const rhfError = form.formState.errors[field.id]?.message;
+  const resolvedError =
+    error ?? (typeof rhfError === 'string' ? rhfError : undefined);
+  const isRollable =
+    onQuickRoll !== undefined &&
+    (field.type === 'formula' || NUMERIC_FIELD_TYPES.includes(field.type));
+
   return (
-    <label className="block min-w-0">
-      <span className="block text-[11px] font-bold uppercase tracking-widest text-text-muted mb-1">
-        {field.label}
-      </span>
-      {renderInput(field, form)}
-    </label>
+    <div className="relative min-w-0">
+      <label className="block min-w-0">
+        <span
+          className={cn(
+            'block text-[11px] font-bold uppercase tracking-widest text-text-muted mb-1',
+            isRollable && 'pr-6',
+          )}
+        >
+          {field.label}
+        </span>
+        {renderInput(field, form)}
+        {resolvedError && (
+          <span role="alert" className="block text-xs text-danger mt-1">
+            {resolvedError}
+          </span>
+        )}
+      </label>
+      {isRollable && (
+        <button
+          type="button"
+          aria-label={`Rolar atributo (${field.id})`}
+          onClick={() => onQuickRoll(field.id)}
+          className="absolute top-0 right-0 text-text-muted hover:text-gold transition-colors cursor-pointer"
+        >
+          <Dices size={13} />
+        </button>
+      )}
+    </div>
   );
 }

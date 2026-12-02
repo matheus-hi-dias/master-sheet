@@ -30,28 +30,38 @@ Reconciled REST endpoint reference, cross-checked against `apps/api` source. DTO
 
 Everything under `/templates` applies `JwtAuthGuard` at the controller level; ownership is enforced per-route.
 
-| Method   | Route                 | Description                                                                                                                                                         | DTO / Protection                                              |
-| :------- | :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------ |
-| `POST`   | `/templates`          | Create a template skeleton (JSON) with tags.                                                                                                                        | `CreateTemplateDto` / `JwtAuthGuard` + `TemplatePayloadGuard` |
-| `GET`    | `/templates`          | List templates (own + public by default). Query: `tags` (comma-separated), `isPublic`, `search`, `system`, `scope` (`public` \| `mine`), `page`, `limit` (max 100). | `JwtAuthGuard`                                                |
-| `GET`    | `/templates/:id`      | Return full structure for dynamic rendering (public or owner). Cached by the guard, no second query.                                                                | `TemplateAccessGuard`                                         |
-| `POST`   | `/templates/:id/fork` | Clone a public/owned template into a private one; returns `201` and sets `forkedFromId`.                                                                            | `TemplateAccessGuard`                                         |
-| `PATCH`  | `/templates/:id`      | Update template (owner only); bumps `version` and syncs `structure.version`.                                                                                        | `UpdateTemplateDto` / `OwnerGuard` + `TemplatePayloadGuard`   |
-| `DELETE` | `/templates/:id`      | Delete template; returns `204`, or `409` when sheets depend on it (owner only).                                                                                     | `OwnerGuard`                                                  |
+| Method   | Route                 | Description                                                                                                                                                                                                  | DTO / Protection                                              |
+| :------- | :-------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------ |
+| `POST`   | `/templates`          | Create a template skeleton (JSON) with tags.                                                                                                                                                                 | `CreateTemplateDto` / `JwtAuthGuard` + `TemplatePayloadGuard` |
+| `GET`    | `/templates`          | List templates (own + public by default). Query: `tags` (comma-separated), `tagMode` (`and` \| `or`, default `or`), `isPublic`, `search`, `system`, `scope` (`public` \| `mine`), `page`, `limit` (max 100). | `JwtAuthGuard`                                                |
+| `GET`    | `/templates/:id`      | Return full structure for dynamic rendering (public or owner). Cached by the guard, no second query.                                                                                                         | `TemplateAccessGuard`                                         |
+| `POST`   | `/templates/:id/fork` | Clone a public/owned template into a private one; returns `201` and sets `forkedFromId`.                                                                                                                     | `TemplateAccessGuard`                                         |
+| `PATCH`  | `/templates/:id`      | Update template (owner only); bumps `version` and syncs `structure.version`.                                                                                                                                 | `UpdateTemplateDto` / `OwnerGuard` + `TemplatePayloadGuard`   |
+| `DELETE` | `/templates/:id`      | Delete template; returns `204`, or `409` when sheets depend on it (owner only).                                                                                                                              | `OwnerGuard`                                                  |
 
 ### Structure Id Convention
 
 Field `id`s are the canonical reference for formula `expression` identifiers and `dependencies`, and are the keys persisted in `Sheet.data`. Builders generate human-readable, label-derived (slugified, deduplicated) ids for new fields and keep formula references in sync when a still-auto id changes; externally supplied ids are preserved. The API validates the DSL server-side: duplicate ids, formula grammar and whitelisted functions, identifiers used in `expression` must be declared in `dependencies`, dependencies must resolve to existing numeric fields (`number`, `dots`, `checkbox`), formula depth is limited to 1 (cycles impossible), and repeater nesting is capped at 6 levels. String and array sizes are bounded by the DTOs (name ≤ 120, description ≤ 2000, tags ≤ 20 × 32 chars, tabs ≤ 20, sections ≤ 40, fields ≤ 100, itemSchema ≤ 50).
 
-## Sheets Module — Planned
+## Sheets Module
 
-The `Sheet` model exists in `apps/api/prisma/schema.prisma`, but no controller/service is implemented yet. Shared `validateSheetData` is ready in `@master-sheet/sheet-engine/validation` for the planned module and is already used by the web/mobile editors. Planned surface (per `openspec/changes/multi-system-rpg-template-engine/` and screen docs):
+Everything under `/sheets` applies `JwtAuthGuard` at the controller level; ownership is enforced per-route via `SheetOwnerGuard`. Read/mutation responses return `SheetDetail` with read-time formula values in `computed: Record<string, number | null>` without persisting them in `Sheet.data`.
 
-| Method  | Route         | Description                                   | Protection     |
-| :------ | :------------ | :-------------------------------------------- | :------------- |
-| `POST`  | `/sheets`     | Instantiate a Sheet from a `templateId`.      | `JwtAuthGuard` |
-| `PATCH` | `/sheets/:id` | Merge partial JSON updates into `Sheet.data`. | `OwnerGuard`   |
-| `GET`   | `/sheets`     | List the current user's sheets.               | `OwnerGuard`   |
+| Method   | Route         | Description                                                                                                                                                | DTO / Protection                      |
+| :------- | :------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------ |
+| `POST`   | `/sheets`     | Instantiate a `Sheet` from an accessible `templateId` (public or owned); validates `data` via `validateSheetData`; optional `tags`.                        | `CreateSheetDto` / `JwtAuthGuard`     |
+| `GET`    | `/sheets`     | List current user's sheets (`PaginatedResult<SheetSummary>`). Query: `search`, `templateId`, `tags`, `tagMode` (`and` \| `or`), `page`, `limit` (max 100). | `ListSheetsQueryDto` / `JwtAuthGuard` |
+| `GET`    | `/sheets/:id` | Retrieve a single sheet with `template.structure`, private `tags`, and read-time `computed` values (owner only).                                           | `SheetOwnerGuard`                     |
+| `PATCH`  | `/sheets/:id` | Update `character`, private `tags`, and/or merge partial `data` via PostgreSQL JSONB merge (`\|\|`) after `validateSheetData` (owner only).                | `UpdateSheetDto` / `SheetOwnerGuard`  |
+| `DELETE` | `/sheets/:id` | Delete an owned sheet and sweep orphaned tags; returns `204` (owner only).                                                                                 | `SheetOwnerGuard`                     |
+
+## Tags Module
+
+Everything under `/tags` applies `JwtAuthGuard` at the controller level and enforces dual-scope isolation (`template` vs `sheet`). Tag names are normalized via `.toLowerCase().trim()`.
+
+| Method | Route   | Description                                                                                                                | DTO / Protection                    |
+| :----- | :------ | :------------------------------------------------------------------------------------------------------------------------- | :---------------------------------- |
+| `GET`  | `/tags` | List tags for autocomplete. Query: `scope` (`template` \| `sheet`, required), `search` (optional substring, max 32 chars). | `ListTagsQueryDto` / `JwtAuthGuard` |
 
 ## Root
 

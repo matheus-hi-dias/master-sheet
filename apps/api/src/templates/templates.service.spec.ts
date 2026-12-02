@@ -21,6 +21,7 @@ type PrismaMock = {
   tag: {
     deleteMany: jest.Mock;
   };
+  $transaction: jest.Mock;
 };
 
 const structure = {
@@ -65,9 +66,13 @@ describe('TemplatesService', () => {
         delete: jest.fn(),
       },
       tag: {
-        deleteMany: jest.fn(),
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
+      $transaction: jest.fn(),
     };
+    prisma.$transaction.mockImplementation(
+      (fn: (tx: PrismaMock) => Promise<unknown>) => fn(prisma),
+    );
 
     service = new TemplatesService(prisma as unknown as PrismaService);
   });
@@ -152,6 +157,31 @@ describe('TemplatesService', () => {
       const args = prisma.template.findMany.mock.calls[0][0];
       expect(args.take).toBe(100);
       expect(args.skip).toBe(0);
+    });
+
+    it('supports tagMode=and vs tagMode=or filtering', async () => {
+      prisma.template.count.mockResolvedValue(0);
+      prisma.template.findMany.mockResolvedValue([]);
+
+      await service.findAll(
+        ' D&D , Fantasy ',
+        undefined,
+        'user-1',
+        undefined,
+        undefined,
+        'public',
+        1,
+        10,
+        'and',
+      );
+
+      const andArgs = prisma.template.findMany.mock.calls[0][0];
+      expect(andArgs.where.AND).toContainEqual({
+        tags: { some: { name: 'd&d' } },
+      });
+      expect(andArgs.where.AND).toContainEqual({
+        tags: { some: { name: 'fantasy' } },
+      });
     });
   });
 
@@ -255,7 +285,7 @@ describe('TemplatesService', () => {
       expect(prisma.template.delete).not.toHaveBeenCalled();
     });
 
-    it('deletes a template without sheets', async () => {
+    it('deletes a template without sheets and sweeps orphaned tags', async () => {
       prisma.template.findUnique.mockResolvedValue({
         id: 'template-1',
         _count: { sheets: 0 },
@@ -266,6 +296,9 @@ describe('TemplatesService', () => {
 
       expect(prisma.template.delete).toHaveBeenCalledWith({
         where: { id: 'template-1' },
+      });
+      expect(prisma.tag.deleteMany).toHaveBeenCalledWith({
+        where: { templates: { none: {} }, sheets: { none: {} } },
       });
     });
   });

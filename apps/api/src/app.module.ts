@@ -6,6 +6,8 @@ import { PrismaModule } from './prisma/prisma.module';
 import { MailModule } from './mail/mail.module';
 import { ConfigModule } from '@nestjs/config';
 import { TemplatesModule } from './templates/templates.module';
+import { SheetsModule } from './sheets/sheets.module';
+import { TagsModule } from './tags/tags.module';
 import Joi from 'joi';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
@@ -70,6 +72,8 @@ import { APP_GUARD } from '@nestjs/core';
     MailModule,
     PrismaModule,
     TemplatesModule,
+    SheetsModule,
+    TagsModule,
   ],
   controllers: [AppController],
   providers: [

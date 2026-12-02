@@ -1,5 +1,6 @@
 import type {
   PaginatedResult,
+  TagFilterMode,
   TemplateSummary,
   UpsertTemplatePayload,
 } from '@master-sheet/contracts';
@@ -17,6 +18,7 @@ export const DEFAULT_TEMPLATES_LIMIT = 12;
 
 export interface ListTemplatesParams {
   tags?: string[];
+  tagMode?: TagFilterMode;
   isPublic?: boolean;
   search?: string;
   system?: string;
@@ -50,6 +52,7 @@ export function createTemplatesEndpoints(
         method: 'GET',
         query: {
           tags: params.tags,
+          tagMode: params.tagMode,
           isPublic: params.isPublic,
           search: params.search,
           system: params.system,

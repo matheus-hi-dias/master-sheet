@@ -17,6 +17,7 @@ export default defineConfig({
       '@master-sheet/sheet-engine',
       '@master-sheet/sheet-engine/formula',
       '@master-sheet/sheet-engine/graph',
+      '@master-sheet/sheet-engine/structure-editor',
       '@master-sheet/sheet-engine/validation',
     ],
   },
