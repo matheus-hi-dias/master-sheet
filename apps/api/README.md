@@ -465,9 +465,13 @@ EMAIL_VERIFY_REDIRECT_BASE  # Where to redirect after email verification. Defaul
 
 *Note: Use `EMAIL_VERIFY_URL` if you want to bypass the API's one-click flow and send users directly to a frontend verification page.*
 
-# Debug
+# Debug & Runtime
 AUTH_DEBUG_TOKENS           # true/false (returns tokens in responses)
-NODE_ENV                    # development/production
+NODE_ENV                    # development/test/production
+TRUST_PROXY                 # false (default), true, hop count (e.g. 1), or Express trust proxy string
+THROTTLE_ENABLED            # Optional in dev/test (default: false in test, true in dev); must be true in production
+THROTTLE_TTL_MS             # Default throttler window in ms (default: 60000)
+THROTTLE_LIMIT              # Default requests per window (default: 120)
 ```
 
 ---

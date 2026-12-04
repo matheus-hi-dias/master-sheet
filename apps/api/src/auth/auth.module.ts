@@ -24,5 +24,6 @@ import { MailModule } from '../mail/mail.module';
   ],
   providers: [AuthService, PrismaService, JwtStrategy],
   controllers: [AuthController],
+  exports: [JwtModule],
 })
 export class AuthModule {}

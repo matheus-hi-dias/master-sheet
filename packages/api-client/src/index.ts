@@ -27,10 +27,13 @@ export {
 export {
   ApiError,
   createApiErrorFormatter,
+  DEFAULT_QUERY_RETRY_COUNT,
   formatApiErrorMessage,
   isApiError,
   isAuthRejectionError,
+  isRetryableApiError,
   normalizeApiError,
+  shouldRetryApiRequest,
   type ApiErrorShape,
 } from './errors';
 export {

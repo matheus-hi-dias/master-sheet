@@ -6,25 +6,25 @@ Reconciled REST endpoint reference, cross-checked against `apps/api` source. DTO
 
 - **Platform selection:** clients send the `x-client-platform` header (`web` default, `mobile`) so auth responses choose cookie vs. secure-store handling.
 - **Refresh cookie (web):** `master-sheet-refresh-token`, set as HttpOnly, Secure, SameSite.
-- **Named throttles** (see `openspec/specs/api-rate-limiting/spec.md`): `strictAuth`, `tokenRefresh`, `passwordReset`, plus the general endpoint limit (120/min).
+- **Rate limiting** (see `openspec/specs/api-rate-limiting/spec.md`): single `default` throttler (120/min by default, configurable via `THROTTLE_LIMIT` and `THROTTLE_TTL_MS`) with explicit per-route `@Throttle({ default: ... })` overrides so sensitive limits never leak onto general endpoints. `AppThrottlerGuard` tracks verified access-JWT `user:<userId>` keys with proxy-aware `ip:<clientIp>` fallback (`TRUST_PROXY`), skips `NODE_ENV=test` unless `THROTTLE_ENABLED=true`, and exempts `GET /`.
 - **Errors:** standard NestJS HTTP exceptions; throttled requests return `429` with `{ statusCode: 429, message: "Throttled" }`.
 - **Shared wire contracts:** request/response shapes live in `@master-sheet/contracts` (`packages/contracts/src/envelopes.ts`), with template/sheet schemas in `template.ts`/`sheet.ts`. The API validates `Template.structure` through `validateTemplateStructure` from `@master-sheet/sheet-engine`; web and mobile consume the same schemas, issue codes, and envelope types instead of redeclaring them.
 - **Validation errors:** both the global `ValidationPipe` (`whitelist: true`, `forbidNonWhitelisted: true`, `transform: true`) and structured template/sheet validation return HTTP `400` with `{ statusCode: 400, message: string[], error: "Bad Request", issues: [{ code, path, message }] }` (or `{ message, issues }` for domain guard checks). Every `issues[].code` belongs to `API_ERROR_CODES` in `@master-sheet/contracts`: `ISSUE_CODES` (structural/sheet/generic, including `UNKNOWN_PROPERTY` for unexpected properties and `INVALID_VALUE` for constraints without a dedicated code) and `PASSWORD_RULE_CODES` (`MIN_LENGTH`, `LOWERCASE`, `UPPERCASE`, `DIGIT`, `SPECIAL_CHAR`).
 
 ## Auth Module
 
-| Method | Route                          | Description                                                                              | DTO / Protection                   | Throttle              |
-| :----- | :----------------------------- | :--------------------------------------------------------------------------------------- | :--------------------------------- | :-------------------- |
-| `POST` | `/auth/register`               | Create user; bcrypt-hashed password; no `password` in response.                          | `RegisterDto` / Public             | `strictAuth` 3/min    |
-| `POST` | `/auth/login`                  | Verify credentials; issue access token; set refresh cookie (web).                        | `LoginDto` / Public                | `strictAuth` 5/min    |
-| `POST` | `/auth/refresh`                | Rotate refresh token; return fresh access token.                                         | `RefreshTokenDto` / Public         | `tokenRefresh` 60/min |
-| `POST` | `/auth/logout`                 | Revoke session and clear refresh cookie.                                                 | `RefreshTokenDto` / Public         | `strictAuth` 30/min   |
-| `POST` | `/auth/verify-email`           | Programmatic email verification.                                                         | `VerifyEmailDto` / Public          | `strictAuth` 5/min    |
-| `GET`  | `/auth/verify-email`           | One-click verify; redirects to `<base>/email-verified?status=success\|expired\|invalid`. | `token` query / Public             | `strictAuth` 5/min    |
-| `POST` | `/auth/resend-verification`    | Re-issue verification link for unverified accounts (generic anti-enumeration response).  | `ResendVerificationDto` / Public   | `strictAuth` 3/min    |
-| `POST` | `/auth/password-reset/request` | Issue a one-time password reset token.                                                   | `RequestPasswordResetDto` / Public | `passwordReset` 3/hr  |
-| `POST` | `/auth/password-reset/confirm` | Apply new password with a single-use token.                                              | `ConfirmPasswordResetDto` / Public | —                     |
-| `GET`  | `/auth/me`                     | Current user payload (`ActiveUser`).                                                     | `JwtAuthGuard`                     | —                     |
+| Method | Route                          | Description                                                                              | DTO / Protection                   | Throttle          |
+| :----- | :----------------------------- | :--------------------------------------------------------------------------------------- | :--------------------------------- | :---------------- |
+| `POST` | `/auth/register`               | Create user; bcrypt-hashed password; no `password` in response.                          | `RegisterDto` / Public             | 3/min             |
+| `POST` | `/auth/login`                  | Verify credentials; issue access token; set refresh cookie (web).                        | `LoginDto` / Public                | 10/min            |
+| `POST` | `/auth/refresh`                | Rotate refresh token; return fresh access token.                                         | `RefreshTokenDto` / Public         | 60/min            |
+| `POST` | `/auth/logout`                 | Revoke session and clear refresh cookie.                                                 | `RefreshTokenDto` / Public         | 30/min            |
+| `POST` | `/auth/verify-email`           | Programmatic email verification.                                                         | `VerifyEmailDto` / Public          | 5/min             |
+| `GET`  | `/auth/verify-email`           | One-click verify; redirects to `<base>/email-verified?status=success\|expired\|invalid`. | `token` query / Public             | 5/min             |
+| `POST` | `/auth/resend-verification`    | Re-issue verification link for unverified accounts (generic anti-enumeration response).  | `ResendVerificationDto` / Public   | 3/min             |
+| `POST` | `/auth/password-reset/request` | Issue a one-time password reset token.                                                   | `RequestPasswordResetDto` / Public | 3/hr              |
+| `POST` | `/auth/password-reset/confirm` | Apply new password with a single-use token.                                              | `ConfirmPasswordResetDto` / Public | 5/min             |
+| `GET`  | `/auth/me`                     | Current user payload (`ActiveUser`).                                                     | `JwtAuthGuard`                     | 120/min (default) |
 
 ## Templates Module
 
@@ -55,9 +55,9 @@ The `Sheet` model exists in `apps/api/prisma/schema.prisma`, but no controller/s
 
 ## Root
 
-| Method | Route | Description                         | Protection |
-| :----- | :---- | :---------------------------------- | :--------- |
-| `GET`  | `/`   | Greeting/health probe (plain text). | Public     |
+| Method | Route | Description                         | Protection                  |
+| :----- | :---- | :---------------------------------- | :-------------------------- |
+| `GET`  | `/`   | Greeting/health probe (plain text). | Public (rate-limit skipped) |
 
 ---
 

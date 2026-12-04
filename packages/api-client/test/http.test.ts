@@ -6,11 +6,14 @@ import {
   createApiErrorFormatter,
   createHttpTransport,
   createSessionEmitter,
+  DEFAULT_QUERY_RETRY_COUNT,
   formatApiErrorMessage,
   isApiError,
   isAuthRejectionError,
+  isRetryableApiError,
   normalizeApiError,
   normalizeBaseUrl,
+  shouldRetryApiRequest,
   singleFlight,
   type ClientPlatform,
   type FetchLike,
@@ -530,4 +533,48 @@ test('isAuthRejectionError identifies only explicit 401/403 ApiError responses',
     false,
   );
   assert.equal(isAuthRejectionError(new Error('plain error')), false);
+});
+
+test('isRetryableApiError skips 4xx/429 ApiErrors and retries 5xx and network errors', () => {
+  for (const status of [400, 401, 403, 404, 429]) {
+    assert.equal(
+      isRetryableApiError(
+        normalizeApiError(status, { message: 'Client error' }),
+      ),
+      false,
+      `expected status ${status} not to retry`,
+    );
+  }
+
+  for (const status of [500, 502, 503]) {
+    assert.equal(
+      isRetryableApiError(
+        normalizeApiError(status, { message: 'Server error' }),
+      ),
+      true,
+      `expected status ${status} to retry`,
+    );
+  }
+
+  assert.equal(isRetryableApiError(new Error('Network')), true);
+});
+
+test('shouldRetryApiRequest respects maxRetries and retryability', () => {
+  const throttled = normalizeApiError(429, { message: 'Throttled' });
+  const unavailable = normalizeApiError(503, { message: 'Unavailable' });
+  const networkError = new Error('Network');
+
+  assert.equal(shouldRetryApiRequest(0, throttled), false);
+  assert.equal(shouldRetryApiRequest(0, unavailable), true);
+  assert.equal(shouldRetryApiRequest(1, unavailable), true);
+  assert.equal(
+    shouldRetryApiRequest(DEFAULT_QUERY_RETRY_COUNT, unavailable),
+    false,
+  );
+  assert.equal(shouldRetryApiRequest(0, networkError), true);
+  assert.equal(
+    shouldRetryApiRequest(DEFAULT_QUERY_RETRY_COUNT, networkError),
+    false,
+  );
+  assert.equal(shouldRetryApiRequest(1, networkError, 1), false);
 });
