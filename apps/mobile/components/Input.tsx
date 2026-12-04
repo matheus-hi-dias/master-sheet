@@ -1,5 +1,11 @@
 import React, { forwardRef } from 'react';
-import { View, Text, TextInput, TextInputProps } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  TextInputProps,
+  type TextInputInstance,
+} from 'react-native';
 import { colors } from '@/lib/colors';
 
 interface InputProps extends TextInputProps {
@@ -9,7 +15,7 @@ interface InputProps extends TextInputProps {
   error?: string;
 }
 
-export const Input = forwardRef<TextInput, InputProps>(
+export const Input = forwardRef<TextInputInstance, InputProps>(
   ({ label, icon, className = '', error, ...props }, ref) => {
     return (
       <View className="w-full mb-4">

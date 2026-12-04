@@ -6,7 +6,7 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  TextInput,
+  type TextInputInstance,
   Alert,
 } from 'react-native';
 import { GemLogo } from '@master-sheet/ui/gem-logo';
@@ -37,7 +37,7 @@ export default function Login() {
   const [apiError, setApiError] = useState<string | null>(null);
 
   const { login } = useAuth();
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const loginMutation = useMutation<void, Error, void>({
     mutationFn: () => login(email, password),

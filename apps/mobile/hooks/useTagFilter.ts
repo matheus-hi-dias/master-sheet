@@ -22,6 +22,16 @@ export function useTagFilter(scope: TagScope) {
     setSelectedTags([]);
   };
 
+  const applyFilters = (nextTags: string[], nextMode: TagFilterMode) => {
+    setSelectedTags([...nextTags]);
+    setTagMode(nextMode);
+  };
+
+  const resetFilters = () => {
+    setSelectedTags([]);
+    setTagMode('or');
+  };
+
   return {
     availableTags,
     selectedTags,
@@ -29,6 +39,8 @@ export function useTagFilter(scope: TagScope) {
     setTagMode,
     toggleTag,
     clearTags,
+    applyFilters,
+    resetFilters,
     filterParams:
       selectedTags.length > 0 ? { tags: selectedTags, tagMode } : {},
   };

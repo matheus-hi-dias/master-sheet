@@ -10,7 +10,7 @@ The repository follows Spec-Driven Development. Current contracts live in `opens
 | ---------------------------- | --------------------------------- | ------------------------------------------------------------------------------- |
 | `apps/api`                   | `@master-sheet/api`               | NestJS 11, Prisma 7, PostgreSQL, Passport-JWT, Jest 30                          |
 | `apps/web`                   | `@master-sheet/web`               | React 19, Vite 7, Tailwind CSS 4, React Query, React Hook Form + Zod, Jest 29   |
-| `apps/mobile`                | `@master-sheet/mobile`            | Expo 55, React Native 0.83, NativeWind, Expo Router, jest-expo / Jest 29        |
+| `apps/mobile`                | `@master-sheet/mobile`            | Expo 58, React Native 0.88, NativeWind, Expo Router, jest-expo / Jest 30        |
 | `packages/api-client`        | `@master-sheet/api-client`        | Shared typed HTTP transport, endpoint catalog, and error normalizer             |
 | `packages/contracts`         | `@master-sheet/contracts`         | Shared Zod schemas, domain types, envelopes, defaults and coercion helpers      |
 | `packages/sheet-engine`      | `@master-sheet/sheet-engine`      | Shared formula evaluator, dependency graph and template/sheet validation        |
