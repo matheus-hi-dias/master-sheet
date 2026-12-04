@@ -1,3 +1,7 @@
+import type { ConfigService } from '@nestjs/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { ThrottlerModuleOptions } from '@nestjs/throttler';
+
 export interface ThrottleRule {
   readonly limit: number;
   readonly ttl: number;
@@ -45,4 +49,42 @@ export function resolveTrustProxySetting(
   }
 
   return raw;
+}
+
+/**
+ * Builds the global ThrottlerModule configuration from validated app config.
+ */
+export function createThrottlerModuleOptions(
+  config: ConfigService,
+): ThrottlerModuleOptions {
+  const nodeEnv = config.get<string>('NODE_ENV') ?? 'development';
+  const enabled = resolveThrottleEnabled(
+    nodeEnv,
+    config.get<boolean>('THROTTLE_ENABLED'),
+  );
+
+  return {
+    errorMessage: 'Throttled',
+    skipIf: () => !enabled,
+    throttlers: [
+      {
+        name: 'default',
+        ttl: config.get<number>('THROTTLE_TTL_MS') ?? DEFAULT_THROTTLE_TTL_MS,
+        limit: config.get<number>('THROTTLE_LIMIT') ?? DEFAULT_THROTTLE_LIMIT,
+      },
+    ],
+  };
+}
+
+/**
+ * Applies the validated `TRUST_PROXY` setting to the Express adapter.
+ */
+export function configureTrustProxy(
+  app: NestExpressApplication,
+  configService: ConfigService,
+): void {
+  const trustProxy = resolveTrustProxySetting(
+    configService.get<boolean | number | string>('TRUST_PROXY'),
+  );
+  app.set('trust proxy', trustProxy);
 }

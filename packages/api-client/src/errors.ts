@@ -11,6 +11,7 @@ export interface ApiErrorShape {
   readonly message: string;
   readonly codes: ApiErrorCode[];
   readonly issues: ApiValidationIssue[];
+  readonly aborted?: boolean;
 }
 
 /**
@@ -20,6 +21,7 @@ export class ApiError extends Error implements ApiErrorShape {
   readonly status: number;
   readonly codes: ApiErrorCode[];
   readonly issues: ApiValidationIssue[];
+  readonly aborted: boolean;
 
   constructor(shape: ApiErrorShape) {
     super(shape.message);
@@ -27,6 +29,7 @@ export class ApiError extends Error implements ApiErrorShape {
     this.status = shape.status;
     this.codes = shape.codes;
     this.issues = shape.issues;
+    this.aborted = shape.aborted ?? false;
     Object.setPrototypeOf(this, new.target.prototype);
   }
 }
@@ -46,12 +49,17 @@ export function isAuthRejectionError(error: unknown): boolean {
 export const DEFAULT_QUERY_RETRY_COUNT = 2;
 
 /**
- * Returns true for server (`5xx`) and non-HTTP network/timeout errors, and
- * false for client (`4xx`, including `429`) rejections that should not retry.
+ * Returns true for server (`5xx`), timeout (`408`), and non-aborted transport
+ * network errors (`status === 0` or plain Errors), and false for caller aborts
+ * or client rejections (`4xx`, including `429`).
  */
 export function isRetryableApiError(error: unknown): boolean {
   if (isApiError(error)) {
-    return error.status >= 500;
+    if (error.aborted) {
+      return false;
+    }
+
+    return error.status === 0 || error.status === 408 || error.status >= 500;
   }
 
   return true;

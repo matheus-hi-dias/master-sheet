@@ -2,9 +2,11 @@ import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { ThrottlerStorage } from '@nestjs/throttler';
-import Joi from 'joi';
+import { APP_ENV_VALIDATION_SCHEMA } from '../env-validation';
 import { AppThrottlerGuard } from './app-throttler.guard';
 import {
+  DEFAULT_THROTTLE_LIMIT,
+  DEFAULT_THROTTLE_TTL_MS,
   resolveThrottleEnabled,
   resolveTrustProxySetting,
 } from './throttle-policies';
@@ -45,36 +47,64 @@ describe('throttle-policies helpers', () => {
     });
   });
 
-  describe('production THROTTLE_ENABLED Joi guardrail', () => {
-    const schema = Joi.object({
-      NODE_ENV: Joi.string()
-        .valid('development', 'test', 'production')
-        .default('development'),
-      THROTTLE_ENABLED: Joi.boolean()
-        .truthy('true')
-        .falsy('false')
-        .when('NODE_ENV', {
-          is: 'production',
-          then: Joi.valid(true).default(true),
-          otherwise: Joi.optional(),
-        }),
-    });
+  describe('APP_ENV_VALIDATION_SCHEMA rate-limit & proxy rules', () => {
+    const baseEnv = {
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
+      JWT_SECRET: 'unit-test-secret',
+    };
 
     it('rejects THROTTLE_ENABLED=false in production', () => {
-      const result = schema.validate({
+      const result = APP_ENV_VALIDATION_SCHEMA.validate({
+        ...baseEnv,
         NODE_ENV: 'production',
         THROTTLE_ENABLED: 'false',
       });
       expect(result.error).toBeDefined();
     });
 
-    it('defaults THROTTLE_ENABLED to true in production when omitted', () => {
-      const result = schema.validate({ NODE_ENV: 'production' });
+    it('defaults THROTTLE_ENABLED to true in production and validates throttle/proxy defaults', () => {
+      const result = APP_ENV_VALIDATION_SCHEMA.validate({
+        ...baseEnv,
+        NODE_ENV: 'production',
+      });
       expect(result.error).toBeUndefined();
-      expect(result.value).toEqual({
+      expect(result.value).toMatchObject({
         NODE_ENV: 'production',
         THROTTLE_ENABLED: true,
+        TRUST_PROXY: false,
+        THROTTLE_TTL_MS: DEFAULT_THROTTLE_TTL_MS,
+        THROTTLE_LIMIT: DEFAULT_THROTTLE_LIMIT,
       });
+    });
+
+    it('accepts valid TRUST_PROXY values and rejects negative hops or non-positive throttle settings', () => {
+      expect(
+        APP_ENV_VALIDATION_SCHEMA.validate({ ...baseEnv, TRUST_PROXY: 'true' })
+          .value,
+      ).toMatchObject({ TRUST_PROXY: true });
+      expect(
+        APP_ENV_VALIDATION_SCHEMA.validate({ ...baseEnv, TRUST_PROXY: 1 })
+          .value,
+      ).toMatchObject({ TRUST_PROXY: 1 });
+      expect(
+        APP_ENV_VALIDATION_SCHEMA.validate({
+          ...baseEnv,
+          TRUST_PROXY: 'loopback',
+        }).value,
+      ).toMatchObject({ TRUST_PROXY: 'loopback' });
+
+      expect(
+        APP_ENV_VALIDATION_SCHEMA.validate({ ...baseEnv, TRUST_PROXY: -1 })
+          .error,
+      ).toBeDefined();
+      expect(
+        APP_ENV_VALIDATION_SCHEMA.validate({ ...baseEnv, THROTTLE_TTL_MS: 0 })
+          .error,
+      ).toBeDefined();
+      expect(
+        APP_ENV_VALIDATION_SCHEMA.validate({ ...baseEnv, THROTTLE_LIMIT: -5 })
+          .error,
+      ).toBeDefined();
     });
   });
 });
@@ -89,11 +119,7 @@ describe('AppThrottlerGuard.getTracker', () => {
     const storageMock: ThrottlerStorage = {
       increment: jest.fn(),
     };
-    const configService = {
-      get: jest.fn((key: string) =>
-        key === 'JWT_SECRET' ? jwtSecret : undefined,
-      ),
-    } as unknown as ConfigService;
+    const configService = new ConfigService({ JWT_SECRET: jwtSecret });
 
     guard = new TestableAppThrottlerGuard(
       [{ name: 'default', ttl: 60_000, limit: 120 }],

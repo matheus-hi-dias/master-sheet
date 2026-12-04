@@ -59,14 +59,14 @@ The backend MUST support Joi-validated configuration for enabling, disabling, an
 
 ### Requirement: Client Non-Retry on Client Errors (4xx / 429)
 
-Web and Mobile API clients MUST share a platform-neutral retry policy from `@master-sheet/api-client` that suppresses automatic React Query retries on `4xx` responses (including HTTP `429`).
+Web and Mobile API clients MUST share a platform-neutral retry policy from `@master-sheet/api-client` that suppresses automatic React Query retries on `4xx` responses (including HTTP `429`) and caller-aborted requests, while retrying `5xx`, timeout (`408`), and transport network (`status: 0`) failures.
 
-#### Scenario: Query receives HTTP 429 or other 4xx response
+#### Scenario: Query receives HTTP 429, other 4xx response, or caller abort
 
-- **WHEN** a React Query request in `apps/web` or `apps/mobile` fails with an `ApiError` whose status is `429` or any other `4xx` client error
+- **WHEN** a React Query request in `apps/web` or `apps/mobile` fails with an `ApiError` whose status is `429`, another non-408 `4xx` client error, or `aborted: true`
 - **THEN** `shouldRetryApiRequest` MUST return `false` immediately so no automatic retry storm occurs.
 
-#### Scenario: Query receives 5xx or network failure
+#### Scenario: Query receives 5xx, timeout, or transport network failure
 
-- **WHEN** a query fails with a `5xx` `ApiError` or a non-HTTP network error and `failureCount < DEFAULT_QUERY_RETRY_COUNT`
+- **WHEN** a query fails with a `5xx` `ApiError`, a `408` timeout, or a non-aborted transport network failure (`status: 0` or plain `Error`) and `failureCount < DEFAULT_QUERY_RETRY_COUNT`
 - **THEN** `shouldRetryApiRequest` MUST allow retrying until `DEFAULT_QUERY_RETRY_COUNT` is reached.
