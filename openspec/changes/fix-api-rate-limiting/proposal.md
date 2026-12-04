@@ -27,7 +27,7 @@ None.
 - `apps/api`: `app.module.ts`, `main.ts`, `app.controller.ts`, `auth/auth.module.ts`, `auth/auth.controller.ts`, new `common/throttler/` guard, policies, and test suites, plus `.env.example` and `README.md`.
 - `packages/api-client`: `src/errors.ts`, `src/index.ts`, and `test/http.test.ts`.
 - `apps/web` & `apps/mobile`: `QueryClient` default `queries.retry` configuration in `apps/web/src/App.tsx` and `apps/mobile/app/_layout.tsx`.
-- `docs/` & `openspec/`: `docs/api/contracts.md` and `openspec/specs/api-rate-limiting/spec.md`.
+- `docs/` & `openspec/`: `docs/api/contracts.md`, `openspec/specs/api-rate-limiting/spec.md`, and `openspec/specs/authentication/spec.md` (removing stale `strictAuth` reference).
 
 ## Workspace Impact
 

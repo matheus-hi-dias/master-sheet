@@ -3,6 +3,7 @@ import {
   DEFAULT_THROTTLE_LIMIT,
   DEFAULT_THROTTLE_TTL_MS,
 } from './throttler/throttle-policies';
+import { isValidTrustProxyString } from './trust-proxy';
 
 export const APP_ENV_VALIDATION_SCHEMA = Joi.object({
   NODE_ENV: Joi.string()
@@ -27,7 +28,14 @@ export const APP_ENV_VALIDATION_SCHEMA = Joi.object({
     .try(
       Joi.boolean().truthy('true').falsy('false'),
       Joi.number().integer().min(0),
-      Joi.string().trim().min(1),
+      Joi.string()
+        .trim()
+        .custom((value: string, helpers) => {
+          if (!isValidTrustProxyString(value)) {
+            return helpers.error('any.invalid');
+          }
+          return value;
+        }, 'Express trust proxy validation'),
     )
     .default(false),
   THROTTLE_ENABLED: Joi.boolean()

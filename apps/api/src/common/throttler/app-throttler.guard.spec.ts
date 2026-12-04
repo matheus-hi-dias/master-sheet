@@ -2,112 +2,13 @@ import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { ThrottlerStorage } from '@nestjs/throttler';
-import { APP_ENV_VALIDATION_SCHEMA } from '../env-validation';
 import { AppThrottlerGuard } from './app-throttler.guard';
-import {
-  DEFAULT_THROTTLE_LIMIT,
-  DEFAULT_THROTTLE_TTL_MS,
-  resolveThrottleEnabled,
-  resolveTrustProxySetting,
-} from './throttle-policies';
 
 class TestableAppThrottlerGuard extends AppThrottlerGuard {
   public exposeGetTracker(req: Record<string, unknown>): Promise<string> {
     return this.getTracker(req);
   }
 }
-
-describe('throttle-policies helpers', () => {
-  describe('resolveThrottleEnabled', () => {
-    it('disables throttling by default in test mode and allows explicit opt-in', () => {
-      expect(resolveThrottleEnabled('test', undefined)).toBe(false);
-      expect(resolveThrottleEnabled('test', true)).toBe(true);
-    });
-
-    it('enables throttling by default in development and allows explicit opt-out', () => {
-      expect(resolveThrottleEnabled('development', undefined)).toBe(true);
-      expect(resolveThrottleEnabled('development', false)).toBe(false);
-    });
-
-    it('always enforces throttling in production regardless of override', () => {
-      expect(resolveThrottleEnabled('production', undefined)).toBe(true);
-      expect(resolveThrottleEnabled('production', false)).toBe(true);
-    });
-  });
-
-  describe('resolveTrustProxySetting', () => {
-    it('returns false for unset or falsy values and preserves truthy proxy configs', () => {
-      expect(resolveTrustProxySetting(undefined)).toBe(false);
-      expect(resolveTrustProxySetting(false)).toBe(false);
-      expect(resolveTrustProxySetting(0)).toBe(false);
-      expect(resolveTrustProxySetting('')).toBe(false);
-      expect(resolveTrustProxySetting(true)).toBe(true);
-      expect(resolveTrustProxySetting(1)).toBe(1);
-      expect(resolveTrustProxySetting('loopback')).toBe('loopback');
-    });
-  });
-
-  describe('APP_ENV_VALIDATION_SCHEMA rate-limit & proxy rules', () => {
-    const baseEnv = {
-      DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
-      JWT_SECRET: 'unit-test-secret',
-    };
-
-    it('rejects THROTTLE_ENABLED=false in production', () => {
-      const result = APP_ENV_VALIDATION_SCHEMA.validate({
-        ...baseEnv,
-        NODE_ENV: 'production',
-        THROTTLE_ENABLED: 'false',
-      });
-      expect(result.error).toBeDefined();
-    });
-
-    it('defaults THROTTLE_ENABLED to true in production and validates throttle/proxy defaults', () => {
-      const result = APP_ENV_VALIDATION_SCHEMA.validate({
-        ...baseEnv,
-        NODE_ENV: 'production',
-      });
-      expect(result.error).toBeUndefined();
-      expect(result.value).toMatchObject({
-        NODE_ENV: 'production',
-        THROTTLE_ENABLED: true,
-        TRUST_PROXY: false,
-        THROTTLE_TTL_MS: DEFAULT_THROTTLE_TTL_MS,
-        THROTTLE_LIMIT: DEFAULT_THROTTLE_LIMIT,
-      });
-    });
-
-    it('accepts valid TRUST_PROXY values and rejects negative hops or non-positive throttle settings', () => {
-      expect(
-        APP_ENV_VALIDATION_SCHEMA.validate({ ...baseEnv, TRUST_PROXY: 'true' })
-          .value,
-      ).toMatchObject({ TRUST_PROXY: true });
-      expect(
-        APP_ENV_VALIDATION_SCHEMA.validate({ ...baseEnv, TRUST_PROXY: 1 })
-          .value,
-      ).toMatchObject({ TRUST_PROXY: 1 });
-      expect(
-        APP_ENV_VALIDATION_SCHEMA.validate({
-          ...baseEnv,
-          TRUST_PROXY: 'loopback',
-        }).value,
-      ).toMatchObject({ TRUST_PROXY: 'loopback' });
-
-      expect(
-        APP_ENV_VALIDATION_SCHEMA.validate({ ...baseEnv, TRUST_PROXY: -1 })
-          .error,
-      ).toBeDefined();
-      expect(
-        APP_ENV_VALIDATION_SCHEMA.validate({ ...baseEnv, THROTTLE_TTL_MS: 0 })
-          .error,
-      ).toBeDefined();
-      expect(
-        APP_ENV_VALIDATION_SCHEMA.validate({ ...baseEnv, THROTTLE_LIMIT: -5 })
-          .error,
-      ).toBeDefined();
-    });
-  });
-});
 
 describe('AppThrottlerGuard.getTracker', () => {
   const jwtSecret = 'unit-test-secret';
@@ -155,7 +56,7 @@ describe('AppThrottlerGuard.getTracker', () => {
     expect(tracker).toBe('user:user-jwt-1');
   });
 
-  it('falls back to IP when Bearer token is forged, expired, or non-access', async () => {
+  it('falls back to IP when Authorization is missing or Bearer token is forged, expired, malformed, or non-access', async () => {
     const forgedToken = await new JwtService({
       secret: 'wrong-secret',
     }).signAsync({
@@ -164,6 +65,16 @@ describe('AppThrottlerGuard.getTracker', () => {
       typ: 'access',
       jti: 'jti-spoof',
     });
+
+    const expiredToken = await jwtService.signAsync(
+      {
+        sub: 'user-expired',
+        email: 'expired@example.com',
+        typ: 'access',
+        jti: 'jti-expired',
+      },
+      { expiresIn: -10 },
+    );
 
     const refreshToken = await jwtService.signAsync({
       sub: 'user-refresh-only',
@@ -174,6 +85,13 @@ describe('AppThrottlerGuard.getTracker', () => {
 
     await expect(
       guard.exposeGetTracker({
+        headers: {},
+        ip: '198.51.100.9',
+      }),
+    ).resolves.toBe('ip:198.51.100.9');
+
+    await expect(
+      guard.exposeGetTracker({
         headers: { authorization: `Bearer ${forgedToken}` },
         ip: '198.51.100.10',
       }),
@@ -181,10 +99,24 @@ describe('AppThrottlerGuard.getTracker', () => {
 
     await expect(
       guard.exposeGetTracker({
-        headers: { authorization: `Bearer ${refreshToken}` },
+        headers: { authorization: `Bearer ${expiredToken}` },
         ip: '198.51.100.11',
       }),
     ).resolves.toBe('ip:198.51.100.11');
+
+    await expect(
+      guard.exposeGetTracker({
+        headers: { authorization: 'Bearer not-a-valid-jwt' },
+        ip: '198.51.100.12',
+      }),
+    ).resolves.toBe('ip:198.51.100.12');
+
+    await expect(
+      guard.exposeGetTracker({
+        headers: { authorization: `Bearer ${refreshToken}` },
+        ip: '198.51.100.13',
+      }),
+    ).resolves.toBe('ip:198.51.100.13');
   });
 
   it('prefers req.ips[0] over req.ip, then socket.remoteAddress, then unknown', async () => {

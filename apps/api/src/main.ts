@@ -7,7 +7,7 @@ import helmet from 'helmet';
 import { Logger } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { createAppValidationPipe } from './common/validation-pipe';
-import { configureTrustProxy } from './common/throttler/throttle-policies';
+import { configureTrustProxy } from './common/trust-proxy';
 
 function assertAuthConfig() {
   const jwtSecret = process.env.JWT_SECRET?.trim();

@@ -11,11 +11,11 @@ import { AppService } from '../../app.service';
 import { AuthController } from '../../auth/auth.controller';
 import { AuthService } from '../../auth/auth.service';
 import { APP_ENV_VALIDATION_SCHEMA } from '../env-validation';
+import { configureTrustProxy } from '../trust-proxy';
 import { AppThrottlerGuard } from './app-throttler.guard';
 import {
   DEFAULT_THROTTLE_LIMIT,
   DEFAULT_THROTTLE_TTL_MS,
-  configureTrustProxy,
   createThrottlerModuleOptions,
 } from './throttle-policies';
 
@@ -96,7 +96,7 @@ describe('Throttling HTTP integration (real AppController & AuthController)', ()
     }
   });
 
-  it('does not leak strict auth limits onto general routes and returns standard 429 JSON', async () => {
+  it('does not reduce general-route quota after exhausting strict auth limits and returns standard 429 JSON', async () => {
     const setup = await createThrottledTestApp({
       nodeEnv: 'test',
       throttleEnabled: true,
@@ -105,6 +105,11 @@ describe('Throttling HTTP integration (real AppController & AuthController)', ()
     });
     app = setup.app;
     const server = app.getHttpServer();
+
+    for (let i = 0; i < 3; i += 1) {
+      await request(server).post('/auth/password-reset/request').expect(201);
+    }
+    await request(server).post('/auth/password-reset/request').expect(429);
 
     for (let i = 0; i < 6; i += 1) {
       await request(server).get('/test/general').expect(200);
