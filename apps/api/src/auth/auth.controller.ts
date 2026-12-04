@@ -29,6 +29,7 @@ import { ConfirmPasswordResetDto } from './dto/confirm-password-reset.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { GetCurrentUser } from './decorators/get-user.decorator';
 import type { ActiveUser, ClientPlatform } from './types/auth.types';
+import { THROTTLE_POLICIES } from '../common/throttler/throttle-policies';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -72,7 +73,7 @@ export class AuthController {
   }
 
   @Post('register')
-  @Throttle({ strictAuth: { limit: 3, ttl: 60000 } })
+  @Throttle(THROTTLE_POLICIES.register)
   @ApiOperation({ summary: 'Registra um novo usuário no sistema.' })
   @ApiResponse({ status: 201, description: 'Usuário registrado com sucesso.' })
   @ApiResponse({ status: 409, description: 'E-mail indisponível.' })
@@ -94,7 +95,7 @@ export class AuthController {
   }
 
   @Post('login')
-  @Throttle({ strictAuth: { limit: 5, ttl: 60000 } })
+  @Throttle(THROTTLE_POLICIES.login)
   @ApiOperation({ summary: 'Autentica o usuário e retorna o token JWT.' })
   @ApiResponse({ status: 201, description: 'Login feito com sucesso.' })
   @ApiResponse({ status: 401, description: 'Credenciais inválidas.' })
@@ -125,7 +126,7 @@ export class AuthController {
   }
 
   @Post('refresh')
-  @Throttle({ tokenRefresh: { limit: 60, ttl: 60000 } })
+  @Throttle(THROTTLE_POLICIES.tokenRefresh)
   @ApiOperation({
     summary: 'Rotaciona o refresh token e retorna um novo access token.',
   })
@@ -164,7 +165,7 @@ export class AuthController {
   }
 
   @Post('logout')
-  @Throttle({ strictAuth: { limit: 30, ttl: 60000 } })
+  @Throttle(THROTTLE_POLICIES.logout)
   @ApiOperation({ summary: 'Revoga a sessão atual do usuário.' })
   @ApiResponse({ status: 200, description: 'Sessão encerrada com sucesso.' })
   async logout(
@@ -187,14 +188,14 @@ export class AuthController {
   }
 
   @Post('verify-email')
-  @Throttle({ strictAuth: { limit: 5, ttl: 60000 } })
+  @Throttle(THROTTLE_POLICIES.verifyEmail)
   @ApiOperation({ summary: 'Valida o token de verificação de e-mail.' })
   async verifyEmail(@Body() dto: VerifyEmailDto) {
     return this.authService.verifyEmail(dto);
   }
 
   @Get('verify-email')
-  @Throttle({ strictAuth: { limit: 5, ttl: 60000 } })
+  @Throttle(THROTTLE_POLICIES.verifyEmail)
   @ApiOperation({
     summary: 'Verifica o e-mail por link e redireciona para a UI.',
   })
@@ -237,7 +238,7 @@ export class AuthController {
   }
 
   @Post('resend-verification')
-  @Throttle({ strictAuth: { limit: 3, ttl: 60000 } })
+  @Throttle(THROTTLE_POLICIES.resendVerification)
   @ApiOperation({
     summary:
       'Reenvia o link de verificação de e-mail para contas não verificadas.',
@@ -247,13 +248,14 @@ export class AuthController {
   }
 
   @Post('password-reset/request')
-  @Throttle({ passwordReset: { limit: 3, ttl: 3600000 } })
+  @Throttle(THROTTLE_POLICIES.passwordResetRequest)
   @ApiOperation({ summary: 'Gera um token de redefinição de senha.' })
   async requestPasswordReset(@Body() dto: RequestPasswordResetDto) {
     return this.authService.requestPasswordReset(dto);
   }
 
   @Post('password-reset/confirm')
+  @Throttle(THROTTLE_POLICIES.passwordResetConfirm)
   @ApiOperation({ summary: 'Redefine a senha usando um token de uso único.' })
   async confirmPasswordReset(@Body() dto: ConfirmPasswordResetDto) {
     return this.authService.confirmPasswordReset(dto);

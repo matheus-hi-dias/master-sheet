@@ -5,12 +5,20 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { useColorScheme } from 'nativewind'; // Use o hook do nativewind para o tema
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { shouldRetryApiRequest } from '@master-sheet/api-client';
 import { AuthProvider } from '../context/AuthContext';
 import '../global.css';
 
 SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: (failureCount, error) =>
+        shouldRetryApiRequest(failureCount, error),
+    },
+  },
+});
 
 export default function RootLayout() {
   const [loaded, error] = useFonts(fontAssets);

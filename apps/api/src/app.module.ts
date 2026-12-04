@@ -4,13 +4,19 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { MailModule } from './mail/mail.module';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TemplatesModule } from './templates/templates.module';
 import { SheetsModule } from './sheets/sheets.module';
 import { TagsModule } from './tags/tags.module';
 import Joi from 'joi';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
+import { AppThrottlerGuard } from './common/throttler/app-throttler.guard';
+import {
+  DEFAULT_THROTTLE_LIMIT,
+  DEFAULT_THROTTLE_TTL_MS,
+  resolveThrottleEnabled,
+} from './common/throttler/throttle-policies';
 
 @Module({
   imports: [
@@ -38,6 +44,29 @@ import { APP_GUARD } from '@nestjs/core';
           .truthy('true')
           .falsy('false')
           .default(false),
+        TRUST_PROXY: Joi.alternatives()
+          .try(
+            Joi.boolean().truthy('true').falsy('false'),
+            Joi.number().integer().min(0),
+            Joi.string().trim().min(1),
+          )
+          .default(false),
+        THROTTLE_ENABLED: Joi.boolean()
+          .truthy('true')
+          .falsy('false')
+          .when('NODE_ENV', {
+            is: 'production',
+            then: Joi.valid(true).default(true),
+            otherwise: Joi.optional(),
+          }),
+        THROTTLE_TTL_MS: Joi.number()
+          .integer()
+          .positive()
+          .default(DEFAULT_THROTTLE_TTL_MS),
+        THROTTLE_LIMIT: Joi.number()
+          .integer()
+          .positive()
+          .default(DEFAULT_THROTTLE_LIMIT),
         SMTP_SERVICE: Joi.string().optional(),
         SMTP_HOST: Joi.string().optional(),
         SMTP_PORT: Joi.number().optional(),
@@ -46,28 +75,31 @@ import { APP_GUARD } from '@nestjs/core';
         SMTP_SECURE: Joi.boolean().truthy('true').falsy('false').default(false),
       }),
     }),
-    ThrottlerModule.forRoot([
-      {
-        name: 'default',
-        ttl: 60_000,
-        limit: 120,
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const nodeEnv = config.get<string>('NODE_ENV') ?? 'development';
+        const enabled = resolveThrottleEnabled(
+          nodeEnv,
+          config.get<boolean>('THROTTLE_ENABLED'),
+        );
+
+        return {
+          errorMessage: 'Throttled',
+          skipIf: () => !enabled,
+          throttlers: [
+            {
+              name: 'default',
+              ttl:
+                config.get<number>('THROTTLE_TTL_MS') ??
+                DEFAULT_THROTTLE_TTL_MS,
+              limit:
+                config.get<number>('THROTTLE_LIMIT') ?? DEFAULT_THROTTLE_LIMIT,
+            },
+          ],
+        };
       },
-      {
-        name: 'strictAuth',
-        ttl: 60_000,
-        limit: 5,
-      },
-      {
-        name: 'passwordReset',
-        ttl: 3_600_000,
-        limit: 3,
-      },
-      {
-        name: 'tokenRefresh',
-        ttl: 60_000,
-        limit: 60,
-      },
-    ]),
+    }),
     AuthModule,
     MailModule,
     PrismaModule,
@@ -80,7 +112,7 @@ import { APP_GUARD } from '@nestjs/core';
     AppService,
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: AppThrottlerGuard,
     },
   ],
 })
