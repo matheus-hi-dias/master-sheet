@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
@@ -6,6 +7,7 @@ import helmet from 'helmet';
 import { Logger } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { createAppValidationPipe } from './common/validation-pipe';
+import { configureTrustProxy } from './common/trust-proxy';
 
 function assertAuthConfig() {
   const jwtSecret = process.env.JWT_SECRET?.trim();
@@ -31,8 +33,9 @@ function assertAuthConfig() {
 
 async function bootstrap() {
   assertAuthConfig();
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const configService = app.get(ConfigService);
+  configureTrustProxy(app, configService);
   const logger = new Logger('HTTP');
 
   app.use((req: Request, res: Response, next: NextFunction) => {

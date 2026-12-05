@@ -39,6 +39,7 @@ Create the environment files from their examples:
 ```bash
 cp .env.example .env
 cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env
 cp apps/mobile/.env.example apps/mobile/.env
 ```
 
@@ -61,11 +62,12 @@ The API listens on `http://localhost:3000`, the web app on `http://localhost:517
 
 ## Environment files
 
-| File               | Purpose                                                                                                                                                 |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.env`             | Docker Compose PostgreSQL credentials (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`).                                           |
-| `apps/api/.env`    | API runtime: `DATABASE_URL`, `JWT_SECRET`, token TTLs, `APP_URL`, `FRONTEND_URL`, email verification redirects, SMTP, CORS origins, `PORT`, `NODE_ENV`. |
-| `apps/mobile/.env` | `EXPO_PUBLIC_API_URL` for the mobile client (use `http://10.0.2.2:3000` from the Android emulator).                                                     |
+| File               | Purpose                                                                                                                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.env`             | Docker Compose PostgreSQL credentials (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`).                                                                                                                   |
+| `apps/api/.env`    | API runtime: `DATABASE_URL`, `JWT_SECRET`, token TTLs, `APP_URL`, `FRONTEND_URL`, email verification redirects, SMTP, CORS origins, `TRUST_PROXY`, `THROTTLE_ENABLED`, `THROTTLE_TTL_MS`, `THROTTLE_LIMIT`, `PORT`, `NODE_ENV`. |
+| `apps/web/.env`    | `VITE_API_URL` for the web client (defaults to `http://localhost:3000`).                                                                                                                                                        |
+| `apps/mobile/.env` | `EXPO_PUBLIC_API_URL` for the mobile client (use `http://10.0.2.2:3000` from the Android emulator).                                                                                                                             |
 
 ## Root tasks
 

@@ -36,7 +36,7 @@ Web clients MUST keep the refresh token in an HttpOnly, Secure, SameSite cookie 
 
 ### Requirement: Email Verification
 
-Email verification uses single-use tokens with a 24-hour TTL. `GET /auth/verify-email?token=...` performs verification server-side and redirects the browser to a frontend landing page carrying `?status=success|expired|invalid` (one-click flow). `POST /auth/verify-email` remains available for programmatic verification, and `POST /auth/resend-verification` (rate-limited under `strictAuth`) invalidates any unconsumed verification tokens for an unverified account, issues a fresh token, and sends a new verification link while returning a generic anti-enumeration response regardless of whether the email exists or is already verified.
+Email verification uses single-use tokens with a 24-hour TTL. `GET /auth/verify-email?token=...` performs verification server-side and redirects the browser to a frontend landing page carrying `?status=success|expired|invalid` (one-click flow). `POST /auth/verify-email` remains available for programmatic verification, and `POST /auth/resend-verification` (rate-limited; see `api-rate-limiting`) invalidates any unconsumed verification tokens for an unverified account, issues a fresh token, and sends a new verification link while returning a generic anti-enumeration response regardless of whether the email exists or is already verified.
 
 #### Scenario: One-click verification from a mail client
 
