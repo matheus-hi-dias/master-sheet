@@ -7,7 +7,7 @@ import helmet from 'helmet';
 import { Logger } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { createAppValidationPipe } from './common/validation-pipe';
-import { resolveTrustProxySetting } from './common/throttler/throttle-policies';
+import { configureTrustProxy } from './common/trust-proxy';
 
 function assertAuthConfig() {
   const jwtSecret = process.env.JWT_SECRET?.trim();
@@ -35,10 +35,7 @@ async function bootstrap() {
   assertAuthConfig();
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const configService = app.get(ConfigService);
-  const trustProxy = resolveTrustProxySetting(
-    configService.get<boolean | number | string>('TRUST_PROXY'),
-  );
-  app.set('trust proxy', trustProxy);
+  configureTrustProxy(app, configService);
   const logger = new Logger('HTTP');
 
   app.use((req: Request, res: Response, next: NextFunction) => {

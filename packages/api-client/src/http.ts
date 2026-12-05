@@ -163,6 +163,7 @@ export function createHttpTransport(config: HttpTransportConfig): RequestFn {
             message: 'Request aborted',
             codes: [],
             issues: [],
+            aborted: true,
           });
         }
         const message =

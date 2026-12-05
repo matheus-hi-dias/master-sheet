@@ -535,7 +535,7 @@ test('isAuthRejectionError identifies only explicit 401/403 ApiError responses',
   assert.equal(isAuthRejectionError(new Error('plain error')), false);
 });
 
-test('isRetryableApiError skips 4xx/429 ApiErrors and retries 5xx and network errors', () => {
+test('isRetryableApiError skips 4xx/429 and caller aborts while retrying 5xx, 408, and network errors', () => {
   for (const status of [400, 401, 403, 404, 429]) {
     assert.equal(
       isRetryableApiError(
@@ -546,17 +546,64 @@ test('isRetryableApiError skips 4xx/429 ApiErrors and retries 5xx and network er
     );
   }
 
-  for (const status of [500, 502, 503]) {
+  for (const status of [0, 408, 500, 502, 503]) {
     assert.equal(
       isRetryableApiError(
-        normalizeApiError(status, { message: 'Server error' }),
+        normalizeApiError(status, { message: 'Transient error' }),
       ),
       true,
       `expected status ${status} to retry`,
     );
   }
 
+  assert.equal(
+    isRetryableApiError(
+      new ApiError({
+        status: 0,
+        message: 'Request aborted',
+        codes: [],
+        issues: [],
+        aborted: true,
+      }),
+    ),
+    false,
+  );
   assert.equal(isRetryableApiError(new Error('Network')), true);
+});
+
+test('createHttpTransport marks caller abort as non-retryable and fetch throw as retryable status 0', async () => {
+  const provider = new FakeTokenProvider({ accessToken: 'token' });
+  const callerController = new AbortController();
+  const abortTransport = createHttpTransport({
+    baseUrl: 'http://localhost:3000',
+    tokenProvider: provider,
+    fetchImpl: () => Promise.reject(new Error('DOMException: AbortError')),
+  });
+
+  callerController.abort();
+  await assert.rejects(
+    () => abortTransport('/templates', { signal: callerController.signal }),
+    (error: unknown) =>
+      isApiError(error) &&
+      error.status === 0 &&
+      error.aborted === true &&
+      isRetryableApiError(error) === false,
+  );
+
+  const networkTransport = createHttpTransport({
+    baseUrl: 'http://localhost:3000',
+    tokenProvider: provider,
+    fetchImpl: () => Promise.reject(new TypeError('Failed to fetch')),
+  });
+
+  await assert.rejects(
+    () => networkTransport('/templates'),
+    (error: unknown) =>
+      isApiError(error) &&
+      error.status === 0 &&
+      error.aborted === false &&
+      isRetryableApiError(error) === true,
+  );
 });
 
 test('shouldRetryApiRequest respects maxRetries and retryability', () => {
