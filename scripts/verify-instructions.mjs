@@ -343,6 +343,12 @@ export function verifyInstructionsRoot(root) {
   const onDiskPackages = readDirectories(packagesDirectory);
   const onDiskScopedNames = readScopedWorkspaceNames(root);
 
+  if (existsSync(join(root, 'docs', 'superpowers'))) {
+    addError(
+      'docs/superpowers/ is forbidden in this repository. Keep roadmaps in docs/roadmap.md and specs/plans in OpenSpec under openspec/changes/ and openspec/specs/.',
+    );
+  }
+
   if (onDiskPackages.length === 0) {
     addError(
       `${PACKAGES_DIRECTORY}/ has no package directories to compare against.`,

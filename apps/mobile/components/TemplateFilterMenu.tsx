@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronDown, ChevronUp, Filter, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Filter } from 'lucide-react-native';
 import {
   DEFAULT_SYSTEMS,
   SYSTEM_LABELS,
@@ -11,6 +11,7 @@ import {
 import { Button } from '@master-sheet/ui/button';
 import { Tag } from '@master-sheet/ui/tag';
 import { colors } from '@/lib/colors';
+import { BottomSheetModal } from './BottomSheetModal';
 
 export interface TemplateFilterValues {
   system: string;
@@ -152,80 +153,136 @@ export function TemplateFilterMenu({
 
   const toggleDraftTag = (name: string) => {
     setDraftTags((prev) =>
-      prev.includes(name) ? prev.filter((item) => item !== name) : [...prev, name],
+      prev.includes(name)
+        ? prev.filter((item) => item !== name)
+        : [...prev, name],
     );
   };
 
   return (
-    <Modal
+    <BottomSheetModal
       visible={visible}
-      transparent
       animationType="fade"
-      onRequestClose={onClose}
-    >
-      <View className="flex-1 justify-end bg-black/60">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Fechar menu de filtros"
-          testID="filter-menu-backdrop"
-          className="absolute inset-0"
-          onPress={onClose}
-        />
-
-        <View className="bg-bg-panel border-t border-border rounded-t-3xl max-h-[85%]">
-          <View className="flex-row items-center justify-between px-5 py-3.5 border-b border-border">
-            <View className="flex-row items-center gap-2">
-              <Filter size={16} color={colors.gold} />
-              <Text className="font-display font-bold text-base text-text-main uppercase tracking-widest">
-                Filtros
-              </Text>
-            </View>
-            <Pressable
-              onPress={onClose}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Fechar filtros"
-              testID="filter-menu-close"
-              className="min-h-[44px] min-w-[44px] items-center justify-center active:opacity-60"
+      onClose={onClose}
+      backdropTestID="filter-menu-backdrop"
+      backdropAccessibilityLabel="Fechar menu de filtros"
+      closeTestID="filter-menu-close"
+      closeAccessibilityLabel="Fechar filtros"
+      closeButtonClassName="min-h-[44px] min-w-[44px] items-center justify-center active:opacity-60"
+      headerClassName="flex-row items-center justify-between px-5 py-3.5 border-b border-border"
+      headerLeft={
+        <View className="flex-row items-center gap-2">
+          <Filter size={16} color={colors.gold} />
+          <Text className="font-display font-bold text-base text-text-main uppercase tracking-widest">
+            Filtros
+          </Text>
+        </View>
+      }
+      scrollContentContainerStyle={{
+        paddingHorizontal: 20,
+        paddingVertical: 16,
+      }}
+      footer={
+        <SafeAreaView edges={['bottom']}>
+          <View className="border-t border-border px-5 pt-3 pb-4 flex-row gap-3">
+            <Button
+              variant="ghost"
+              className="flex-1 min-h-[44px]"
+              testID="filter-menu-clear"
+              onPress={onClear}
             >
-              <X size={20} color={colors.textMuted} />
-            </Pressable>
-          </View>
-
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 16 }}
-          >
-            <FilterSubmenu
-              title="Sistemas"
-              badge={
-                draftSystem !== ''
-                  ? (SYSTEM_LABELS[draftSystem] ?? draftSystem)
-                  : null
+              Limpar filtros
+            </Button>
+            <Button
+              variant="gold"
+              className="flex-1 min-h-[44px]"
+              testID="filter-menu-apply"
+              onPress={() =>
+                onApply({
+                  system: draftSystem,
+                  tags: draftTags,
+                  tagMode: draftTagMode,
+                })
               }
-              expanded={systemsExpanded}
-              onToggle={() => setSystemsExpanded((prev) => !prev)}
-              testID="submenu-sistemas"
-              className="mb-3"
             >
-              <View className="flex-row flex-wrap gap-2">
-                {SYSTEM_OPTIONS.map((option) => {
-                  const isActive = draftSystem === option.value;
+              Aplicar filtros
+            </Button>
+          </View>
+        </SafeAreaView>
+      }
+    >
+      <FilterSubmenu
+        title="Sistemas"
+        badge={
+          draftSystem !== ''
+            ? (SYSTEM_LABELS[draftSystem] ?? draftSystem)
+            : null
+        }
+        expanded={systemsExpanded}
+        onToggle={() => setSystemsExpanded((prev) => !prev)}
+        testID="submenu-sistemas"
+        className="mb-3"
+      >
+        <View className="flex-row flex-wrap gap-2">
+          {SYSTEM_OPTIONS.map((option) => {
+            const isActive = draftSystem === option.value;
+            return (
+              <Pressable
+                key={option.key}
+                onPress={() => setDraftSystem(option.value)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isActive }}
+                className={`min-h-[36px] px-3 py-1.5 rounded-full border justify-center ${
+                  isActive ? 'bg-gold border-gold' : 'bg-bg-panel border-border'
+                }`}
+              >
+                <Text
+                  className={`text-[11px] font-bold uppercase tracking-wider ${
+                    isActive ? 'text-on-gold' : 'text-text-muted'
+                  }`}
+                >
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </FilterSubmenu>
+
+      <FilterSubmenu
+        title="Tags"
+        badge={draftTags.length > 0 ? String(draftTags.length) : null}
+        expanded={tagsExpanded}
+        onToggle={() => setTagsExpanded((prev) => !prev)}
+        testID="submenu-tags"
+      >
+        {mergedTags.length === 0 ? (
+          <Text className="text-xs text-text-muted font-body">
+            Nenhuma tag disponível no momento.
+          </Text>
+        ) : (
+          <>
+            <View className="flex-row items-center justify-between mb-3">
+              <Text className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+                Combinar:
+              </Text>
+              <View className="flex-row bg-bg-panel border border-border rounded-card p-0.5">
+                {TAG_MODE_OPTIONS.map((option) => {
+                  const active = draftTagMode === option.key;
                   return (
                     <Pressable
                       key={option.key}
-                      onPress={() => setDraftSystem(option.value)}
                       accessibilityRole="button"
-                      accessibilityState={{ selected: isActive }}
-                      className={`min-h-[36px] px-3 py-1.5 rounded-full border justify-center ${
-                        isActive
-                          ? 'bg-gold border-gold'
-                          : 'bg-bg-panel border-border'
+                      accessibilityState={{ selected: active }}
+                      onPress={() => setDraftTagMode(option.key)}
+                      hitSlop={6}
+                      className={`px-3 py-1 rounded-lg ${
+                        active ? 'bg-gold' : ''
                       }`}
                     >
                       <Text
-                        className={`text-[11px] font-bold uppercase tracking-wider ${
-                          isActive ? 'text-on-gold' : 'text-text-muted'
+                        className={`text-[10px] font-bold uppercase tracking-wider ${
+                          active ? 'text-on-gold' : 'text-text-muted'
                         }`}
                       >
                         {option.label}
@@ -234,96 +291,22 @@ export function TemplateFilterMenu({
                   );
                 })}
               </View>
-            </FilterSubmenu>
-
-            <FilterSubmenu
-              title="Tags"
-              badge={draftTags.length > 0 ? String(draftTags.length) : null}
-              expanded={tagsExpanded}
-              onToggle={() => setTagsExpanded((prev) => !prev)}
-              testID="submenu-tags"
-            >
-              {mergedTags.length === 0 ? (
-                <Text className="text-xs text-text-muted font-body">
-                  Nenhuma tag disponível no momento.
-                </Text>
-              ) : (
-                <>
-                  <View className="flex-row items-center justify-between mb-3">
-                    <Text className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                      Combinar:
-                    </Text>
-                    <View className="flex-row bg-bg-panel border border-border rounded-card p-0.5">
-                      {TAG_MODE_OPTIONS.map((option) => {
-                        const active = draftTagMode === option.key;
-                        return (
-                          <Pressable
-                            key={option.key}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: active }}
-                            onPress={() => setDraftTagMode(option.key)}
-                            hitSlop={6}
-                            className={`px-3 py-1 rounded-lg ${
-                              active ? 'bg-gold' : ''
-                            }`}
-                          >
-                            <Text
-                              className={`text-[10px] font-bold uppercase tracking-wider ${
-                                active ? 'text-on-gold' : 'text-text-muted'
-                              }`}
-                            >
-                              {option.label}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-
-                  <View className="flex-row flex-wrap gap-2">
-                    {mergedTags.map((tag) => (
-                      <Tag
-                        key={tag.key}
-                        active={draftTags.includes(tag.name)}
-                        onPress={() => toggleDraftTag(tag.name)}
-                      >
-                        {tag.name}
-                      </Tag>
-                    ))}
-                  </View>
-                </>
-              )}
-            </FilterSubmenu>
-          </ScrollView>
-
-          <SafeAreaView edges={['bottom']}>
-            <View className="border-t border-border px-5 pt-3 pb-4 flex-row gap-3">
-              <Button
-                variant="ghost"
-                className="flex-1 min-h-[44px]"
-                testID="filter-menu-clear"
-                onPress={onClear}
-              >
-                Limpar filtros
-              </Button>
-              <Button
-                variant="gold"
-                className="flex-1 min-h-[44px]"
-                testID="filter-menu-apply"
-                onPress={() =>
-                  onApply({
-                    system: draftSystem,
-                    tags: draftTags,
-                    tagMode: draftTagMode,
-                  })
-                }
-              >
-                Aplicar filtros
-              </Button>
             </View>
-          </SafeAreaView>
-        </View>
-      </View>
-    </Modal>
+
+            <View className="flex-row flex-wrap gap-2">
+              {mergedTags.map((tag) => (
+                <Tag
+                  key={tag.key}
+                  active={draftTags.includes(tag.name)}
+                  onPress={() => toggleDraftTag(tag.name)}
+                >
+                  {tag.name}
+                </Tag>
+              ))}
+            </View>
+          </>
+        )}
+      </FilterSubmenu>
+    </BottomSheetModal>
   );
 }

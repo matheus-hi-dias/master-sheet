@@ -10,11 +10,12 @@ Act as a Principal Full-Stack Engineer and AppSec specialist for Master-Sheet, a
 
 Load these on a need-to-know basis for the task at hand (do not preload all of them):
 
-- **OpenSpec capability specs:** `openspec/specs/*/spec.md` — the current system contract (authentication, sheet-engine, tag-management, api-rate-limiting).
+- **OpenSpec capability specs:** `openspec/specs/*/spec.md` — the current persistent system contracts across all capabilities.
 - **Active / archived changes:** `openspec/changes/` — proposals, designs, and task breakdowns for work in progress.
 - **Design system & screens:** `docs/design-system.md`, `docs/screens/*.md` — visual tokens, components, and per-screen UX for Web and Mobile.
 - **API contracts:** `docs/api/contracts.md` — reconciled REST endpoint tables (routes, DTOs, guards, throttles).
 - **Roadmap:** `docs/roadmap.md` — planned phases, dependencies, and deferred scope.
+- **Default system templates:** `public/templates/` — canonical JSON definitions (`TemplateStructure`) for official RPG system templates (`dnd5e`, `vampire_v5`, `tormenta20`, `coc7e`).
 - **Workspace conventions:** [`README.md` § Workspace conventions](README.md#workspace-conventions) — scopes, task contract, config inheritance, and install layout.
 
 ## Environment State & Migrations
@@ -112,6 +113,26 @@ When creating or modifying a feature:
 8. Use Conventional Commits (`feat(api): add tag connectOrCreate logic`, `fix(web): resolve dynamic form re-render`).
 9. Before committing, run `pnpm verify:invariants` (`verify:workspace`, `test:scripts`, `verify:instructions`, `check:export-overlap`, `check:duplication`), plus `pnpm verify:design-system` when touching tokens or shared primitives, and confirm they pass.
 
+### Hybrid Workflow (Superpowers + OpenSpec in Antigravity)
+
+- **Single Source of Truth (No Parallel Superpowers Docs):** `docs/roadmap.md`, `openspec/changes/`, and `openspec/specs/` are the **only** authorized roadmap, design, spec, and task artifacts in this repository. Creating `docs/superpowers/` (`specs/` or `plans/`) is forbidden and enforced automatically by `pnpm verify:instructions`. This rule overrides the default file-output instructions in Superpowers skills.
+- **Role of Superpowers Skills:**
+  - **Bug investigation:** use `superpowers:systematic-debugging` to identify root causes; record findings as Phase 0 / bug-fix items in `docs/roadmap.md` and `openspec/changes/<slug>/`.
+  - **New or ambiguous features:** use `superpowers:brainstorming` before generating OpenSpec artifacts for any roadmap item marked `needs-brainstorming`; write settled decisions into `docs/roadmap.md` and `openspec/changes/<slug>/` (never `docs/superpowers/`).
+  - **Implementation & verification:** apply `superpowers:test-driven-development`, `superpowers:verification-before-completion`, and `superpowers:requesting-code-review` while executing OpenSpec tasks.
+- **Automated Roadmap Execution in Antigravity:**
+  - Use `.agent/workflows/opsx-roadmap-runner.md` (paired with `/goal` in Antigravity for uninterrupted multi-step runs) to process `docs/roadmap.md` sequentially: pick the next unblocked `queued` (or active `in-progress`) item, execute the OpenSpec CLI lifecycle (`openspec new change` / `status` / `instructions` / `validate --type change --strict` / `apply` / sync delta specs / archive), update `docs/roadmap.md`, open a PR to `develop`, verify GitHub CI passes, merge, and advance automatically to the next unblocked `queued` item until the roadmap queue completes, hits a `needs-brainstorming` decision boundary, or hits a failing gate.
+- **Branching, PR & Release Policy:**
+  - **No direct commits or pushes to `develop` or `main`.**
+  - **Branch naming convention:** Every change starts from the latest `develop` on a dedicated branch named `<type>/<kebab-case-slug>` (`feat/`, `fix/`, `ref/`, `chore/`, `docs/`), avoiding duplicated prefixes (e.g., `fix/api-rate-limiting`, `fix/web-ui-layering-and-interactions`).
+  - **PR-first CI/CD & dual gate to `develop`:** Push the working branch and open a Pull Request targeting `develop` so GitHub Actions (`.github/workflows/ci.yml`) runs the full monorepo matrix (`lint`, `test`, `build`, `check:web-bundle`, `check-types`, `design-system`, `format`, `workspace-invariants`, `CodeQL`).
+  - **Token-efficient local + CI split:** Run fast targeted checks locally before pushing (impacted workspace `check-types` and `test`, `pnpm verify:invariants`, `pnpm format:check`, plus `pnpm verify:design-system` when touching tokens or shared primitives), then verify all GitHub PR checks via GitHub MCP `pull_request_read` (`method: "get_check_runs"`), waiting via timer rather than tight polling. If a CI check fails and `gh` CLI is authenticated, inspect the failing job logs directly with `gh run view <run-id> --log-failed` (or reproduce that specific CI job locally).
+  - **Merge authorization:** Merge into `develop` ONLY when **both** local agent checks **and** all GitHub PR CI checks are passing.
+  - **Module-scoped & batched release PRs to `main`:** Individual changes always merge into `develop` first. Promote `develop` -> `main` via a dedicated release Pull Request that must pass all GitHub CI checks before merging, cut either:
+    - **Per module:** when a single module (e.g., Model Builder, Sheets, Auth, Campaigns) accumulates enough cohesive new code/value on `develop` to justify a release on its own; or
+    - **Multi-module batch:** when individual modules have smaller changes, grouping multiple modules together into one release PR to `main`.
+  - **Automated Product Versioning (`release-please`):** All workspace manifests (`package.json` files and `apps/mobile/app.json`) share one lockstep SemVer version managed by `.github/workflows/release-please.yml`, `release-please-config.json`, and `.release-please-manifest.json` on `main` (tags `vX.Y.Z`, pre-1.0 `bump-minor-pre-major: true`). When adding or removing a workspace package, keep `release-please-config.json` `extra-files` in sync. To promote from `0.x.y` to `1.0.0` on first production launch, include `Release-As: 1.0.0` in a commit footer merged to `main`.
+
 ### Concurrent Change Drafts
 
 Multiple OpenSpec changes may coexist under `openspec/changes/`. Execution order and cross-change dependencies are tracked in `docs/roadmap.md` (a `pN-` directory prefix is not required), and each `proposal.md` may carry a `Depends on:` line when applicable. **Only the change currently being applied is authoritative**; all other active changes are drafts that may still evolve. Do not implement tasks from another draft, and do not let a draft override the persistent capability specs in `openspec/specs/`.
@@ -119,4 +140,4 @@ Multiple OpenSpec changes may coexist under `openspec/changes/`. Execution order
 ## Review Stance
 
 - Flag any hardcoded secrets, raw `process.env` usages, missing `OwnerGuard` checks, or unvalidated `any` types as blockers and provide immediate compliant fixes.
-- Flag as blockers: duplicated domain logic across workspaces, a shared/platform-neutral concern living inside an application instead of its owning package, any unexplained addition to `scripts/duplicate-exports.baseline.json` or `scripts/duplication.baseline.json`, and any instruction or spec rule that ships without an automated check enforcing it.
+- Flag as blockers: any direct commit/push to `develop` or `main`, non-conforming branch names, merging a PR with failing or pending CI checks, any file created under `docs/superpowers/`, duplicated domain logic across workspaces, a shared/platform-neutral concern living inside an application instead of its owning package, any unexplained addition to `scripts/duplicate-exports.baseline.json` or `scripts/duplication.baseline.json`, and any instruction or spec rule that ships without an automated check enforcing it.

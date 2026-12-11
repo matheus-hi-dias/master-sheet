@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -39,12 +40,19 @@ function PickerHarness({
   );
 }
 
+let activeQueryClient: QueryClient | null = null;
+
 function renderPicker(initialTags: string[] = [], onChange = jest.fn()) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+  activeQueryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+        gcTime: 0,
+      },
+    },
   });
   return render(
-    <QueryClientProvider client={client}>
+    <QueryClientProvider client={activeQueryClient}>
       <PickerHarness initialTags={initialTags} onChange={onChange} />
     </QueryClientProvider>,
   );
@@ -57,6 +65,12 @@ describe('TagPickerInput', () => {
       { id: '00000000-0000-4000-8000-000000000001', name: 'dnd5e' },
       { id: '00000000-0000-4000-8000-000000000002', name: 'fantasy' },
     ]);
+  });
+
+  afterEach(() => {
+    cleanup();
+    activeQueryClient?.clear();
+    activeQueryClient = null;
   });
 
   it('fetches template tag suggestions on focus and adds a tapped suggestion', async () => {
@@ -88,6 +102,7 @@ describe('TagPickerInput', () => {
 
     const input = screen.getByDisplayValue('');
     fireEvent(input, 'focus');
+    await waitFor(() => expect(apiClient.tags.list).toHaveBeenCalledTimes(1));
     fireEvent.changeText(input, '  Homebrew ,');
 
     expect(onChange).toHaveBeenLastCalledWith(['dnd5e', 'homebrew']);

@@ -23,7 +23,7 @@ All workspaces are private and use the `@master-sheet/*` scope.
 
 ## Prerequisites
 
-- Node.js ^20.19.0 or >=22.12.0 (Vite 7 requirement; enforced by `engine-strict=true`)
+- Node.js ^22.13.0 or >=24.3.0 (Expo 58 & Vite 7 requirement; enforced by `engine-strict=true`)
 - pnpm 9 (`corepack enable` picks up the version pinned in `package.json`)
 - Docker Desktop or another Docker runtime for the local PostgreSQL container
 

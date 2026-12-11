@@ -17,9 +17,6 @@ export function EmailVerified() {
   const message = query.get('message') || '';
   const [email, setEmail] = useState('');
 
-  // analytics event (placeholder)
-  console.log('analytics:event', 'email_verification.clicked', { status });
-
   const handleLogin = () => navigate('/login');
   const handleResend = async () => {
     if (!email.trim()) {

@@ -1,6 +1,6 @@
 {
   "name": "@master-sheet/design-tokens",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Single source of truth for Master-Sheet visual tokens, themes, fonts and generated platform artifacts.",

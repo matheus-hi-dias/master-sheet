@@ -1,6 +1,7 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -70,6 +71,7 @@ describe('TemplatesScreen filter menu', () => {
   });
 
   afterEach(() => {
+    cleanup();
     activeQueryClient?.clear();
     activeQueryClient = null;
   });
@@ -78,6 +80,7 @@ describe('TemplatesScreen filter menu', () => {
     renderTemplatesScreen();
 
     await waitFor(() => expect(mockTemplatesList).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockTagsList).toHaveBeenCalledTimes(1));
     expect(mockTemplatesList).toHaveBeenLastCalledWith({
       search: undefined,
       system: undefined,
@@ -212,6 +215,7 @@ describe('TemplatesScreen filter menu', () => {
     renderTemplatesScreen();
 
     await waitFor(() => expect(mockTemplatesList).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockTagsList).toHaveBeenCalledTimes(1));
 
     fireEvent.press(screen.getByTestId('open-filters-button'));
     fireEvent.press(await screen.findByTestId('submenu-sistemas'));
