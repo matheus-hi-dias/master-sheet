@@ -1,0 +1,714 @@
+{
+  "system": "coc7e",
+  "version": 1,
+  "tabs": [
+    {
+      "id": "investigador",
+      "label": "Investigador",
+      "icon": "user",
+      "sections": [
+        {
+          "id": "dados_investigador",
+          "title": "Dados do Investigador",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "occupation",
+              "label": "Ocupação",
+              "type": "text",
+              "placeholder": "Ex.: Detetive Particular, Arqueólogo",
+              "maxLength": 120
+            },
+            {
+              "id": "age",
+              "label": "Idade",
+              "type": "number",
+              "min": 15,
+              "max": 120,
+              "step": 1,
+              "defaultValue": 28
+            },
+            {
+              "id": "residence",
+              "label": "Residência",
+              "type": "text",
+              "placeholder": "Ex.: Arkham, MA",
+              "maxLength": 120
+            },
+            {
+              "id": "birthplace",
+              "label": "Naturalidade",
+              "type": "text",
+              "placeholder": "Ex.: Boston",
+              "maxLength": 120
+            },
+            {
+              "id": "era",
+              "label": "Era",
+              "type": "select",
+              "options": [
+                { "label": "Anos 1920 (Clássico)", "value": "1920s" },
+                { "label": "Era Moderna", "value": "modern" },
+                { "label": "Gaslight (Vitoriano)", "value": "gaslight" },
+                { "label": "Pulp Cthulhu", "value": "pulp" }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "caracteristicas_coc",
+          "title": "Características",
+          "columns": 2,
+          "fields": [
+            {
+              "id": "str",
+              "label": "Força (FOR)",
+              "type": "number",
+              "min": 1,
+              "max": 99,
+              "step": 5,
+              "defaultValue": 50
+            },
+            {
+              "id": "str_half",
+              "label": "FOR Bom (Metade)",
+              "type": "formula",
+              "expression": "floor(str / 2)",
+              "dependencies": ["str"]
+            },
+            {
+              "id": "con",
+              "label": "Constituição (CON)",
+              "type": "number",
+              "min": 1,
+              "max": 99,
+              "step": 5,
+              "defaultValue": 50
+            },
+            {
+              "id": "con_half",
+              "label": "CON Bom (Metade)",
+              "type": "formula",
+              "expression": "floor(con / 2)",
+              "dependencies": ["con"]
+            },
+            {
+              "id": "siz",
+              "label": "Tamanho (TAM)",
+              "type": "number",
+              "min": 1,
+              "max": 99,
+              "step": 5,
+              "defaultValue": 55
+            },
+            {
+              "id": "siz_half",
+              "label": "TAM Bom (Metade)",
+              "type": "formula",
+              "expression": "floor(siz / 2)",
+              "dependencies": ["siz"]
+            },
+            {
+              "id": "dex",
+              "label": "Destreza (DES)",
+              "type": "number",
+              "min": 1,
+              "max": 99,
+              "step": 5,
+              "defaultValue": 50
+            },
+            {
+              "id": "dex_half",
+              "label": "DES Bom (Metade)",
+              "type": "formula",
+              "expression": "floor(dex / 2)",
+              "dependencies": ["dex"]
+            },
+            {
+              "id": "app",
+              "label": "Aparência (APA)",
+              "type": "number",
+              "min": 1,
+              "max": 99,
+              "step": 5,
+              "defaultValue": 50
+            },
+            {
+              "id": "app_half",
+              "label": "APA Bom (Metade)",
+              "type": "formula",
+              "expression": "floor(app / 2)",
+              "dependencies": ["app"]
+            },
+            {
+              "id": "int",
+              "label": "Inteligência (INT / Ideia)",
+              "type": "number",
+              "min": 1,
+              "max": 99,
+              "step": 5,
+              "defaultValue": 60
+            },
+            {
+              "id": "int_half",
+              "label": "INT Bom (Metade)",
+              "type": "formula",
+              "expression": "floor(int / 2)",
+              "dependencies": ["int"]
+            },
+            {
+              "id": "pow",
+              "label": "Poder (POD)",
+              "type": "number",
+              "min": 1,
+              "max": 99,
+              "step": 5,
+              "defaultValue": 50
+            },
+            {
+              "id": "pow_half",
+              "label": "POD Bom (Metade)",
+              "type": "formula",
+              "expression": "floor(pow / 2)",
+              "dependencies": ["pow"]
+            },
+            {
+              "id": "edu",
+              "label": "Educação (EDU)",
+              "type": "number",
+              "min": 1,
+              "max": 99,
+              "step": 5,
+              "defaultValue": 60
+            },
+            {
+              "id": "edu_half",
+              "label": "EDU Bom (Metade)",
+              "type": "formula",
+              "expression": "floor(edu / 2)",
+              "dependencies": ["edu"]
+            }
+          ]
+        },
+        {
+          "id": "status_vitais_coc",
+          "title": "Pontos de Vida, Sanidade, Magia & Sorte",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "hp_max",
+              "label": "PV Máximos",
+              "type": "formula",
+              "expression": "floor((con + siz) / 10)",
+              "dependencies": ["con", "siz"]
+            },
+            {
+              "id": "hp_current",
+              "label": "PV Atuais",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 10
+            },
+            {
+              "id": "major_wound",
+              "label": "Ferida Grave",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "san_start",
+              "label": "Sanidade Inicial",
+              "type": "formula",
+              "expression": "pow",
+              "dependencies": ["pow"]
+            },
+            {
+              "id": "san_current",
+              "label": "Sanidade Atual",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 50
+            },
+            {
+              "id": "san_max",
+              "label": "Sanidade Máxima",
+              "type": "formula",
+              "expression": "max(0, 99 - skill_cthulhu_mythos)",
+              "dependencies": ["skill_cthulhu_mythos"]
+            },
+            {
+              "id": "indefinite_insanity",
+              "label": "Insanidade Indefinida",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "mp_max",
+              "label": "Pontos de Magia Máx.",
+              "type": "formula",
+              "expression": "floor(pow / 5)",
+              "dependencies": ["pow"]
+            },
+            {
+              "id": "mp_current",
+              "label": "Pontos de Magia Atuais",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 10
+            },
+            {
+              "id": "luck",
+              "label": "Sorte",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 50
+            },
+            {
+              "id": "move_rate",
+              "label": "Taxa de Movimento (MOV)",
+              "type": "number",
+              "min": 1,
+              "max": 12,
+              "step": 1,
+              "defaultValue": 8
+            },
+            {
+              "id": "damage_bonus",
+              "label": "Bônus de Dano / Corpo",
+              "type": "text",
+              "placeholder": "Ex.: 0 / Corpo 0",
+              "maxLength": 40
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pericias",
+      "label": "Perícias",
+      "icon": "sparkles",
+      "sections": [
+        {
+          "id": "pericias_investigacao_coc",
+          "title": "Investigação & Conhecimento",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "skill_accounting",
+              "label": "Contabilidade (05%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 5
+            },
+            {
+              "id": "skill_anthropology",
+              "label": "Antropologia (01%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 1
+            },
+            {
+              "id": "skill_archaeology",
+              "label": "Arqueologia (01%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 1
+            },
+            {
+              "id": "skill_cthulhu_mythos",
+              "label": "Mitos de Cthulhu (00%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_history",
+              "label": "História (05%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 5
+            },
+            {
+              "id": "skill_law",
+              "label": "Direito (05%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 5
+            },
+            {
+              "id": "skill_library_use",
+              "label": "Usar Bibliotecas (20%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 20
+            },
+            {
+              "id": "skill_medicine",
+              "label": "Medicina (01%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 1
+            },
+            {
+              "id": "skill_natural_world",
+              "label": "Mundo Natural (10%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 10
+            },
+            {
+              "id": "skill_occult",
+              "label": "Ocultismo (05%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 5
+            },
+            {
+              "id": "skill_psychology",
+              "label": "Psicologia (10%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 10
+            },
+            {
+              "id": "skill_spot_hidden",
+              "label": "Encontrar (25%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 25
+            }
+          ]
+        },
+        {
+          "id": "pericias_acao_sociais_coc",
+          "title": "Ação, Combate & Sociais",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "skill_charm",
+              "label": "Charme (15%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 15
+            },
+            {
+              "id": "skill_credit_rating",
+              "label": "Crédito (00%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_dodge",
+              "label": "Esquivar (Metade DES)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 25
+            },
+            {
+              "id": "skill_drive_auto",
+              "label": "Dirigir Automóveis (20%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 20
+            },
+            {
+              "id": "skill_fast_talk",
+              "label": "Lábia (05%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 5
+            },
+            {
+              "id": "skill_brawl",
+              "label": "Lutar — Briga (25%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 25
+            },
+            {
+              "id": "skill_handgun",
+              "label": "Armas de Fogo — Pistolas (20%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 20
+            },
+            {
+              "id": "skill_rifle",
+              "label": "Armas de Fogo — Rifles (25%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 25
+            },
+            {
+              "id": "skill_first_aid",
+              "label": "Primeiros Socorros (30%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 30
+            },
+            {
+              "id": "skill_intimidate",
+              "label": "Intimidação (15%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 15
+            },
+            {
+              "id": "skill_listen",
+              "label": "Escutar (20%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 20
+            },
+            {
+              "id": "skill_persuade",
+              "label": "Persuasão (10%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 10
+            },
+            {
+              "id": "skill_stealth",
+              "label": "Furtividade (20%)",
+              "type": "number",
+              "min": 0,
+              "max": 99,
+              "step": 1,
+              "defaultValue": 20
+            }
+          ]
+        },
+        {
+          "id": "pericias_customizadas_coc",
+          "title": "Idiomas, Ciências, Ofícios & Outras Perícias",
+          "columns": 1,
+          "fields": [
+            {
+              "id": "custom_skills",
+              "label": "Especializações e Idiomas",
+              "type": "repeater",
+              "itemSchema": [
+                {
+                  "id": "cs_name",
+                  "label": "Perícia",
+                  "type": "text",
+                  "placeholder": "Ex.: Latim, Química, Fotografia"
+                },
+                {
+                  "id": "cs_value",
+                  "label": "Regular (%)",
+                  "type": "number",
+                  "min": 0,
+                  "max": 99,
+                  "step": 1,
+                  "defaultValue": 1
+                },
+                {
+                  "id": "cs_hard",
+                  "label": "Bom (Metade)",
+                  "type": "formula",
+                  "expression": "floor(cs_value / 2)",
+                  "dependencies": ["cs_value"]
+                },
+                {
+                  "id": "cs_extreme",
+                  "label": "Extremo (1/5)",
+                  "type": "formula",
+                  "expression": "floor(cs_value / 5)",
+                  "dependencies": ["cs_value"]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "combate_equip",
+      "label": "Armas & Equipamento",
+      "icon": "swords",
+      "sections": [
+        {
+          "id": "armas_coc",
+          "title": "Armas",
+          "columns": 1,
+          "fields": [
+            {
+              "id": "weapons",
+              "label": "Armas de Combate",
+              "type": "repeater",
+              "itemSchema": [
+                {
+                  "id": "wp_name",
+                  "label": "Arma",
+                  "type": "text",
+                  "placeholder": "Ex.: Revólver .38"
+                },
+                {
+                  "id": "wp_skill",
+                  "label": "Perícia (%)",
+                  "type": "number",
+                  "min": 0,
+                  "max": 99,
+                  "step": 1,
+                  "defaultValue": 20
+                },
+                {
+                  "id": "wp_damage",
+                  "label": "Dano",
+                  "type": "text",
+                  "placeholder": "Ex.: 1d10"
+                },
+                {
+                  "id": "wp_range",
+                  "label": "Alcance / Ataques / Munição",
+                  "type": "text",
+                  "placeholder": "Ex.: 15m · 1(3) · 6 balas"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "financas_equip_coc",
+          "title": "Finanças & Equipamentos",
+          "columns": 2,
+          "fields": [
+            {
+              "id": "spending_level",
+              "label": "Nível de Gastos",
+              "type": "text",
+              "placeholder": "Ex.: US$ 10/dia",
+              "maxLength": 80
+            },
+            {
+              "id": "cash",
+              "label": "Dinheiro & Bens",
+              "type": "text",
+              "placeholder": "Ex.: US$ 120 em espécie",
+              "maxLength": 160
+            },
+            {
+              "id": "gear",
+              "label": "Equipamentos",
+              "type": "repeater",
+              "itemSchema": [
+                {
+                  "id": "gear_name",
+                  "label": "Item",
+                  "type": "text",
+                  "placeholder": "Ex.: Lanterna, Diário de Campo"
+                },
+                {
+                  "id": "gear_notes",
+                  "label": "Observações",
+                  "type": "text",
+                  "placeholder": "Detalhes ou quantidade"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "historia",
+      "label": "História & Mitos",
+      "icon": "book",
+      "sections": [
+        {
+          "id": "antecedentes_coc",
+          "title": "Antecedentes, Fobias & Tomos",
+          "columns": 1,
+          "fields": [
+            {
+              "id": "personal_description",
+              "label": "Descrição Pessoal & Traços",
+              "type": "textarea",
+              "placeholder": "Aparência, ideologias, pessoas importantes e locais significativos...",
+              "maxLength": 2000
+            },
+            {
+              "id": "phobias_manias",
+              "label": "Fobias & Manias",
+              "type": "textarea",
+              "placeholder": "Traumas acumulados e efeitos de insanidade...",
+              "maxLength": 1500
+            },
+            {
+              "id": "arcane_tomes_spells",
+              "label": "Tomos Arcanos, Feitiços & Artefatos",
+              "type": "textarea",
+              "placeholder": "Livros proibidos lidos e feitiços conhecidos...",
+              "maxLength": 2000
+            },
+            {
+              "id": "mythos_encounters",
+              "label": "Encontros com Entidades Estranhas",
+              "type": "textarea",
+              "placeholder": "Registro das ameaças dos Mitos encontradas...",
+              "maxLength": 2000
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

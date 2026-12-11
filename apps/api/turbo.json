@@ -6,10 +6,10 @@
       "dependsOn": ["db:generate", "^build"]
     },
     "check-types": {
-      "dependsOn": ["db:generate", "^check-types"]
+      "dependsOn": ["db:generate", "^build", "^check-types"]
     },
     "lint": {
-      "dependsOn": ["db:generate", "^lint"]
+      "dependsOn": ["db:generate", "^build", "^lint"]
     },
     "test": {
       "dependsOn": ["db:generate", "^build"]

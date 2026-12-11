@@ -125,6 +125,9 @@ AUTH_DEBUG_TOKENS=true
 ### 3️⃣ Run
 
 ```bash
+# Seed official system templates (dnd5e, vampire_v5, tormenta20, coc7e) idempotently
+pnpm --filter @master-sheet/api db:seed
+
 # Development (auto-reload)
 pnpm run start:dev
 

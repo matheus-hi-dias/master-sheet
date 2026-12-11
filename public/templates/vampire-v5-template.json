@@ -1,0 +1,653 @@
+{
+  "system": "vampire_v5",
+  "version": 1,
+  "tabs": [
+    {
+      "id": "principal",
+      "label": "Principal",
+      "icon": "user",
+      "sections": [
+        {
+          "id": "identidade_v5",
+          "title": "Identidade do Membro",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "concept",
+              "label": "Conceito",
+              "type": "text",
+              "placeholder": "Ex.: Jornalista investigativo",
+              "maxLength": 120
+            },
+            {
+              "id": "clan",
+              "label": "Clã",
+              "type": "select",
+              "options": [
+                { "label": "Brujah", "value": "brujah" },
+                { "label": "Gangrel", "value": "gangrel" },
+                { "label": "Malkavian", "value": "malkavian" },
+                { "label": "Nosferatu", "value": "nosferatu" },
+                { "label": "Toreador", "value": "toreador" },
+                { "label": "Tremere", "value": "tremere" },
+                { "label": "Ventrue", "value": "ventrue" },
+                { "label": "Lasombra", "value": "lasombra" },
+                { "label": "Banu Haqim", "value": "banu_haqim" },
+                { "label": "Ministério", "value": "ministry" },
+                { "label": "Hecata", "value": "hecata" },
+                { "label": "Ravnos", "value": "ravnos" },
+                { "label": "Salubri", "value": "salubri" },
+                { "label": "Tzimisce", "value": "tzimisce" },
+                { "label": "Caitiff", "value": "caitiff" },
+                { "label": "Sangue-Fraco", "value": "thin_blood" }
+              ]
+            },
+            {
+              "id": "predator_type",
+              "label": "Tipo de Predador",
+              "type": "select",
+              "options": [
+                { "label": "Beco (Alleycat)", "value": "alleycat" },
+                { "label": "Bagger", "value": "bagger" },
+                { "label": "Sanguessuga de Sangue", "value": "blood_leech" },
+                { "label": "Cleaver", "value": "cleaver" },
+                { "label": "Consensualista", "value": "consensualist" },
+                { "label": "Fazendeiro", "value": "farmer" },
+                { "label": "Osiris", "value": "osiris" },
+                { "label": "Sandman", "value": "sandman" },
+                { "label": "Sereia (Siren)", "value": "siren" }
+              ]
+            },
+            {
+              "id": "sire",
+              "label": "Senhor (Sire)",
+              "type": "text",
+              "placeholder": "Quem o Abraçou",
+              "maxLength": 120
+            },
+            {
+              "id": "generation",
+              "label": "Geração",
+              "type": "number",
+              "min": 4,
+              "max": 16,
+              "step": 1,
+              "defaultValue": 13
+            },
+            {
+              "id": "ambition",
+              "label": "Ambição",
+              "type": "text",
+              "placeholder": "Objetivo de longo prazo",
+              "maxLength": 200
+            },
+            {
+              "id": "desire",
+              "label": "Desejo",
+              "type": "text",
+              "placeholder": "Desejo imediato da crônica",
+              "maxLength": 200
+            }
+          ]
+        },
+        {
+          "id": "atributos_v5",
+          "title": "Atributos",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "attr_strength",
+              "label": "Força",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 2
+            },
+            {
+              "id": "attr_charisma",
+              "label": "Carisma",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 2
+            },
+            {
+              "id": "attr_intelligence",
+              "label": "Inteligência",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 2
+            },
+            {
+              "id": "attr_dexterity",
+              "label": "Destreza",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 2
+            },
+            {
+              "id": "attr_manipulation",
+              "label": "Manipulação",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 2
+            },
+            {
+              "id": "attr_wits",
+              "label": "Raciocínio",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 2
+            },
+            {
+              "id": "attr_stamina",
+              "label": "Vigor",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 2
+            },
+            {
+              "id": "attr_composure",
+              "label": "Compostura",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 2
+            },
+            {
+              "id": "attr_resolve",
+              "label": "Determinação",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 2
+            }
+          ]
+        },
+        {
+          "id": "status_v5",
+          "title": "Vitalidade, Força de Vontade & Sangue",
+          "columns": 2,
+          "fields": [
+            {
+              "id": "health_max",
+              "label": "Vitalidade Máxima",
+              "type": "formula",
+              "expression": "attr_stamina + 3",
+              "dependencies": ["attr_stamina"]
+            },
+            {
+              "id": "health_superficial",
+              "label": "Dano Superficial (Vitalidade)",
+              "type": "dots",
+              "maxDots": 15,
+              "defaultValue": 0
+            },
+            {
+              "id": "health_aggravated",
+              "label": "Dano Agravado (Vitalidade)",
+              "type": "dots",
+              "maxDots": 15,
+              "defaultValue": 0
+            },
+            {
+              "id": "willpower_max",
+              "label": "Força de Vontade Máxima",
+              "type": "formula",
+              "expression": "attr_composure + attr_resolve",
+              "dependencies": ["attr_composure", "attr_resolve"]
+            },
+            {
+              "id": "willpower_superficial",
+              "label": "Dano Superficial (Vontade)",
+              "type": "dots",
+              "maxDots": 10,
+              "defaultValue": 0
+            },
+            {
+              "id": "willpower_aggravated",
+              "label": "Dano Agravado (Vontade)",
+              "type": "dots",
+              "maxDots": 10,
+              "defaultValue": 0
+            },
+            {
+              "id": "hunger",
+              "label": "Fome",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 1
+            },
+            {
+              "id": "humanity",
+              "label": "Humanidade",
+              "type": "dots",
+              "maxDots": 10,
+              "defaultValue": 7
+            },
+            {
+              "id": "stains",
+              "label": "Máculas",
+              "type": "dots",
+              "maxDots": 10,
+              "defaultValue": 0
+            },
+            {
+              "id": "blood_potency",
+              "label": "Potência do Sangue",
+              "type": "dots",
+              "maxDots": 10,
+              "defaultValue": 1
+            },
+            {
+              "id": "resonance",
+              "label": "Ressonância / Temperamento",
+              "type": "text",
+              "placeholder": "Ex.: Colérica, Melancólica, Fleumática, Sanguínea",
+              "maxLength": 120
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "habilidades",
+      "label": "Habilidades",
+      "icon": "sparkles",
+      "sections": [
+        {
+          "id": "habilidades_fisicas",
+          "title": "Físicas",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "skill_athletics",
+              "label": "Atletismo",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_brawl",
+              "label": "Briga",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_craft",
+              "label": "Ofícios",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_drive",
+              "label": "Condução",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_firearms",
+              "label": "Armas de Fogo",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_larceny",
+              "label": "Ladroagem",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_melee",
+              "label": "Armas Brancas",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_stealth",
+              "label": "Furtividade",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_survival",
+              "label": "Sobrevivência",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            }
+          ]
+        },
+        {
+          "id": "habilidades_sociais",
+          "title": "Sociais",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "skill_animal_ken",
+              "label": "Empatia com Animais",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_etiquette",
+              "label": "Etiqueta",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_insight",
+              "label": "Intuição",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_intimidation",
+              "label": "Intimidação",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_leadership",
+              "label": "Liderança",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_performance",
+              "label": "Performance",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_persuasion",
+              "label": "Persuasão",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_streetwise",
+              "label": "Manha",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_subterfuge",
+              "label": "Subterfúgio",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            }
+          ]
+        },
+        {
+          "id": "habilidades_mentais",
+          "title": "Mentais",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "skill_academics",
+              "label": "Erudição",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_awareness",
+              "label": "Prontidão",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_finance",
+              "label": "Finanças",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_investigation",
+              "label": "Investigação",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_medicine",
+              "label": "Medicina",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_occult",
+              "label": "Ocultismo",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_politics",
+              "label": "Política",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_science",
+              "label": "Ciência",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_technology",
+              "label": "Tecnologia",
+              "type": "dots",
+              "maxDots": 5,
+              "defaultValue": 0
+            }
+          ]
+        },
+        {
+          "id": "especializacoes",
+          "title": "Especializações",
+          "columns": 1,
+          "fields": [
+            {
+              "id": "specialties",
+              "label": "Especializações em Habilidades",
+              "type": "repeater",
+              "itemSchema": [
+                {
+                  "id": "spec_skill",
+                  "label": "Habilidade",
+                  "type": "text",
+                  "placeholder": "Ex.: Investigação, Armas de Fogo"
+                },
+                {
+                  "id": "spec_focus",
+                  "label": "Especialidade",
+                  "type": "text",
+                  "placeholder": "Ex.: Forense, Pistolas"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "disciplinas",
+      "label": "Disciplinas & Vantagens",
+      "icon": "wand",
+      "sections": [
+        {
+          "id": "disciplinas_lista",
+          "title": "Disciplinas",
+          "columns": 1,
+          "fields": [
+            {
+              "id": "disciplines",
+              "label": "Disciplinas do Sangue",
+              "type": "repeater",
+              "itemSchema": [
+                {
+                  "id": "disc_name",
+                  "label": "Disciplina",
+                  "type": "text",
+                  "placeholder": "Ex.: Auspícios, Dominação, Potência"
+                },
+                {
+                  "id": "disc_level",
+                  "label": "Nível",
+                  "type": "dots",
+                  "maxDots": 5,
+                  "defaultValue": 1
+                },
+                {
+                  "id": "disc_powers",
+                  "label": "Poderes Escolhidos",
+                  "type": "textarea",
+                  "placeholder": "Liste os poderes, custo em Rouse Check e efeitos...",
+                  "maxLength": 1000
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "vantagens_lista",
+          "title": "Vantagens, Loresheets & Defeitos",
+          "columns": 1,
+          "fields": [
+            {
+              "id": "advantages",
+              "label": "Vantagens e Defeitos",
+              "type": "repeater",
+              "itemSchema": [
+                {
+                  "id": "adv_kind",
+                  "label": "Tipo",
+                  "type": "select",
+                  "options": [
+                    { "label": "Qualidade", "value": "merit" },
+                    { "label": "Antecedente", "value": "background" },
+                    { "label": "Loresheet", "value": "loresheet" },
+                    { "label": "Defeito", "value": "flaw" }
+                  ]
+                },
+                {
+                  "id": "adv_name",
+                  "label": "Nome",
+                  "type": "text",
+                  "placeholder": "Ex.: Refúgio, Aliados, Máscara, Caçado"
+                },
+                {
+                  "id": "adv_dots",
+                  "label": "Pontos",
+                  "type": "dots",
+                  "maxDots": 5,
+                  "defaultValue": 1
+                },
+                {
+                  "id": "adv_notes",
+                  "label": "Detalhes",
+                  "type": "textarea",
+                  "placeholder": "Descrição mecânica e narrativa...",
+                  "maxLength": 800
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cronica",
+      "label": "Crônica",
+      "icon": "book",
+      "sections": [
+        {
+          "id": "pilares_principios",
+          "title": "Princípios, Convicções & Pilares",
+          "columns": 1,
+          "fields": [
+            {
+              "id": "tenets",
+              "label": "Princípios da Crônica",
+              "type": "textarea",
+              "placeholder": "Princípios acordados na mesa...",
+              "maxLength": 1500
+            },
+            {
+              "id": "convictions_touchstones",
+              "label": "Convicções & Pilares",
+              "type": "textarea",
+              "placeholder": "Liste cada convicção e o humano pilar vinculado...",
+              "maxLength": 2000
+            },
+            {
+              "id": "clan_bane",
+              "label": "Perdição de Clã (Bane)",
+              "type": "textarea",
+              "placeholder": "Descrição da perdição e severidade...",
+              "maxLength": 1200
+            }
+          ]
+        },
+        {
+          "id": "experiencia_v5",
+          "title": "Experiência & História",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "xp_total",
+              "label": "XP Total",
+              "type": "number",
+              "min": 0,
+              "max": 9999,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "xp_spent",
+              "label": "XP Gasto",
+              "type": "number",
+              "min": 0,
+              "max": 9999,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "xp_available",
+              "label": "XP Disponível",
+              "type": "formula",
+              "expression": "max(0, xp_total - xp_spent)",
+              "dependencies": ["xp_total", "xp_spent"]
+            },
+            {
+              "id": "backstory",
+              "label": "Biografia & Anotações",
+              "type": "textarea",
+              "placeholder": "Histórico mortal, Abraço, coterie e notas de sessão...",
+              "maxLength": 4000
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

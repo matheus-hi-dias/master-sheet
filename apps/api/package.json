@@ -9,6 +9,7 @@
     "build": "nest build",
     "check-types": "tsc -p tsconfig.json --noEmit",
     "db:generate": "prisma generate",
+    "db:seed": "prisma db seed",
     "postinstall": "prisma generate",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
