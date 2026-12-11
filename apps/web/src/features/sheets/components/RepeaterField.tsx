@@ -12,15 +12,13 @@ import {
   updateRepeaterItem,
 } from '@master-sheet/contracts';
 import { DotTracker } from '@master-sheet/ui/dot-tracker';
+import { SelectOptions, sheetInputClass } from './SelectOptions';
 
 interface RepeaterFieldProps {
   field: RepeaterFieldDefinition;
   items: Record<string, unknown>[];
   onChange: (items: Record<string, unknown>[]) => void;
 }
-
-const inputClass =
-  'w-full bg-bg-panel border border-border rounded-card py-[10px] px-3 text-text-main font-body text-[13px] outline-none transition-all duration-200 placeholder:text-text-muted focus:border-gold focus:shadow-[0_0_0_3px_rgba(212,175,55,0.12)]';
 
 function evaluateInItem(
   expression: string,
@@ -91,7 +89,7 @@ function RepeaterNumberInput({
           onChange(parsed);
         }
       }}
-      className={inputClass}
+      className={sheetInputClass}
     />
   );
 }
@@ -124,7 +122,7 @@ function ItemFieldInput({
           placeholder={field.placeholder}
           value={(item[field.id] as string | undefined) ?? ''}
           onChange={(e) => onChange(e.target.value)}
-          className={inputClass}
+          className={sheetInputClass}
         />
       );
     case 'textarea':
@@ -135,7 +133,7 @@ function ItemFieldInput({
           placeholder={field.placeholder}
           value={(item[field.id] as string | undefined) ?? ''}
           onChange={(e) => onChange(e.target.value)}
-          className={cn(inputClass, 'resize-y')}
+          className={cn(sheetInputClass, 'resize-y')}
         />
       );
     case 'dots':
@@ -151,13 +149,9 @@ function ItemFieldInput({
         <select
           value={(item[field.id] as string | undefined) ?? ''}
           onChange={(e) => onChange(e.target.value)}
-          className={cn(inputClass, 'cursor-pointer')}
+          className={cn(sheetInputClass, 'cursor-pointer')}
         >
-          {(field.options ?? []).map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+          <SelectOptions options={field.options ?? []} />
         </select>
       );
     case 'checkbox':
