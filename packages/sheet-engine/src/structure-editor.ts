@@ -4,6 +4,7 @@ import {
   NUMERIC_FIELD_TYPES,
   collectFields,
   collectFieldsFromList,
+  collectTopLevelFields,
   type FieldDefinition,
   type FieldType,
   type SectionDefinition,
@@ -289,14 +290,6 @@ export function moveField(
     ...section,
     fields: moveItemById(section.fields, fieldId, direction),
   }));
-}
-
-function collectTopLevelFields(
-  structure: TemplateStructure,
-): FieldDefinition[] {
-  return structure.tabs.flatMap((tab) =>
-    tab.sections.flatMap((section) => section.fields),
-  );
 }
 
 export function collectAllIds(structure: TemplateStructure): string[] {

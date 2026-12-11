@@ -35,6 +35,7 @@ export const SYSTEM_LABELS: Record<string, string> = {
 export const MAX_FORMULA_LENGTH = 500;
 export const MAX_NESTING_DEPTH = 50;
 export const MAX_REPEATER_DEPTH = 6;
+export const MAX_DOTS = 100;
 
 export const selectOptionSchema = z
   .strictObject({
@@ -73,8 +74,8 @@ export type TextFieldDefinition = z.infer<typeof textFieldSchema>;
 export const dotsFieldSchema = z.strictObject({
   ...fieldBase,
   type: z.literal('dots'),
-  maxDots: z.number().finite(),
-  defaultValue: z.number().finite().optional(),
+  maxDots: z.number().int().min(1).max(MAX_DOTS),
+  defaultValue: z.number().int().min(0).max(MAX_DOTS).optional(),
 });
 
 export type DotsFieldDefinition = z.infer<typeof dotsFieldSchema>;
@@ -82,7 +83,7 @@ export type DotsFieldDefinition = z.infer<typeof dotsFieldSchema>;
 export const selectFieldSchema = z.strictObject({
   ...fieldBase,
   type: z.literal('select'),
-  options: z.array(selectOptionSchema).max(1000),
+  options: z.array(selectOptionSchema).min(1).max(1000),
 });
 
 export type SelectFieldDefinition = z.infer<typeof selectFieldSchema>;
@@ -123,7 +124,10 @@ export type FieldDefinition =
 const repeaterFieldSchema = z.strictObject({
   ...fieldBase,
   type: z.literal('repeater'),
-  itemSchema: z.array(z.lazy(() => fieldDefinitionSchema)).max(50),
+  itemSchema: z
+    .array(z.lazy(() => fieldDefinitionSchema))
+    .min(1)
+    .max(50),
 });
 
 export const fieldDefinitionSchema: z.ZodType<FieldDefinition> = z.lazy(() =>
@@ -190,7 +194,9 @@ export function collectFieldsFromList(
   return collected;
 }
 
-export function collectFields(structure: TemplateStructure): FieldDefinition[] {
+export function collectTopLevelFields(
+  structure: TemplateStructure,
+): FieldDefinition[] {
   const topLevel: FieldDefinition[] = [];
 
   for (const tab of structure.tabs) {
@@ -199,5 +205,9 @@ export function collectFields(structure: TemplateStructure): FieldDefinition[] {
     }
   }
 
-  return collectFieldsFromList(topLevel);
+  return topLevel;
+}
+
+export function collectFields(structure: TemplateStructure): FieldDefinition[] {
+  return collectFieldsFromList(collectTopLevelFields(structure));
 }

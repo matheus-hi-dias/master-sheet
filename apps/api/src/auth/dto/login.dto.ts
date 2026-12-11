@@ -1,7 +1,19 @@
-import { PickType } from '@nestjs/swagger';
-import { RegisterDto } from './register.dto';
+import { IsEmail, IsNotEmpty, IsString } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
 
-export class LoginDto extends PickType(RegisterDto, [
-  'email',
-  'password',
-] as const) {}
+export class LoginDto {
+  @ApiProperty({
+    description: 'Endereço de email',
+    example: 'user@example.com',
+  })
+  @IsEmail()
+  email!: string;
+
+  @ApiProperty({
+    description: 'Senha de acesso',
+    example: 'Password123!',
+  })
+  @IsString()
+  @IsNotEmpty()
+  password!: string;
+}

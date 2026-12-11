@@ -1,10 +1,12 @@
 import {
+  BadRequestException,
   CanActivate,
   ExecutionContext,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import type { Request } from 'express';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { ActiveUser } from '../../auth/types/auth.types';
@@ -47,6 +49,10 @@ export class SheetOwnerGuard implements CanActivate {
 
     if (!user || !sheetId) {
       return false;
+    }
+
+    if (!isUUID(sheetId)) {
+      throw new BadRequestException('Validation failed (uuid is expected)');
     }
 
     const sheet = await this.prisma.sheet.findUnique({

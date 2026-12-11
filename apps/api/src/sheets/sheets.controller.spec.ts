@@ -35,10 +35,10 @@ describe('SheetsController', () => {
     });
 
     const req = { sheet: { id: 'sheet-1' } } as unknown as SheetRequest;
-    expect(controller.findOne(req)).toEqual({ id: 'sheet-1' });
+    expect(controller.findOne('sheet-1', req)).toEqual({ id: 'sheet-1' });
     expect(service.findOne).toHaveBeenCalledWith(req.sheet);
 
-    await controller.update(req, { data: { hp: 30 } });
+    await controller.update('sheet-1', req, { data: { hp: 30 } });
     expect(service.update).toHaveBeenCalledWith(req.sheet, {
       data: { hp: 30 },
     });

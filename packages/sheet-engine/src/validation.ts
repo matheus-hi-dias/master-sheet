@@ -2,6 +2,7 @@ import {
   MAX_REPEATER_DEPTH,
   NUMERIC_FIELD_TYPES,
   collectFields,
+  collectTopLevelFields,
   issue,
   templateStructureSchema,
   type FieldDefinition,
@@ -297,12 +298,16 @@ function validateFieldValue(
     }
 
     case 'dots': {
-      if (typeof value !== 'number' || !Number.isFinite(value)) {
+      if (
+        typeof value !== 'number' ||
+        !Number.isFinite(value) ||
+        !Number.isInteger(value)
+      ) {
         return [
           issue(
             'SHEET_FIELD_TYPE_MISMATCH',
             path,
-            `Field "${field.id}" expects a number of dots`,
+            `Field "${field.id}" expects an integer number of dots`,
           ),
         ];
       }
@@ -470,9 +475,7 @@ export function validateSheetData(
     };
   }
 
-  const fields = structure.tabs.flatMap((tab) =>
-    tab.sections.flatMap((section) => section.fields),
-  );
+  const fields = collectTopLevelFields(structure);
   const issues: ValidationIssue[] = [];
 
   validateFields(fields, input, [], issues);

@@ -8,7 +8,7 @@ Defines the standardized JSON template DSL, its server-side validation rules, an
 
 ### Requirement: Standardized Template DSL Schema
 
-The system SHALL enforce a structured JSON DSL for all template structures, consisting of top-level system metadata, version, and an array of tabs containing sections with configurable grid columns and typed field definitions.
+The system SHALL enforce a structured JSON DSL for all template structures, consisting of top-level system metadata, version, and an array of tabs containing sections with configurable grid columns and typed field definitions. `dots` fields SHALL require an integer `maxDots` between `1` and `MAX_DOTS` (`100`) and optional integer `defaultValue` between `0` and `100`, `select` fields SHALL require at least one option, `repeater` fields SHALL require at least one child field in `itemSchema`, `defaultFieldValue` SHALL clamp numeric and dot defaults cleanly within field bounds (`min`/`max`, `[0, maxDots]`), and `validateSheetData` SHALL reject non-integer `dots` values.
 
 #### Scenario: Valid Template Structure Submission
 
@@ -17,12 +17,12 @@ The system SHALL enforce a structured JSON DSL for all template structures, cons
 
 #### Scenario: Invalid Field Type Submission
 
-- **WHEN** a user submits a template structure containing an unknown field type (e.g. `unsupported_type`)
-- **THEN** the API rejects the request with HTTP 400 Bad Request detailing the schema validation error
+- **WHEN** a user submits a template structure containing an unknown field type (e.g. `unsupported_type`) or invalid field bounds (`maxDots: 0`, `maxDots: 2.5`, `maxDots: 101`, `options: []`, `itemSchema: []`)
+- **THEN** schema validation rejects the request with structured validation issues
 
 ### Requirement: Safe Mathematical Formula Evaluation
 
-The system SHALL support formula fields that derive values dynamically from other numeric fields using sandboxed arithmetic and standard math functions (`floor`, `ceil`, `round`, `abs`, `min`, `max`), preventing arbitrary code execution. Formula parsing, dependency resolution, cycle detection, and evaluation SHALL be provided by a single shared workspace package consumed by the API and both frontends; no application SHALL maintain an independent formula implementation.
+The system SHALL support formula fields that derive values dynamically from other numeric fields using sandboxed arithmetic and standard math functions (`floor`, `ceil`, `round`, `abs`, `min`, `max`) with strict arity enforcement (`1` argument for unary math functions; `2`–`64` arguments for `min`/`max`), preventing arbitrary code execution. `computeStructureFormulas`, `collectRollableAttributes`, and `structureDefaultValues` SHALL inspect top-level section fields only (`collectTopLevelFields`), while `stripFormulaKeys` SHALL recursively strip computed formula keys from both top-level data and repeater item rows. Formula parsing, dependency resolution, cycle detection, and evaluation SHALL be provided by `@master-sheet/sheet-engine` consumed by the API and both frontends; no application SHALL maintain an independent formula implementation.
 
 #### Scenario: Formula Recalculation on Dependency Change
 
@@ -43,6 +43,11 @@ The system SHALL support formula fields that derive values dynamically from othe
 
 - **WHEN** the workspace is inspected for formula evaluation code
 - **THEN** exactly one implementation exists in the shared engine package and applications only call it
+
+#### Scenario: Invalid Function Arity and Repeater Isolation
+
+- **WHEN** a formula calls `floor()` or `min(1)`, or when a template contains repeater sub-fields alongside top-level fields
+- **THEN** parsing rejects invalid arities with `FORMULA_SYNTAX`, top-level `computeStructureFormulas`/`collectRollableAttributes` exclude repeater sub-fields, and `stripFormulaKeys` removes formula keys inside repeater rows without corrupting unrelated top-level keys
 
 ### Requirement: Readable, Stable Field Identifiers
 

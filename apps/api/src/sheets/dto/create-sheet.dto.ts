@@ -1,15 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
-  IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
   IsUUID,
   MaxLength,
 } from 'class-validator';
+import { IsTrimmedName } from '../../common/dto/trimmed-name.decorator';
 
 export class CreateSheetDto {
   @ApiProperty({ format: 'uuid' })
@@ -17,12 +16,7 @@ export class CreateSheetDto {
   templateId!: string;
 
   @ApiProperty({ example: 'Aragorn', maxLength: 120 })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(120)
+  @IsTrimmedName(120)
   character!: string;
 
   @ApiPropertyOptional({ type: 'object', additionalProperties: true })

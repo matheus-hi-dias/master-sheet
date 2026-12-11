@@ -316,4 +316,42 @@ describe('SheetsService', () => {
     expect(updated.tags).toEqual([{ id: 't2', name: 'active' }]);
     expect(prisma.tag.deleteMany).toHaveBeenCalledTimes(1);
   });
+
+  it('sweeps orphaned tags using the transaction client inside $transaction during tag updates', async () => {
+    const existing: SheetWithTemplate = {
+      id: 'sheet-1',
+      character: 'Aragorn',
+      data: { str: 16 },
+      userId: 'user-1',
+      templateId: 'tpl-1',
+      createdAt: now,
+      updatedAt: now,
+      tags: [{ id: 't1', name: 'old' }],
+      template: {
+        id: 'tpl-1',
+        name: 'D&D 5e',
+        system: 'dnd5e',
+        version: 1,
+        structure,
+      },
+    };
+    const txTagDeleteMany = jest.fn().mockResolvedValue({ count: 1 });
+    const txSheetUpdate = jest.fn().mockResolvedValue({
+      ...existing,
+      tags: [{ id: 't2', name: 'active' }],
+    });
+    prisma.$transaction.mockImplementationOnce(
+      (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          sheet: { update: txSheetUpdate },
+          tag: { deleteMany: txTagDeleteMany },
+          $queryRaw: prisma.$queryRaw,
+        }),
+    );
+
+    await service.update(existing, { tags: ['active'] });
+
+    expect(txTagDeleteMany).toHaveBeenCalledTimes(1);
+    expect(prisma.tag.deleteMany).not.toHaveBeenCalled();
+  });
 });

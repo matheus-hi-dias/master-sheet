@@ -29,16 +29,24 @@ type RequestMeta = {
   userAgent?: string | string[];
 };
 
+type CookieBaseOptions = {
+  httpOnly: boolean;
+  secure: boolean;
+  sameSite: 'lax' | 'strict' | 'none';
+  path: string;
+};
+
 type CookieSession = {
   name: string;
   value: string;
-  options: {
-    httpOnly: boolean;
-    secure: boolean;
-    sameSite: 'lax' | 'strict' | 'none';
-    path: string;
+  options: CookieBaseOptions & {
     maxAge: number;
   };
+};
+
+type ClearCookieInstruction = {
+  name: string;
+  options: CookieBaseOptions;
 };
 
 type SessionArtifacts = AuthSession & {
@@ -58,6 +66,8 @@ type ServiceResult = {
   payload: PublicAuthPayload;
   refreshTokenCookie?: CookieSession;
 };
+
+type PrismaRefreshDb = Pick<PrismaService, 'refreshToken'>;
 
 @Injectable()
 export class AuthService {
@@ -108,7 +118,20 @@ export class AuthService {
       return null;
     }
 
-    return decodeURIComponent(cookie.slice(cookieName.length + 1));
+    try {
+      return decodeURIComponent(cookie.slice(cookieName.length + 1));
+    } catch {
+      return null;
+    }
+  }
+
+  private buildCookieBaseOptions(): CookieBaseOptions {
+    return {
+      httpOnly: true,
+      secure: this.config.get<string>('NODE_ENV') === 'production',
+      sameSite: 'lax',
+      path: '/',
+    };
   }
 
   private buildCookie(token: string): CookieSession {
@@ -116,10 +139,7 @@ export class AuthService {
       name: this.refreshCookieName,
       value: token,
       options: {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        path: '/',
+        ...this.buildCookieBaseOptions(),
         maxAge: this.refreshTokenTtlSeconds * 1000,
       },
     };
@@ -161,6 +181,7 @@ export class AuthService {
     user: AuthUserSummary,
     meta: RequestMeta,
     clientPlatform: ClientPlatform,
+    refreshDb: PrismaRefreshDb = this.prisma,
   ): Promise<SessionArtifacts> {
     void clientPlatform;
     const refreshTokenJti = randomUUID();
@@ -176,7 +197,7 @@ export class AuthService {
       },
     );
 
-    const refreshTokenRecord = await this.prisma.refreshToken.create({
+    const refreshTokenRecord = await refreshDb.refreshToken.create({
       data: {
         tokenHash: this.hashToken(refreshToken),
         jti: refreshTokenJti,
@@ -223,7 +244,7 @@ export class AuthService {
     };
   }
 
-  private async validateRefreshToken(refreshToken: string) {
+  private async verifyRefreshJwt(refreshToken: string): Promise<JwtPayload> {
     let payload: JwtPayload;
 
     try {
@@ -238,45 +259,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token.');
     }
 
-    const tokenHash = this.hashToken(refreshToken);
-    const record = await this.prisma.refreshToken.findUnique({
-      where: { tokenHash },
-      include: {
-        user: {
-          select: {
-            id: true,
-            email: true,
-            name: true,
-            emailVerified: true,
-          },
-        },
-      },
-    });
-
-    if (!record) {
-      throw new UnauthorizedException('Invalid refresh token.');
-    }
-
-    if (record.revoked) {
-      await this.prisma.refreshToken.updateMany({
-        where: { userId: record.userId, revoked: false },
-        data: { revoked: true },
-      });
-      this.logger.warn(
-        `Refresh token reuse detected for userId: ${record.userId}. Revoking all active user sessions.`,
-      );
-      throw new UnauthorizedException('Invalid refresh token.');
-    }
-
-    if (record.jti !== payload.jti || record.expiresAt < new Date()) {
-      throw new UnauthorizedException('Invalid refresh token.');
-    }
-
-    if (!record.user) {
-      throw new NotFoundException('User not found');
-    }
-
-    return { record, user: record.user };
+    return payload;
   }
 
   private async clearFailedLogins(userId: string) {
@@ -447,33 +430,108 @@ export class AuthService {
       throw new UnauthorizedException('Refresh token missing.');
     }
 
-    const { record, user } = await this.validateRefreshToken(refreshToken);
-    const nextSession = await this.issueSession(user, meta, clientPlatform);
+    const payload = await this.verifyRefreshJwt(refreshToken);
+    const tokenHash = this.hashToken(refreshToken);
+    const now = new Date();
 
-    await this.prisma.refreshToken.update({
-      where: { id: record.id },
-      data: {
-        revoked: true,
-        lastUsedAt: new Date(),
-        replacedBy: nextSession.refreshTokenRecordId,
-      },
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      const record = await tx.refreshToken.findUnique({
+        where: { tokenHash },
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+              name: true,
+              emailVerified: true,
+            },
+          },
+        },
+      });
+
+      if (!record) {
+        return { status: 'invalid' as const };
+      }
+
+      const flagReuse = async () => {
+        await tx.refreshToken.updateMany({
+          where: { userId: record.userId, revoked: false },
+          data: { revoked: true },
+        });
+        return { status: 'reused' as const, userId: record.userId };
+      };
+
+      if (record.revoked) {
+        return flagReuse();
+      }
+
+      if (record.jti !== payload.jti || record.expiresAt < now) {
+        return { status: 'invalid' as const };
+      }
+
+      if (!record.user) {
+        return { status: 'not_found' as const };
+      }
+
+      const claimed = await tx.refreshToken.updateMany({
+        where: { id: record.id, revoked: false },
+        data: { revoked: true, lastUsedAt: now },
+      });
+
+      if (claimed.count !== 1) {
+        return flagReuse();
+      }
+
+      const nextSession = await this.issueSession(
+        record.user,
+        meta,
+        clientPlatform,
+        tx,
+      );
+
+      await tx.refreshToken.update({
+        where: { id: record.id },
+        data: { replacedBy: nextSession.refreshTokenRecordId },
+      });
+
+      return { status: 'ok' as const, session: nextSession };
     });
 
-    return this.buildResponse(nextSession, clientPlatform);
+    if (outcome.status === 'reused') {
+      this.logger.warn(
+        `Refresh token reuse detected for userId: ${outcome.userId}. Revoking all active user sessions.`,
+      );
+      throw new UnauthorizedException('Invalid refresh token.');
+    }
+
+    if (outcome.status === 'invalid') {
+      throw new UnauthorizedException('Invalid refresh token.');
+    }
+
+    if (outcome.status === 'not_found') {
+      throw new NotFoundException('User not found');
+    }
+
+    return this.buildResponse(outcome.session, clientPlatform);
   }
 
   async logout(
     tokenInput: { refreshToken?: string; cookieHeader?: string },
     _clientPlatform: ClientPlatform,
-  ) {
+  ): Promise<{ message: string; clearRefreshCookie: ClearCookieInstruction }> {
     const refreshToken =
       tokenInput.refreshToken ??
       this.parseCookie(tokenInput.cookieHeader, this.refreshCookieName);
 
     void _clientPlatform;
 
+    const clearRefreshCookie: ClearCookieInstruction = {
+      name: this.refreshCookieName,
+      options: this.buildCookieBaseOptions(),
+    };
+
     if (!refreshToken) {
-      return { message: 'Sessão encerrada com sucesso.' };
+      return { message: 'Sessão encerrada com sucesso.', clearRefreshCookie };
     }
 
     const tokenHash = this.hashToken(refreshToken);
@@ -485,7 +543,7 @@ export class AuthService {
       },
     });
 
-    return { message: 'Sessão encerrada com sucesso.' };
+    return { message: 'Sessão encerrada com sucesso.', clearRefreshCookie };
   }
 
   async verifyEmail(dto: VerifyEmailDto) {
@@ -562,29 +620,44 @@ export class AuthService {
 
   async confirmPasswordReset(dto: ConfirmPasswordResetDto) {
     const tokenHash = this.hashToken(dto.token);
-    const resetToken = await this.prisma.passwordResetToken.findUnique({
-      where: { tokenHash },
-    });
-
-    if (!resetToken || resetToken.used || resetToken.expiresAt < new Date()) {
-      throw new UnauthorizedException('Invalid password reset token.');
-    }
-
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(dto.password, salt);
+    const now = new Date();
 
-    await this.prisma.user.update({
-      where: { id: resetToken.userId },
-      data: {
-        password: hashedPassword,
-        failedLoginAttempts: 0,
-        lockoutUntil: null,
-      },
-    });
+    await this.prisma.$transaction(async (tx) => {
+      const resetToken = await tx.passwordResetToken.findUnique({
+        where: { tokenHash },
+      });
 
-    await this.prisma.passwordResetToken.update({
-      where: { tokenHash },
-      data: { used: true },
+      if (!resetToken || resetToken.used || resetToken.expiresAt < now) {
+        throw new UnauthorizedException('Invalid password reset token.');
+      }
+
+      const consumed = await tx.passwordResetToken.updateMany({
+        where: { tokenHash, used: false },
+        data: { used: true },
+      });
+
+      if (consumed.count !== 1) {
+        throw new UnauthorizedException('Invalid password reset token.');
+      }
+
+      await tx.user.update({
+        where: { id: resetToken.userId },
+        data: {
+          password: hashedPassword,
+          failedLoginAttempts: 0,
+          lockoutUntil: null,
+        },
+      });
+
+      await tx.refreshToken.updateMany({
+        where: { userId: resetToken.userId, revoked: false },
+        data: {
+          revoked: true,
+          lastUsedAt: now,
+        },
+      });
     });
 
     return { message: 'Password reset completed successfully.' };

@@ -9,30 +9,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { createAppValidationPipe } from './common/validation-pipe';
 import { configureTrustProxy } from './common/trust-proxy';
 
-function assertAuthConfig() {
-  const jwtSecret = process.env.JWT_SECRET?.trim();
-  const accessExpiresIn = Number(process.env.JWT_ACCESS_EXPIRES_IN);
-  const refreshExpiresIn = Number(process.env.JWT_REFRESH_EXPIRES_IN);
-
-  if (!jwtSecret) {
-    throw new Error('JWT_SECRET is not defined in the environment variables');
-  }
-
-  if (!Number.isInteger(accessExpiresIn) || accessExpiresIn <= 0) {
-    throw new Error(
-      'JWT_ACCESS_EXPIRES_IN must be a positive integer in the environment variables',
-    );
-  }
-
-  if (!Number.isInteger(refreshExpiresIn) || refreshExpiresIn <= 0) {
-    throw new Error(
-      'JWT_REFRESH_EXPIRES_IN must be a positive integer in the environment variables',
-    );
-  }
-}
-
 async function bootstrap() {
-  assertAuthConfig();
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const configService = app.get(ConfigService);
   configureTrustProxy(app, configService);

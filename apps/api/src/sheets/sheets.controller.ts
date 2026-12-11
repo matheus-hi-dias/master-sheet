@@ -64,7 +64,8 @@ export class SheetsController {
   @UseGuards(SheetOwnerGuard)
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiOperation({ summary: 'Retrieve a sheet with read-time computed fields' })
-  findOne(@Req() req: SheetRequest) {
+  findOne(@Param('id', ParseUUIDPipe) _id: string, @Req() req: SheetRequest) {
+    void _id;
     return this.sheetsService.findOne(req.sheet!);
   }
 
@@ -72,7 +73,12 @@ export class SheetsController {
   @UseGuards(SheetOwnerGuard)
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiOperation({ summary: 'Partially update a sheet (JSONB merge)' })
-  update(@Req() req: SheetRequest, @Body() updateSheetDto: UpdateSheetDto) {
+  update(
+    @Param('id', ParseUUIDPipe) _id: string,
+    @Req() req: SheetRequest,
+    @Body() updateSheetDto: UpdateSheetDto,
+  ) {
+    void _id;
     return this.sheetsService.update(req.sheet!, updateSheetDto);
   }
 

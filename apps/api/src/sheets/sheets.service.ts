@@ -246,19 +246,26 @@ export class SheetsService {
         ? stripFormulaKeys(dto.data, structure)
         : undefined;
 
+    let validatedDelta: Record<string, unknown> | undefined;
     if (sanitizedDelta !== undefined) {
       const mergedForValidation = {
         ...stripFormulaKeys(asRecord(sheet.data), structure),
         ...sanitizedDelta,
       };
-      this.validateData(structure, mergedForValidation);
+      const validatedMerged = this.validateData(structure, mergedForValidation);
+      validatedDelta = {};
+      for (const key of Object.keys(sanitizedDelta)) {
+        if (Object.prototype.hasOwnProperty.call(validatedMerged, key)) {
+          validatedDelta[key] = validatedMerged[key];
+        }
+      }
     }
 
     const tagConnections =
       dto.tags !== undefined ? buildTagConnectOrCreate(dto.tags) : undefined;
 
     if (
-      sanitizedDelta === undefined &&
+      validatedDelta === undefined &&
       nextCharacter === undefined &&
       tagConnections === undefined
     ) {
@@ -268,11 +275,11 @@ export class SheetsService {
     const updated = await this.prisma.$transaction(async (tx) => {
       let currentRow: SheetRow | undefined;
 
-      if (sanitizedDelta !== undefined) {
+      if (validatedDelta !== undefined) {
         const [merged] = await tx.$queryRaw<SheetRow[]>`
           UPDATE "Sheet"
           SET
-            "data" = COALESCE("data", '{}'::jsonb) || ${JSON.stringify(sanitizedDelta)}::jsonb,
+            "data" = COALESCE("data", '{}'::jsonb) || ${JSON.stringify(validatedDelta)}::jsonb,
             "character" = COALESCE(${nextCharacter ?? null}, "character"),
             "updatedAt" = NOW()
           WHERE "id" = ${sheet.id}
@@ -283,12 +290,12 @@ export class SheetsService {
 
       if (
         tagConnections !== undefined ||
-        (sanitizedDelta === undefined && nextCharacter !== undefined)
+        (validatedDelta === undefined && nextCharacter !== undefined)
       ) {
         const prismaUpdated = await tx.sheet.update({
           where: { id: sheet.id },
           data: {
-            ...(sanitizedDelta === undefined && nextCharacter !== undefined
+            ...(validatedDelta === undefined && nextCharacter !== undefined
               ? { character: nextCharacter }
               : {}),
             ...(tagConnections !== undefined
@@ -314,15 +321,15 @@ export class SheetsService {
           : prismaUpdated;
       }
 
+      if (tagConnections !== undefined) {
+        await sweepOrphanTags(tx);
+      }
+
       return currentRow;
     });
 
     if (!updated) {
       return toSheetDetail(sheet);
-    }
-
-    if (tagConnections !== undefined) {
-      await sweepOrphanTags(this.prisma);
     }
 
     return toSheetDetail({
