@@ -14,7 +14,7 @@ import { TemplateDetailDrawer } from '../components/TemplateDetailDrawer';
 import { apiClient } from '../../../lib/apiClient';
 import { DEFAULT_SYSTEMS, SYSTEM_LABELS } from '@master-sheet/contracts';
 import type { TemplateSummary } from '../types/templates';
-import { useListFilters } from '../../../hooks/useListFilters';
+import { useListFilters, usePageClamp } from '../../../hooks/useListFilters';
 import { useCreateSheet } from '../../sheets/hooks/useCreateSheet';
 import { useForkTemplate } from '../hooks/useForkTemplate';
 import { useDeleteTemplate } from '../hooks/useDeleteTemplate';
@@ -44,15 +44,15 @@ function toTemplateData(t: TemplateSummary): TemplateData {
 export function TemplatesHub() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [tab, setTab] = useState<HubTab>(() =>
-    searchParams.get('tab') === 'mine' ? 'mine' : 'gallery',
-  );
+  const tab: HubTab = searchParams.get('tab') === 'mine' ? 'mine' : 'gallery';
   const [system, setSystem] = useState('');
   const { search, setSearch, debouncedSearch, page, setPage, tagFilter } =
     useListFilters();
-  const [drawerTemplate, setDrawerTemplate] = useState<TemplateSummary | null>(
-    null,
-  );
+  const [drawerState, setDrawerState] = useState<{
+    tab: HubTab;
+    template: TemplateSummary;
+  } | null>(null);
+  const drawerTemplate = drawerState?.tab === tab ? drawerState.template : null;
   const forkMutation = useForkTemplate();
   const deleteMutation = useDeleteTemplate();
   const createSheetMutation = useCreateSheet();
@@ -90,11 +90,12 @@ export function TemplatesHub() {
   const templates = data?.data ?? [];
   const meta = data?.meta;
 
+  usePageClamp(meta?.totalPages, page, setPage);
+
   const changeTab = (next: HubTab) => {
-    setTab(next);
     setPage(1);
     tagFilter.clearTags();
-    setDrawerTemplate(null);
+    setDrawerState(null);
     setSearchParams(next === 'mine' ? { tab: 'mine' } : {}, {
       replace: true,
     });
@@ -107,7 +108,7 @@ export function TemplatesHub() {
     if (confirmed) {
       deleteMutation.mutate(t.id);
       if (drawerTemplate?.id === t.id) {
-        setDrawerTemplate(null);
+        setDrawerState(null);
       }
     }
   };
@@ -162,7 +163,7 @@ export function TemplatesHub() {
       </div>
 
       {/* Search + filters */}
-      <div className="flex flex-col md:flex-row md:flex-wrap gap-3 mb-6 items-stretch md:items-center">
+      <div className="relative z-20 flex flex-col md:flex-row md:flex-wrap gap-3 mb-6 items-stretch md:items-center">
         <SearchInput
           value={search}
           placeholder="Search templates…"
@@ -207,14 +208,17 @@ export function TemplatesHub() {
         emptyTitle="No templates found"
         emptySubtitle="Try adjusting your filters or search terms."
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        <div className="relative z-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {templates.map((t) => (
             <TemplateCard
               key={t.id}
               tmpl={toTemplateData(t)}
               mode={tab}
+              isUsing={createSheetMutation.isPending}
+              isForking={forkMutation.isPending}
+              isDeleting={deleteMutation.isPending}
               onUse={() => handleUse(t)}
-              onDetail={() => setDrawerTemplate(t)}
+              onDetail={() => setDrawerState({ tab, template: t })}
               onFork={() => forkMutation.mutate(t.id)}
               onEdit={() => navigate(`/templates/builder/${t.id}`)}
               onDelete={() => handleDelete(t)}
@@ -235,7 +239,7 @@ export function TemplatesHub() {
       {drawerTemplate && (
         <TemplateDetailDrawer
           template={drawerTemplate}
-          onClose={() => setDrawerTemplate(null)}
+          onClose={() => setDrawerState(null)}
         />
       )}
     </div>

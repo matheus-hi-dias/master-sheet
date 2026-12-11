@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 import {
   FIELD_TYPE_CODES,
@@ -6,6 +6,7 @@ import {
   type FieldType,
 } from '@master-sheet/contracts';
 import type { SheetFormValues } from '../../types/sheet.types';
+import { DynamicFormMapper } from '../DynamicFormMapper';
 import { FieldInput } from '../FieldInput';
 
 const FIELD_FIXTURES: Record<FieldType, FieldDefinition> = {
@@ -86,9 +87,86 @@ describe('web FieldInput coverage across FIELD_TYPE_CODES', () => {
       const { container } = render(<FieldInputHarness field={fixture} />);
 
       expect(screen.getByText(fixture.label)).toBeInTheDocument();
-      const labelElement = container.querySelector('label');
-      expect(labelElement).not.toBeNull();
-      expect(labelElement!.children.length).toBeGreaterThanOrEqual(2);
+      const fieldWrapper = container.firstElementChild?.firstElementChild;
+      expect(fieldWrapper).not.toBeNull();
+      if (code === 'dots' || code === 'repeater' || code === 'formula') {
+        expect(fieldWrapper!.tagName).toBe('DIV');
+        expect(fieldWrapper).toHaveAttribute('role', 'group');
+      } else {
+        expect(fieldWrapper!.tagName).toBe('LABEL');
+      }
+      expect(fieldWrapper!.children.length).toBeGreaterThanOrEqual(2);
     },
   );
+
+  it('does not toggle dots or remove repeater items when clicking the field label', () => {
+    const { rerender } = render(
+      <FieldInputHarness field={FIELD_FIXTURES.repeater} />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Remove item 1' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Attacks'));
+    expect(
+      screen.getByRole('button', { name: 'Remove item 1' }),
+    ).toBeInTheDocument();
+
+    rerender(<FieldInputHarness field={FIELD_FIXTURES.dots} />);
+    expect(screen.getByText('2/5')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Brawl'));
+    expect(screen.getByText('2/5')).toBeInTheDocument();
+  });
+
+  it('renders an empty repeater without phantom rows or infinite re-render loop', () => {
+    const onChange = jest.fn();
+    render(
+      <DynamicFormMapper
+        structure={{
+          system: 'dnd5e',
+          version: 1,
+          tabs: [
+            {
+              id: 'main',
+              label: 'Main',
+              sections: [
+                {
+                  id: 'gear',
+                  title: 'Gear',
+                  fields: [
+                    {
+                      id: 'attacks',
+                      label: 'Attacks',
+                      type: 'repeater',
+                      itemSchema: [
+                        { id: 'weapon', label: 'Weapon', type: 'text' },
+                        { id: 'bonus', label: 'Bonus', type: 'number' },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }}
+        initialValues={{ attacks: [] }}
+        onChange={onChange}
+      />,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Remove item 1' }),
+    ).not.toBeInTheDocument();
+    expect(onChange.mock.calls.length).toBeLessThan(5);
+
+    fireEvent.click(screen.getByRole('button', { name: /Add item/i }));
+    expect(
+      screen.getByRole('button', { name: 'Remove item 1' }),
+    ).toBeInTheDocument();
+
+    const bonusInput = screen.getByLabelText('Bonus');
+    fireEvent.change(bonusInput, { target: { value: '' } });
+    expect(bonusInput).toHaveValue(null);
+    fireEvent.change(bonusInput, { target: { value: '-5' } });
+    expect(bonusInput).toHaveValue(-5);
+  });
 });

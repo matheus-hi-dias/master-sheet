@@ -70,4 +70,24 @@ describe('JsonModal import error formatting', () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it('closes on Escape and keeps footer accessible via flex scroll layout', () => {
+    const onClose = jest.fn();
+    render(
+      <JsonModal
+        mode="export"
+        structure={emptyStructure}
+        onClose={onClose}
+        onImport={jest.fn()}
+      />,
+    );
+
+    const dialog = screen.getByRole('dialog');
+    const card = dialog.firstElementChild as HTMLElement;
+    expect(card).toHaveClass('max-h-[90vh]', 'flex', 'flex-col');
+    expect(card.querySelector('.overflow-y-auto')).not.toBeNull();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

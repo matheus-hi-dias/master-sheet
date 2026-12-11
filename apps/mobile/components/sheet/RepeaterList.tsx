@@ -3,9 +3,11 @@ import { View, Text, Pressable, TextInput } from 'react-native';
 import { Plus, Trash2 } from 'lucide-react-native';
 import { evaluateFormula } from '@master-sheet/sheet-engine/formula';
 import {
-  buildItemDefaults,
+  appendRepeaterItem,
+  removeRepeaterItem,
   toNumber,
   toStringValue,
+  updateRepeaterItem,
   type FieldDefinition,
 } from '@master-sheet/contracts';
 import { NumberStepper } from './NumberStepper';
@@ -154,17 +156,15 @@ export function RepeaterList({
   onChange,
 }: RepeaterListProps) {
   const addItem = () => {
-    onChange([...items, buildItemDefaults(itemSchema)]);
+    onChange(appendRepeaterItem(items, itemSchema));
   };
 
   const updateItem = (index: number, key: string, value: unknown) => {
-    onChange(
-      items.map((item, i) => (i === index ? { ...item, [key]: value } : item)),
-    );
+    onChange(updateRepeaterItem(items, index, key, value));
   };
 
   const removeItem = (index: number) => {
-    onChange(items.filter((_, i) => i !== index));
+    onChange(removeRepeaterItem(items, index));
   };
 
   return (

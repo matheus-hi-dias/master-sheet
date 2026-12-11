@@ -108,19 +108,25 @@ function renderInput(field: FieldDefinition, form: SheetForm) {
           setValue={setValue}
         />
       );
-    case 'repeater': {
-      const initialItems = (
-        (getValues(field.id) as Record<string, unknown>[] | undefined) ?? []
-      ).map((item) => ({ ...item }));
+    case 'repeater':
       return (
-        <RepeaterField
+        <Controller
           key={field.id}
-          field={field}
-          initialItems={initialItems}
-          onItemsChange={(items) => setValue(field.id, items)}
+          control={form.control}
+          name={field.id}
+          render={({ field: controlled }) => (
+            <RepeaterField
+              field={field}
+              items={
+                Array.isArray(controlled.value)
+                  ? (controlled.value as Record<string, unknown>[])
+                  : []
+              }
+              onChange={controlled.onChange}
+            />
+          )}
         />
       );
-    }
   }
 }
 
@@ -137,24 +143,41 @@ export function FieldInput({
     onQuickRoll !== undefined &&
     (field.type === 'formula' || NUMERIC_FIELD_TYPES.includes(field.type));
 
+  const usesLabelWrapper =
+    field.type !== 'dots' &&
+    field.type !== 'repeater' &&
+    field.type !== 'formula';
+  const labelId = `field-label-${field.id}`;
+
+  const labelContent = (
+    <>
+      <span
+        id={usesLabelWrapper ? undefined : labelId}
+        className={cn(
+          'block text-[11px] font-bold uppercase tracking-widest text-text-muted mb-1',
+          isRollable && 'pr-6',
+        )}
+      >
+        {field.label}
+      </span>
+      {renderInput(field, form)}
+      {resolvedError && (
+        <span role="alert" className="block text-xs text-danger mt-1">
+          {resolvedError}
+        </span>
+      )}
+    </>
+  );
+
   return (
     <div className="relative min-w-0">
-      <label className="block min-w-0">
-        <span
-          className={cn(
-            'block text-[11px] font-bold uppercase tracking-widest text-text-muted mb-1',
-            isRollable && 'pr-6',
-          )}
-        >
-          {field.label}
-        </span>
-        {renderInput(field, form)}
-        {resolvedError && (
-          <span role="alert" className="block text-xs text-danger mt-1">
-            {resolvedError}
-          </span>
-        )}
-      </label>
+      {usesLabelWrapper ? (
+        <label className="block min-w-0">{labelContent}</label>
+      ) : (
+        <div className="block min-w-0" role="group" aria-labelledby={labelId}>
+          {labelContent}
+        </div>
+      )}
       {isRollable && (
         <button
           type="button"

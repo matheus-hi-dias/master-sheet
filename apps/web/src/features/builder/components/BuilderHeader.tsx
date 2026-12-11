@@ -35,7 +35,7 @@ export function BuilderHeader({
   const navigate = useNavigate();
 
   return (
-    <header className="border border-border rounded-card bg-bg-panel overflow-hidden">
+    <header className="relative z-20 border border-border rounded-card bg-bg-panel">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-border">
         <button
           type="button"
@@ -166,9 +166,9 @@ export function BuilderHeader({
 
       {errors.length > 0 && (
         <div className="mx-4 mb-4 px-3 py-2 rounded-card border border-danger/50 bg-danger/5">
-          {errors.map((error) => (
+          {errors.map((error, index) => (
             <p
-              key={error}
+              key={`${index}-${error}`}
               className="flex items-start gap-2 text-[12px] text-danger"
             >
               <TriangleAlert size={13} className="mt-0.5 shrink-0" />

@@ -61,4 +61,12 @@ describe('BuilderHeader', () => {
     expect(onUpdateMeta).toHaveBeenCalledWith('isPublic', true);
     expect(visibilitySwitch).toHaveAttribute('aria-checked', 'true');
   });
+
+  it('does not clip tag dropdown with overflow-hidden and isolates above canvas with z-20', () => {
+    const { container } = renderHeader();
+    const header = container.querySelector('header');
+    expect(header).not.toBeNull();
+    expect(header).not.toHaveClass('overflow-hidden');
+    expect(header).toHaveClass('relative', 'z-20');
+  });
 });

@@ -16,6 +16,7 @@ import {
 } from '@master-sheet/contracts';
 import type { Builder } from '../hooks/useBuilder';
 import {
+  collectAllIds,
   createField,
   type DepCandidate,
 } from '@master-sheet/sheet-engine/structure-editor';
@@ -42,7 +43,10 @@ function iconButton(
       type="button"
       title={title}
       aria-label={title}
-      onClick={onClick}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
       className={cn(
         'p-1 rounded-md transition-colors cursor-pointer',
         danger
@@ -123,19 +127,19 @@ export function StructureCanvas({
                   {active &&
                     iconButton(
                       'Move up',
-                      () => builder.handleMoveTab(-1),
+                      () => builder.handleMoveTab(-1, tab.id),
                       <ChevronUp size={13} />,
                     )}
                   {active &&
                     iconButton(
                       'Move down',
-                      () => builder.handleMoveTab(1),
+                      () => builder.handleMoveTab(1, tab.id),
                       <ChevronDown size={13} />,
                     )}
                   {active &&
                     iconButton(
                       'Remove tab',
-                      builder.handleRemoveTab,
+                      () => builder.handleRemoveTab(tab.id),
                       <Trash2 size={13} />,
                       true,
                     )}
@@ -168,7 +172,8 @@ export function StructureCanvas({
           {activeTab?.sections.map((section) => (
             <div key={section.id} className="space-y-1.5">
               <div
-                className="flex items-center gap-1.5 px-3 py-2 rounded-card border bg-bg-panel/60"
+                onClick={() => builder.selectSection(section.id)}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-card border bg-bg-panel/60 cursor-pointer"
                 style={
                   builder.selection.sectionId === section.id
                     ? { borderColor: 'var(--color-gold)', opacity: 0.85 }
@@ -181,19 +186,24 @@ export function StructureCanvas({
                 />
                 <input
                   value={section.title}
+                  onFocus={() => builder.selectSection(section.id)}
                   onChange={(e) =>
-                    builder.handlePatchSection({ title: e.target.value })
+                    builder.handlePatchSection(
+                      { title: e.target.value },
+                      section.id,
+                    )
                   }
-                  onClick={() => builder.selectSection(section.id)}
                   className="flex-1 bg-transparent border-none outline-none text-[12px] font-bold text-text-main min-w-0"
                 />
                 <select
                   aria-label="Section columns"
                   value={section.columns ?? 1}
+                  onClick={(e) => e.stopPropagation()}
                   onChange={(e) =>
-                    builder.handlePatchSection({
-                      columns: Number(e.target.value),
-                    })
+                    builder.handlePatchSection(
+                      { columns: Number(e.target.value) },
+                      section.id,
+                    )
                   }
                   className="bg-bg-panel border border-border rounded px-1.5 py-0.5 text-[11px] text-text-muted outline-none cursor-pointer shrink-0"
                 >
@@ -205,17 +215,17 @@ export function StructureCanvas({
                 </select>
                 {iconButton(
                   'Move up',
-                  () => builder.handleMoveSection(-1),
+                  () => builder.handleMoveSection(-1, section.id),
                   <ChevronUp size={13} />,
                 )}
                 {iconButton(
                   'Move down',
-                  () => builder.handleMoveSection(1),
+                  () => builder.handleMoveSection(1, section.id),
                   <ChevronDown size={13} />,
                 )}
                 {iconButton(
                   'Remove section',
-                  builder.handleRemoveSection,
+                  () => builder.handleRemoveSection(section.id),
                   <Trash2 size={13} />,
                   true,
                 )}
@@ -253,17 +263,17 @@ export function StructureCanvas({
                         <span className="flex items-center shrink-0">
                           {iconButton(
                             'Move up',
-                            () => builder.handleMoveField(-1),
+                            () => builder.handleMoveField(-1, field.id),
                             <ChevronUp size={12} />,
                           )}
                           {iconButton(
                             'Move down',
-                            () => builder.handleMoveField(1),
+                            () => builder.handleMoveField(1, field.id),
                             <ChevronDown size={12} />,
                           )}
                           {iconButton(
                             'Remove field',
-                            builder.handleRemoveField,
+                            () => builder.handleRemoveField(field.id),
                             <Trash2 size={12} />,
                             true,
                           )}
@@ -274,13 +284,15 @@ export function StructureCanvas({
 
                   <div className="flex gap-2 pt-1">
                     <select
-                      value="text"
-                      onChange={(e) =>
-                        builder.handleAddField(e.target.value as FieldType)
-                      }
+                      aria-label="Add field"
+                      value=""
+                      onChange={(e) => {
+                        if (!e.target.value) return;
+                        builder.handleAddField(e.target.value as FieldType);
+                      }}
                       className="flex-1 bg-bg-panel border border-border rounded-lg px-3 py-2 text-[12px] text-text-main outline-none focus:border-gold cursor-pointer"
                     >
-                      <option value="text" disabled>
+                      <option value="" disabled>
                         Choose field type…
                       </option>
                       {FIELD_TYPE_CODES.map((type) => (
@@ -347,6 +359,7 @@ export function StructureCanvas({
 
             <FieldConfigForm
               field={selectedField}
+              allIds={collectAllIds(structure)}
               candidates={candidates}
               labelById={labelById}
               previewContext={previewContext}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   NUMERIC_FIELD_TYPES,
   collectFields,
@@ -70,18 +70,93 @@ function buildValidationFeedback(issues: ValidationIssue[]) {
 }
 
 export function useSheetEditor(id: string | undefined) {
-  const [characterOverride, setCharacterOverride] = useState<string | null>(
-    null,
-  );
-  const [editedValues, setEditedValues] = useState<SheetData | null>(null);
+  const [characterState, setCharacterState] = useState<{
+    sheetId: string | undefined;
+    value: string | null;
+  }>({ sheetId: id, value: null });
+  const [editedState, setEditedState] = useState<{
+    sheetId: string | undefined;
+    value: SheetData | null;
+  }>({ sheetId: id, value: null });
   const [formRevision, setFormRevision] = useState(0);
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
-  const [validationError, setValidationError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [saveStatusState, setSaveStatusState] = useState<{
+    sheetId: string | undefined;
+    value: SaveStatus;
+  }>({ sheetId: id, value: 'saved' });
+  const [errorState, setErrorState] = useState<{
+    sheetId: string | undefined;
+    validationError: string | null;
+    fieldErrors: Record<string, string>;
+  }>({ sheetId: id, validationError: null, fieldErrors: {} });
 
+  const characterOverride =
+    characterState.sheetId === id ? characterState.value : null;
+  const editedValues = editedState.sheetId === id ? editedState.value : null;
+  const saveStatus =
+    saveStatusState.sheetId === id ? saveStatusState.value : 'saved';
+  const validationError =
+    errorState.sheetId === id ? errorState.validationError : null;
+  const fieldErrors = useMemo(
+    () => (errorState.sheetId === id ? errorState.fieldErrors : {}),
+    [errorState, id],
+  );
+
+  const setCharacterOverride = useCallback(
+    (next: string | null | ((curr: string | null) => string | null)) => {
+      setCharacterState((prev) => {
+        const currentValue = prev.sheetId === id ? prev.value : null;
+        return {
+          sheetId: id,
+          value: typeof next === 'function' ? next(currentValue) : next,
+        };
+      });
+    },
+    [id],
+  );
+
+  const setEditedValues = useCallback(
+    (next: SheetData | null) => {
+      setEditedState({ sheetId: id, value: next });
+    },
+    [id],
+  );
+
+  const setSaveStatus = useCallback(
+    (next: SaveStatus) => {
+      setSaveStatusState({ sheetId: id, value: next });
+    },
+    [id],
+  );
+
+  const setValidationError = useCallback(
+    (msg: string | null) => {
+      setErrorState((prev) => ({
+        sheetId: id,
+        validationError: msg,
+        fieldErrors: prev.sheetId === id ? prev.fieldErrors : {},
+      }));
+    },
+    [id],
+  );
+
+  const setFieldErrors = useCallback(
+    (next: Record<string, string>) => {
+      setErrorState((prev) => ({
+        sheetId: id,
+        validationError: prev.sheetId === id ? prev.validationError : null,
+        fieldErrors: next,
+      }));
+    },
+    [id],
+  );
+
+  const queryClient = useQueryClient();
   const lastValuesJsonRef = useRef<string>('');
   const inFlightDataJsonRef = useRef<string | null>(null);
   const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingPayloadRef = useRef<{ sheetId: string; data: SheetData } | null>(
+    null,
+  );
 
   const {
     data: sheet,
@@ -111,17 +186,40 @@ export function useSheetEditor(id: string | undefined) {
   const characterDraft = characterOverride ?? sheet?.character ?? '';
 
   const clearValidation = useCallback(() => {
-    setFieldErrors({});
-    setValidationError(null);
-  }, []);
+    setErrorState({
+      sheetId: id,
+      validationError: null,
+      fieldErrors: {},
+    });
+  }, [id]);
+
+  const flushPendingSave = useCallback(() => {
+    if (pendingTimerRef.current) {
+      clearTimeout(pendingTimerRef.current);
+      pendingTimerRef.current = null;
+    }
+    const pending = pendingPayloadRef.current;
+    if (!pending) return;
+    pendingPayloadRef.current = null;
+    void apiClient.sheets
+      .update(pending.sheetId, { data: pending.data })
+      .then((updated) => {
+        queryClient.setQueryData(['sheet', pending.sheetId], updated);
+        queryClient.invalidateQueries({ queryKey: ['sheets'] });
+      })
+      .catch(() => {
+        // Best-effort flush on navigation/unmount.
+      });
+  }, [queryClient]);
 
   useEffect(() => {
+    lastValuesJsonRef.current = '';
+    inFlightDataJsonRef.current = null;
+
     return () => {
-      if (pendingTimerRef.current) {
-        clearTimeout(pendingTimerRef.current);
-      }
+      flushPendingSave();
     };
-  }, []);
+  }, [id, flushPendingSave]);
 
   const updateMutation = useSheetUpdateMutation({
     id,
@@ -166,6 +264,7 @@ export function useSheetEditor(id: string | undefined) {
       clearTimeout(pendingTimerRef.current);
       pendingTimerRef.current = null;
     }
+    pendingPayloadRef.current = null;
 
     if (
       nextJson === baselineJson &&
@@ -192,8 +291,12 @@ export function useSheetEditor(id: string | undefined) {
     }
 
     clearValidation();
+    if (!id) return;
+    setSaveStatus('saving');
+    pendingPayloadRef.current = { sheetId: id, data: validation.data };
     pendingTimerRef.current = setTimeout(() => {
       pendingTimerRef.current = null;
+      pendingPayloadRef.current = null;
       inFlightDataJsonRef.current = nextJson;
       updateMutation.mutate({ data: validation.data });
     }, 500);

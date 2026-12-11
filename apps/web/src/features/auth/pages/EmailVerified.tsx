@@ -57,7 +57,9 @@ export function EmailVerified() {
         ) : (
           <>
             <p className="mb-4">Status: {status}</p>
-            {message && <p className="mb-4 text-sm text-muted">{message}</p>}
+            {message && (
+              <p className="mb-4 text-sm text-text-muted">{message}</p>
+            )}
             <input
               className="w-full rounded-md border border-border bg-transparent px-3 py-2 mb-4"
               type="email"

@@ -49,6 +49,31 @@ export function buildItemDefaults(
   return buildDefaultValues(itemSchema);
 }
 
+export function appendRepeaterItem(
+  items: readonly Record<string, unknown>[],
+  itemSchema: FieldDefinition[],
+): Record<string, unknown>[] {
+  return [...items, buildItemDefaults(itemSchema)];
+}
+
+export function updateRepeaterItem(
+  items: readonly Record<string, unknown>[],
+  index: number,
+  key: string,
+  value: unknown,
+): Record<string, unknown>[] {
+  return items.map((item, i) =>
+    i === index ? { ...item, [key]: value } : item,
+  );
+}
+
+export function removeRepeaterItem(
+  items: readonly Record<string, unknown>[],
+  index: number,
+): Record<string, unknown>[] {
+  return items.filter((_, i) => i !== index);
+}
+
 export function structureDefaultValues(
   structure: TemplateStructure,
   seed?: Record<string, unknown>,

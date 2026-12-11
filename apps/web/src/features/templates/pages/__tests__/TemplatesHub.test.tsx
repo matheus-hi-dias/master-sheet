@@ -13,7 +13,7 @@ jest.mock('../../../../lib/apiClient', () => ({
   apiClient: {
     templates: {
       list: jest.fn(),
-      delete: jest.fn(),
+      remove: jest.fn(),
       fork: jest.fn(),
     },
     tags: {
@@ -103,6 +103,103 @@ describe('TemplatesHub', () => {
           tags: ['dnd5e'],
           tagMode: 'and',
         }),
+      ),
+    );
+  });
+
+  it('isolates card stacking under z-20 filter bar, syncs tab with searchParams, and closes detail drawer on Escape', async () => {
+    const { container } = render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <MemoryRouter initialEntries={['/templates?tab=mine']}>
+          <TemplatesHub />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() =>
+      expect(apiClient.templates.list).toHaveBeenCalledWith(
+        expect.objectContaining({ scope: 'mine' }),
+      ),
+    );
+    expect(await screen.findByText('D&D 5e Base')).toBeInTheDocument();
+
+    const cardRoot = container.querySelector('.isolate');
+    expect(cardRoot).not.toBeNull();
+
+    const filterInput = screen.getByPlaceholderText('Search templates…');
+    const filterBar = filterInput.closest('div.flex-col');
+    expect(filterBar).toHaveClass('relative', 'z-20');
+
+    fireEvent.click(screen.getByRole('button', { name: /Ver Detalhes/i }));
+    const drawer = screen.getByRole('dialog');
+    expect(drawer).toHaveClass('z-[200]');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('disables card action buttons while delete/fork/use mutations are pending and clamps page when last item on page > 1 is deleted', async () => {
+    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    let resolveDelete!: () => void;
+    (apiClient.templates.remove as jest.Mock).mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveDelete = resolve;
+        }),
+    );
+
+    (apiClient.templates.list as jest.Mock)
+      .mockResolvedValueOnce({
+        data: [sampleTemplate],
+        meta: { total: 13, page: 1, limit: 12, totalPages: 2 },
+      })
+      .mockResolvedValueOnce({
+        data: [sampleTemplate],
+        meta: { total: 13, page: 2, limit: 12, totalPages: 2 },
+      })
+      .mockResolvedValue({
+        data: [],
+        meta: { total: 12, page: 2, limit: 12, totalPages: 1 },
+      });
+
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <MemoryRouter initialEntries={['/templates?tab=mine']}>
+          <TemplatesHub />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('D&D 5e Base')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Next/i }));
+
+    await waitFor(() =>
+      expect(apiClient.templates.list).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 2 }),
+      ),
+    );
+
+    const deleteBtn = await screen.findByRole('button', {
+      name: 'Delete template',
+    });
+    fireEvent.click(deleteBtn);
+
+    await waitFor(() => expect(deleteBtn).toBeDisabled());
+    resolveDelete();
+
+    await waitFor(() =>
+      expect(apiClient.templates.list).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1 }),
       ),
     );
   });

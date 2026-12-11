@@ -33,7 +33,8 @@ export function useTagFilterState(onChange?: () => void) {
 
   const clearTags = useCallback(() => {
     setSelectedTagsState([]);
-  }, []);
+    onChange?.();
+  }, [onChange]);
 
   return {
     selectedTags,

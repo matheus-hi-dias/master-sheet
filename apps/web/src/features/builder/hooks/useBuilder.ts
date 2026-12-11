@@ -116,6 +116,21 @@ export function useBuilder(initial?: BuilderDraft | null) {
     setSelection(resolveSelection(next.structure));
   }, []);
 
+  const reset = useCallback(() => {
+    const fresh = blankDraft();
+    setDraft(fresh);
+    setSelection(resolveSelection(fresh.structure));
+  }, []);
+
+  const importStructure = useCallback((next: TemplateStructure) => {
+    setDraft((prev) => ({
+      ...prev,
+      system: next.system || prev.system,
+      structure: next,
+    }));
+    setSelection(resolveSelection(next));
+  }, []);
+
   const updateMeta = useCallback(
     <K extends keyof Omit<BuilderDraft, 'structure'>>(
       key: K,
@@ -168,14 +183,19 @@ export function useBuilder(initial?: BuilderDraft | null) {
     [draft.structure, mutateStructure],
   );
 
-  const handleRemoveTab = useCallback(() => {
-    if (draft.structure.tabs.length <= 1) return;
-    mutateStructure(removeTab(draft.structure, selection.tabId));
-  }, [draft.structure, selection.tabId, mutateStructure]);
+  const handleRemoveTab = useCallback(
+    (tabId?: string) => {
+      if (draft.structure.tabs.length <= 1) return;
+      mutateStructure(removeTab(draft.structure, tabId ?? selection.tabId));
+    },
+    [draft.structure, selection.tabId, mutateStructure],
+  );
 
   const handleMoveTab = useCallback(
-    (direction: -1 | 1) => {
-      mutateStructure(moveTab(draft.structure, selection.tabId, direction));
+    (direction: -1 | 1, tabId?: string) => {
+      mutateStructure(
+        moveTab(draft.structure, tabId ?? selection.tabId, direction),
+      );
     },
     [draft.structure, selection.tabId, mutateStructure],
   );
@@ -187,12 +207,12 @@ export function useBuilder(initial?: BuilderDraft | null) {
   }, [draft.structure, selection.tabId, mutateStructure]);
 
   const handlePatchSection = useCallback(
-    (patch: Partial<SectionDefinition>) => {
+    (patch: Partial<SectionDefinition>, sectionId?: string) => {
       mutateStructure(
         patchSection(
           draft.structure,
           selection.tabId,
-          selection.sectionId,
+          sectionId ?? selection.sectionId,
           patch,
         ),
       );
@@ -200,21 +220,28 @@ export function useBuilder(initial?: BuilderDraft | null) {
     [draft.structure, selection.tabId, selection.sectionId, mutateStructure],
   );
 
-  const handleRemoveSection = useCallback(() => {
-    const tab = draft.structure.tabs.find((t) => t.id === selection.tabId);
-    if (!tab || tab.sections.length <= 1) return;
-    mutateStructure(
-      removeSection(draft.structure, selection.tabId, selection.sectionId),
-    );
-  }, [draft.structure, selection.tabId, selection.sectionId, mutateStructure]);
+  const handleRemoveSection = useCallback(
+    (sectionId?: string) => {
+      const tab = draft.structure.tabs.find((t) => t.id === selection.tabId);
+      if (!tab || tab.sections.length <= 1) return;
+      mutateStructure(
+        removeSection(
+          draft.structure,
+          selection.tabId,
+          sectionId ?? selection.sectionId,
+        ),
+      );
+    },
+    [draft.structure, selection.tabId, selection.sectionId, mutateStructure],
+  );
 
   const handleMoveSection = useCallback(
-    (direction: -1 | 1) => {
+    (direction: -1 | 1, sectionId?: string) => {
       mutateStructure(
         moveSection(
           draft.structure,
           selection.tabId,
-          selection.sectionId,
+          sectionId ?? selection.sectionId,
           direction,
         ),
       );
@@ -285,33 +312,38 @@ export function useBuilder(initial?: BuilderDraft | null) {
     [draft.structure, selection.tabId, selection.sectionId, selection.fieldId],
   );
 
-  const handleRemoveField = useCallback(() => {
-    if (!selection.fieldId) return;
-    mutateStructure(
-      removeField(
-        draft.structure,
-        selection.tabId,
-        selection.sectionId,
-        selection.fieldId,
-      ),
-    );
-  }, [
-    draft.structure,
-    selection.tabId,
-    selection.sectionId,
-    selection.fieldId,
-    mutateStructure,
-  ]);
+  const handleRemoveField = useCallback(
+    (fieldId?: string) => {
+      const targetId = fieldId ?? selection.fieldId;
+      if (!targetId) return;
+      mutateStructure(
+        removeField(
+          draft.structure,
+          selection.tabId,
+          selection.sectionId,
+          targetId,
+        ),
+      );
+    },
+    [
+      draft.structure,
+      selection.tabId,
+      selection.sectionId,
+      selection.fieldId,
+      mutateStructure,
+    ],
+  );
 
   const handleMoveField = useCallback(
-    (direction: -1 | 1) => {
-      if (!selection.fieldId) return;
+    (direction: -1 | 1, fieldId?: string) => {
+      const targetId = fieldId ?? selection.fieldId;
+      if (!targetId) return;
       mutateStructure(
         moveField(
           draft.structure,
           selection.tabId,
           selection.sectionId,
-          selection.fieldId,
+          targetId,
           direction,
         ),
       );
@@ -337,6 +369,8 @@ export function useBuilder(initial?: BuilderDraft | null) {
     selection,
     selectedField,
     load,
+    reset,
+    importStructure,
     updateMeta,
     updateStructure,
     selectTab,

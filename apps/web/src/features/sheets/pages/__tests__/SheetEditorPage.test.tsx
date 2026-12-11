@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 
 jest.mock('sonner', () => ({
   toast: {
@@ -196,5 +196,78 @@ describe('SheetEditorPage', () => {
     expect(screen.getByTestId('save-status')).toHaveTextContent(
       'Erro ao salvar',
     );
+  });
+
+  it('shows Salvando… immediately during debounce and flushes pending edit on unmount', async () => {
+    (apiClient.sheets.update as jest.Mock).mockResolvedValue({
+      ...detailFixture,
+      data: { str: 16 },
+    });
+
+    const { unmount } = renderEditor();
+    const strInput = await screen.findByLabelText(/Strength/i);
+    fireEvent.change(strInput, { target: { value: '16' } });
+
+    expect(screen.getByTestId('save-status')).toHaveTextContent('Salvando…');
+    expect(apiClient.sheets.update).not.toHaveBeenCalled();
+
+    unmount();
+    await waitFor(() =>
+      expect(apiClient.sheets.update).toHaveBeenCalledWith(detailFixture.id, {
+        data: { str: 16 },
+      }),
+    );
+  });
+
+  it('resets state cleanly when switching sheet id and closes DiceOverlayModal on Escape', async () => {
+    const secondFixture = {
+      ...detailFixture,
+      id: '00000000-0000-4000-8000-000000000002',
+      character: 'Saruman',
+      data: { str: 8 },
+    };
+    (apiClient.sheets.detail as jest.Mock).mockImplementation(
+      (sheetId: string) =>
+        Promise.resolve(
+          sheetId === secondFixture.id ? secondFixture : detailFixture,
+        ),
+    );
+    (apiClient.sheets.update as jest.Mock).mockResolvedValue(detailFixture);
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[`/sheets/${detailFixture.id}`]}>
+          <Link to={`/sheets/${secondFixture.id}`}>Go Second</Link>
+          <Routes>
+            <Route path="/sheets/:id" element={<SheetEditorPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const charInput = await screen.findByLabelText('Nome do personagem');
+    fireEvent.change(charInput, { target: { value: 'Unsaved Name' } });
+
+    // Open Quick Roll and test Escape + z-[200]
+    fireEvent.click(screen.getByRole('button', { name: /Quick Roll/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Quick Roll' });
+    expect(dialog).toHaveClass('z-[200]');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(
+      screen.queryByRole('dialog', { name: 'Quick Roll' }),
+    ).not.toBeInTheDocument();
+
+    // Switch route in-place without unmounting SheetEditorPage
+    fireEvent.click(screen.getByRole('link', { name: 'Go Second' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Nome do personagem')).toHaveValue(
+        'Saruman',
+      ),
+    );
+    expect(screen.getByLabelText(/Strength/i)).toHaveValue(8);
   });
 });

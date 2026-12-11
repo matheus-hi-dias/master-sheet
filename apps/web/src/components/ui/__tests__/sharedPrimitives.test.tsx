@@ -116,4 +116,16 @@ describe('shared DotTracker', () => {
 
     expect(onChange).toHaveBeenCalledWith(2);
   });
+
+  it('uses flex-wrap on container and shrink-0 on dot buttons for narrow viewports', () => {
+    const { container } = render(
+      <DotTracker value={1} maxDots={5} onChange={jest.fn()} />,
+    );
+
+    const wrapper = container.firstElementChild;
+    expect(wrapper).toHaveClass('flex-wrap');
+    expect(screen.getByRole('button', { name: 'Dot 1 of 5' })).toHaveClass(
+      'shrink-0',
+    );
+  });
 });

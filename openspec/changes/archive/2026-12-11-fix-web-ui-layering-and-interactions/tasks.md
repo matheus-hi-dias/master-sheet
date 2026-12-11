@@ -1,0 +1,8 @@
+## Tasks
+
+- [x] 1. Add shared app-local hooks `apps/web/src/hooks/useEscapeKey.ts` and `apps/web/src/hooks/useNavActions.ts` to centralize Escape handling and Sidebar/BottomNav navigation, theme, and logout actions without duplication.
+- [x] 2. Fix Web visual layering, modal/drawer z-index & Escape closing, `.animate-dice-in` offset, `JsonModal` scroll layout, `Input` tooltip/Login overflow, `DynamicFormMapper` responsive grid, `DotTracker` wrapping (`packages/ui`), `BottomNav` theme/logout controls, `TemplatesHub`/`Dashboard` filter layering & pagination clamping, and write/update regression tests (TDD).
+- [x] 3. Fix `RepeaterField` controlled state, `RepeaterNumberInput` editing, `FieldInput` `Controller` binding and semantic non-`<label>` wrappers for `dots`/`repeater`/`formula`, plus `useSheetEditor`/`useSheetUpdateMutation` saving status, unmount/switch flush, and per-ID isolation with TDD regression tests.
+- [x] 4. Fix `StructureCanvas`, `FieldConfigForm` (`ChildEditor` label/ID + full-structure ID deduplication), `useBuilder` explicit targets & `reset`/`importStructure`, and `TemplateBuilder` draft lifecycle, JSON import, `shapeKey`, and save clearing/invalidation with TDD regression tests.
+- [x] 5. Fix `TagAutocomplete` timer cleanup/`mouseDown`/`Escape`/`Enter`, `useTagFilterState.clearTags`, `useAuthStore` `isBootstrapping` gate, `App.tsx` public email verification routes & bootstrap spinner, `EmailVerify` StrictMode guard & `<Button>`, and `EmailVerified` `text-text-muted` class with TDD regression tests.
+- [x] 6. Run full local verification gate (`check-types`, `test`, `lint`, `build`, `check:web-bundle`, `verify:invariants`, `verify:design-system`, `format:check`, `openspec validate --strict`).

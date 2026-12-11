@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { evaluateFormula } from '@master-sheet/sheet-engine/formula';
 import { cn } from '../../../lib/utils';
@@ -6,13 +6,17 @@ import type {
   FieldDefinition,
   RepeaterFieldDefinition,
 } from '@master-sheet/contracts';
-import { buildItemDefaults } from '@master-sheet/contracts';
+import {
+  appendRepeaterItem,
+  removeRepeaterItem,
+  updateRepeaterItem,
+} from '@master-sheet/contracts';
 import { DotTracker } from '@master-sheet/ui/dot-tracker';
 
 interface RepeaterFieldProps {
   field: RepeaterFieldDefinition;
-  initialItems: Record<string, unknown>[];
-  onItemsChange: (items: Record<string, unknown>[]) => void;
+  items: Record<string, unknown>[];
+  onChange: (items: Record<string, unknown>[]) => void;
 }
 
 const inputClass =
@@ -36,6 +40,62 @@ function evaluateInItem(
   }
 }
 
+function isIncompleteNumberPrefix(trimmed: string): boolean {
+  return (
+    trimmed === '' || trimmed === '-' || trimmed === '.' || trimmed === '-.'
+  );
+}
+
+function RepeaterNumberInput({
+  value,
+  min,
+  max,
+  step,
+  onChange,
+}: {
+  value: unknown;
+  min?: number;
+  max?: number;
+  step?: number;
+  onChange: (value: number) => void;
+}) {
+  const [focused, setFocused] = useState(false);
+  const [draftRaw, setDraftRaw] = useState('');
+  const propRaw = value === undefined || value === null ? '' : String(value);
+  const displayValue = focused ? draftRaw : propRaw;
+
+  return (
+    <input
+      type="number"
+      min={min}
+      max={max}
+      step={step}
+      value={displayValue}
+      onFocus={() => {
+        setDraftRaw(propRaw);
+        setFocused(true);
+      }}
+      onBlur={() => {
+        setFocused(false);
+      }}
+      onChange={(e) => {
+        const nextRaw = e.target.value;
+        setFocused(true);
+        setDraftRaw(nextRaw);
+        const trimmed = nextRaw.trim();
+        if (isIncompleteNumberPrefix(trimmed)) {
+          return;
+        }
+        const parsed = Number(trimmed);
+        if (Number.isFinite(parsed)) {
+          onChange(parsed);
+        }
+      }}
+      className={inputClass}
+    />
+  );
+}
+
 function ItemFieldInput({
   field,
   item,
@@ -48,14 +108,12 @@ function ItemFieldInput({
   switch (field.type) {
     case 'number':
       return (
-        <input
-          type="number"
+        <RepeaterNumberInput
+          value={item[field.id]}
           min={field.min}
           max={field.max}
           step={field.step}
-          value={(item[field.id] as number | undefined) ?? 0}
-          onChange={(e) => onChange(e.target.valueAsNumber || 0)}
-          className={inputClass}
+          onChange={onChange}
         />
       );
     case 'text':
@@ -124,33 +182,17 @@ function ItemFieldInput({
   }
 }
 
-export function RepeaterField({
-  field,
-  initialItems,
-  onItemsChange,
-}: RepeaterFieldProps) {
-  const [items, setItems] = useState<Record<string, unknown>[]>(
-    initialItems.length > 0
-      ? initialItems
-      : [buildItemDefaults(field.itemSchema)],
-  );
-
-  useEffect(() => {
-    onItemsChange(items);
-  }, [items, onItemsChange]);
-
+export function RepeaterField({ field, items, onChange }: RepeaterFieldProps) {
   const updateItem = (index: number, key: string, value: unknown) => {
-    setItems((prev) =>
-      prev.map((item, i) => (i === index ? { ...item, [key]: value } : item)),
-    );
+    onChange(updateRepeaterItem(items, index, key, value));
   };
 
   const addItem = () => {
-    setItems((prev) => [...prev, buildItemDefaults(field.itemSchema)]);
+    onChange(appendRepeaterItem(items, field.itemSchema));
   };
 
   const removeItem = (index: number) => {
-    setItems((prev) => prev.filter((_, i) => i !== index));
+    onChange(removeRepeaterItem(items, index));
   };
 
   return (
@@ -170,18 +212,36 @@ export function RepeaterField({
           </button>
 
           <div className="grid gap-2.5 mt-1 pr-8">
-            {field.itemSchema.map((itemField) => (
-              <label key={itemField.id} className="block">
+            {field.itemSchema.map((itemField) => {
+              const labelSpan = (
                 <span className="block text-[11px] font-bold uppercase tracking-widest text-text-muted mb-1">
                   {itemField.label}
                 </span>
+              );
+              const control = (
                 <ItemFieldInput
                   field={itemField}
                   item={item}
                   onChange={(v) => updateItem(index, itemField.id, v)}
                 />
-              </label>
-            ))}
+              );
+
+              if (itemField.type === 'dots' || itemField.type === 'formula') {
+                return (
+                  <div key={itemField.id} className="block">
+                    {labelSpan}
+                    {control}
+                  </div>
+                );
+              }
+
+              return (
+                <label key={itemField.id} className="block">
+                  {labelSpan}
+                  {control}
+                </label>
+              );
+            })}
           </div>
         </div>
       ))}

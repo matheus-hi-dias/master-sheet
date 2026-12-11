@@ -37,12 +37,18 @@ describe('EmailVerified', () => {
 
   it('calls resendVerification when email provided', async () => {
     render(
-      <MemoryRouter initialEntries={['/email-verified?status=invalid']}>
+      <MemoryRouter
+        initialEntries={['/email-verified?status=invalid&message=Expired']}
+      >
         <Routes>
           <Route path="/email-verified" element={<EmailVerified />} />
         </Routes>
       </MemoryRouter>,
     );
+
+    const msgEl = screen.getByText('Expired');
+    expect(msgEl).toHaveClass('text-text-muted');
+    expect(msgEl).not.toHaveClass('text-muted');
 
     const input = screen.getByPlaceholderText(
       /Seu e-mail/i,
