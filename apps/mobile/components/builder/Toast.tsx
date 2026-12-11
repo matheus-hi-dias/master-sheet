@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckCircle2, AlertTriangle } from 'lucide-react-native';
 
 export interface ToastState {
@@ -15,6 +16,7 @@ export function Toast({
   onHide: () => void;
 }) {
   const opacity = useRef(new Animated.Value(0)).current;
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     if (!toast) return;
@@ -44,8 +46,8 @@ export function Toast({
   return (
     <Animated.View
       pointerEvents="none"
-      style={{ opacity }}
-      className="absolute top-4 left-4 right-4 z-50"
+      style={{ opacity, top: insets.top + 12 }}
+      className="absolute left-4 right-4 z-50"
     >
       <Animated.View
         className="bg-bg-panel border border-border rounded-card px-3 py-3 flex-row items-center gap-2.5"

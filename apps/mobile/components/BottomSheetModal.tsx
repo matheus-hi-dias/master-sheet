@@ -1,6 +1,8 @@
 import React from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   View,
@@ -60,7 +62,10 @@ export function BottomSheetModal({
       animationType={animationType}
       onRequestClose={onClose}
     >
-      <View className="flex-1 justify-end bg-black/60">
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        className="flex-1 justify-end bg-black/60"
+      >
         <Pressable
           accessibilityRole={backdropAccessibilityLabel ? 'button' : undefined}
           accessibilityLabel={backdropAccessibilityLabel}
@@ -100,7 +105,7 @@ export function BottomSheetModal({
 
           {footer}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

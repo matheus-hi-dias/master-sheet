@@ -16,10 +16,12 @@ import {
   Platform,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft, Eye, Save, TriangleAlert } from 'lucide-react-native';
 import { useBuilder, type BuilderDraft } from '../hooks/useBuilder';
 import {
+  collectAllIds,
   dependencyCandidates,
   fieldLabelMap,
   type DepCandidate,
@@ -64,11 +66,13 @@ function draftFromTemplate(template: TemplateSummary): BuilderDraft {
 
 export default function BuilderScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { templateId } = useLocalSearchParams<{ templateId?: string }>();
   const editingId = typeof templateId === 'string' ? templateId : undefined;
 
   const [initial, setInitial] = useState<BuilderDraft | null>(null);
   const [loading, setLoading] = useState(Boolean(editingId));
+  const [loadError, setLoadError] = useState(false);
   const [level, setLevel] = useState<Level>({ kind: 'tabs' });
   const [inspector, setInspector] = useState<InspectorTarget | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -78,20 +82,27 @@ export default function BuilderScreen() {
 
   const builder = useBuilder(initial);
 
+  const loadTemplate = useCallback((targetId: string) => {
+    setLoading(true);
+    setLoadError(false);
+    apiClient.templates
+      .detail(targetId)
+      .then((template) => setInitial(draftFromTemplate(template)))
+      .catch(() => {
+        setLoadError(true);
+        setToast({
+          type: 'error',
+          text: 'Não foi possível carregar o modelo para edição.',
+        });
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
   useEffect(() => {
     if (editingId) {
-      apiClient.templates
-        .detail(editingId)
-        .then((template) => setInitial(draftFromTemplate(template)))
-        .catch(() =>
-          setToast({
-            type: 'error',
-            text: 'Não foi possível carregar o modelo para edição.',
-          }),
-        )
-        .finally(() => setLoading(false));
+      loadTemplate(editingId);
     }
-  }, [editingId]);
+  }, [editingId, loadTemplate]);
 
   const showToast = useCallback((next: ToastState) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -155,6 +166,12 @@ export default function BuilderScreen() {
         : (section?.title ?? 'Seções');
 
   const handleSave = async () => {
+    const trimmedName = builder.draft.name.trim();
+    if (!trimmedName) {
+      showToast({ type: 'error', text: 'Informe um nome para o modelo.' });
+      return;
+    }
+
     if (builder.errors.length > 0) {
       showToast({ type: 'error', text: builder.errors[0] });
       return;
@@ -163,12 +180,11 @@ export default function BuilderScreen() {
     if (saving) return;
     setSaving(true);
 
-    const { name, description, system, isPublic, tags, structure } =
-      builder.draft;
+    const { description, system, isPublic, tags, structure } = builder.draft;
 
     const payload = {
-      name,
-      description: description || undefined,
+      name: trimmedName,
+      description: description.trim(),
       system,
       isPublic,
       tags,
@@ -181,6 +197,10 @@ export default function BuilderScreen() {
       } else {
         await apiClient.templates.create(payload);
       }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['mobile-templates'] }),
+        queryClient.invalidateQueries({ queryKey: ['tags', 'template'] }),
+      ]);
       showToast({ type: 'ok', text: 'Modelo salvo com sucesso!' });
       toastTimer.current = setTimeout(() => router.back(), 700);
     } catch (error) {
@@ -204,6 +224,40 @@ export default function BuilderScreen() {
       >
         <ActivityIndicator size="large" color={colors.gold} />
         <Text className="text-xs text-text-muted mt-3">Carregando modelo…</Text>
+      </SafeAreaView>
+    );
+  }
+
+  if (editingId && loadError) {
+    return (
+      <SafeAreaView
+        edges={['top']}
+        className="flex-1 bg-bg-app items-center justify-center p-6"
+      >
+        <TriangleAlert size={42} color="#e74c3c" className="mb-3" />
+        <Text className="font-display font-bold text-base text-danger text-center mb-2">
+          Não foi possível carregar o modelo para edição.
+        </Text>
+        <View className="flex-row gap-3 mt-3">
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.back()}
+            className="border border-border px-4 py-2.5 rounded-card"
+          >
+            <Text className="text-text-muted text-xs font-bold uppercase tracking-widest">
+              Voltar
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => loadTemplate(editingId)}
+            className="border border-gold bg-gold/10 px-4 py-2.5 rounded-card"
+          >
+            <Text className="text-gold text-xs font-bold uppercase tracking-widest">
+              Tentar novamente
+            </Text>
+          </Pressable>
+        </View>
       </SafeAreaView>
     );
   }
@@ -258,8 +312,11 @@ export default function BuilderScreen() {
         <View className="mx-4 mt-3 bg-danger/10 border border-danger/40 rounded-card px-3 py-2.5 flex-row items-start gap-2">
           <TriangleAlert size={15} color="#e74c3c" className="mt-0.5" />
           <View className="flex-1" style={{ gap: 2 }}>
-            {builder.errors.map((error) => (
-              <Text key={error} className="text-[11px] text-danger font-body">
+            {builder.errors.map((error, index) => (
+              <Text
+                key={`${index}-${error}`}
+                className="text-[11px] text-danger font-body"
+              >
                 {error}
               </Text>
             ))}
@@ -308,6 +365,7 @@ export default function BuilderScreen() {
 
       <FieldInspectorSheet
         field={selectedField}
+        allIds={collectAllIds(builder.draft.structure)}
         candidates={candidates}
         labelById={labelById}
         previewContext={previewContext}

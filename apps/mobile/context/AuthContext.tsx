@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import type { AuthUserResponse } from '@master-sheet/contracts';
 import { apiClient, mobileTokenProvider } from '@/lib/apiClient';
 
@@ -28,6 +29,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const wasAuthenticatedRef = useRef(false);
   const loggingOutRef = useRef(false);
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     const unsubscribe = mobileTokenProvider.subscribe((session) => {
@@ -43,13 +45,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       setIsAuthenticated(false);
 
-      if (wasAuthenticated && !loggingOutRef.current) {
-        router.replace('/login');
+      if (wasAuthenticated) {
+        queryClient.clear();
+        if (!loggingOutRef.current) {
+          router.replace('/login');
+        }
       }
     });
 
     return unsubscribe;
-  }, [router]);
+  }, [queryClient, router]);
 
   const refresh = useCallback(() => mobileTokenProvider.refresh(), []);
 
@@ -93,10 +98,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .catch(() => undefined);
     } finally {
       await mobileTokenProvider.clearSession();
+      queryClient.clear();
       loggingOutRef.current = false;
       router.replace('/login');
     }
-  }, [router]);
+  }, [queryClient, router]);
 
   return (
     <AuthContext.Provider

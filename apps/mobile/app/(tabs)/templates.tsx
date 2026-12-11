@@ -1,21 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  FlatList,
-  Pressable,
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  TextInput,
-} from 'react-native';
+import { View, Text, Pressable, Alert, TextInput } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   FolderOpen,
   Compass,
-  AlertTriangle,
   Search,
   ChevronRight,
   Pencil,
@@ -25,6 +19,10 @@ import {
 import { apiClient } from '../../lib/apiClient';
 import { SYSTEM_LABELS, totalFields } from '@master-sheet/contracts';
 import type { TemplateSummary } from '../../types/template';
+import {
+  InfiniteFlatList,
+  getNextPaginatedPageParam,
+} from '../../components/InfiniteFlatList';
 import { useTagFilter } from '../../hooks/useTagFilter';
 import { TemplateFilterMenu } from '../../components/TemplateFilterMenu';
 import { TemplatePreviewBottomSheet } from '../../components/TemplatePreviewBottomSheet';
@@ -48,6 +46,7 @@ function useDebouncedValue(value: string, delay = 350): string {
 
 export default function TemplatesScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [activeSystem, setActiveSystem] = useState('');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
@@ -60,16 +59,7 @@ export default function TemplatesScreen() {
   const activeFilterCount =
     (activeSystem ? 1 : 0) + tagFilter.selectedTags.length;
 
-  const {
-    data,
-    isLoading,
-    isError,
-    isFetchingNextPage,
-    isRefetching,
-    hasNextPage,
-    fetchNextPage,
-    refetch,
-  } = useInfiniteQuery({
+  const templatesQuery = useInfiniteQuery({
     queryKey: [
       'mobile-templates',
       {
@@ -89,10 +79,7 @@ export default function TemplatesScreen() {
         page: pageParam,
         limit: 12,
       }),
-    getNextPageParam: (lastPage) =>
-      lastPage.meta.page < lastPage.meta.totalPages
-        ? lastPage.meta.page + 1
-        : undefined,
+    getNextPageParam: getNextPaginatedPageParam,
   });
 
   const createSheetMutation = useMutation({
@@ -104,6 +91,7 @@ export default function TemplatesScreen() {
       });
     },
     onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['mobile-sheets'] });
       setPreviewTemplate(null);
       Alert.alert(
         'Ficha Criada! ✦',
@@ -125,7 +113,8 @@ export default function TemplatesScreen() {
     },
   });
 
-  const templates = data?.pages.flatMap((page) => page.data) ?? [];
+  const templates =
+    templatesQuery.data?.pages.flatMap((page) => page.data) ?? [];
 
   const renderTemplateCard = ({ item }: { item: TemplateSummary }) => {
     const isOfficial = item.isOfficial || item.author?.name === 'Master-Sheet';
@@ -305,94 +294,55 @@ export default function TemplatesScreen() {
       </View>
 
       {/* Lista */}
-      {isLoading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color={colors.gold} />
-        </View>
-      ) : isError ? (
-        <View className="flex-1 items-center justify-center p-6">
-          <AlertTriangle
-            size={48}
-            color="#e74c3c"
-            className="mb-3 animate-pulse"
-          />
-          <Text className="font-display font-bold text-base text-danger text-center mb-1">
-            Falha ao carregar modelos
-          </Text>
-          <Text className="text-xs text-text-muted text-center">
-            Não foi possível listar os modelos no momento. puxe para recarregar.
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          data={templates}
-          keyExtractor={(item) => item.id}
-          renderItem={renderTemplateCard}
-          contentContainerStyle={{ padding: 16, flexGrow: 1 }}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefetching}
-              onRefresh={() => {
-                void refetch();
-              }}
-              tintColor={colors.gold}
-              colors={[colors.gold]}
-            />
-          }
-          onEndReached={() => {
-            if (hasNextPage && !isFetchingNextPage) fetchNextPage();
-          }}
-          onEndReachedThreshold={0.4}
-          ListFooterComponent={
-            isFetchingNextPage ? (
-              <View className="py-4 items-center">
-                <ActivityIndicator size="small" color={colors.gold} />
-              </View>
-            ) : undefined
-          }
-          ListEmptyComponent={
-            scope === 'mine' ? (
-              <View className="flex-1 items-center justify-center py-12">
-                <Compass
-                  size={48}
-                  color={colors.gold}
-                  opacity={0.5}
-                  className="mb-4 animate-pulse"
-                />
-                <Text className="font-display font-bold text-base text-text-main text-center mb-1">
-                  Nenhum modelo seu ainda
+      <InfiniteFlatList
+        data={templates}
+        keyExtractor={(item) => item.id}
+        renderItem={renderTemplateCard}
+        query={templatesQuery}
+        errorTitle="Falha ao carregar modelos"
+        errorMessage="Não foi possível listar os modelos no momento. Puxe ou toque para recarregar."
+        ListEmptyComponent={
+          scope === 'mine' ? (
+            <View className="flex-1 items-center justify-center py-12">
+              <Compass
+                size={48}
+                color={colors.gold}
+                opacity={0.5}
+                className="mb-4 animate-pulse"
+              />
+              <Text className="font-display font-bold text-base text-text-main text-center mb-1">
+                Nenhum modelo seu ainda
+              </Text>
+              <Text className="text-xs text-text-muted text-center max-w-xs mb-4">
+                Crie seu primeiro modelo para montar sua própria ficha.
+              </Text>
+              <Pressable
+                onPress={() => router.push(BUILDER_HREF)}
+                className="bg-gold px-5 py-3 rounded-card items-center active:bg-gold-dim"
+              >
+                <Text className="text-on-gold font-bold text-xs uppercase tracking-widest">
+                  + Criar modelo
                 </Text>
-                <Text className="text-xs text-text-muted text-center max-w-xs mb-4">
-                  Crie seu primeiro modelo para montar sua própria ficha.
-                </Text>
-                <Pressable
-                  onPress={() => router.push(BUILDER_HREF)}
-                  className="bg-gold px-5 py-3 rounded-card items-center active:bg-gold-dim"
-                >
-                  <Text className="text-on-gold font-bold text-xs uppercase tracking-widest">
-                    + Criar modelo
-                  </Text>
-                </Pressable>
-              </View>
-            ) : (
-              <View className="flex-1 items-center justify-center py-12">
-                <Compass
-                  size={48}
-                  color={colors.gold}
-                  opacity={0.5}
-                  className="mb-4 animate-pulse"
-                />
-                <Text className="font-display font-bold text-base text-text-main text-center mb-1">
-                  Nenhum sistema encontrado
-                </Text>
-                <Text className="text-xs text-text-muted text-center max-w-xs">
-                  Tente ajustar a busca ou os filtros aplicados.
-                </Text>
-              </View>
-            )
-          }
-        />
-      )}
+              </Pressable>
+            </View>
+          ) : (
+            <View className="flex-1 items-center justify-center py-12">
+              <Compass
+                size={48}
+                color={colors.gold}
+                opacity={0.5}
+                className="mb-4 animate-pulse"
+              />
+              <Text className="font-display font-bold text-base text-text-main text-center mb-1">
+                Nenhum sistema encontrado
+              </Text>
+              <Text className="text-xs text-text-muted text-center max-w-xs">
+                Tente ajustar a busca ou os filtros aplicados.
+              </Text>
+            </View>
+          )
+        }
+      />
 
       <TemplateFilterMenu
         visible={filterMenuOpen}

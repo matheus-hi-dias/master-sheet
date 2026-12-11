@@ -21,6 +21,14 @@ export function TagFilterBar({ filter }: TagFilterBarProps) {
     return null;
   }
 
+  const availableNames = new Set(availableTags.map((t) => t.name));
+  const displayTags = [
+    ...selectedTags
+      .filter((name) => !availableNames.has(name))
+      .map((name) => ({ id: `selected:${name}`, name })),
+    ...availableTags,
+  ];
+
   return (
     <View className="mt-2.5 flex-row items-center gap-2">
       <View className="flex-row bg-bg-card border border-border rounded-card p-0.5">
@@ -50,7 +58,7 @@ export function TagFilterBar({ filter }: TagFilterBarProps) {
       <FlatList
         className="flex-1"
         horizontal
-        data={availableTags}
+        data={displayTags}
         keyExtractor={(tag) => tag.id}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ gap: 8, paddingVertical: 2 }}

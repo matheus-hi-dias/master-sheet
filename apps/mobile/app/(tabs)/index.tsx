@@ -1,44 +1,36 @@
-import React, { useState, useCallback } from 'react';
-import {
-  View,
-  Text,
-  FlatList,
-  Pressable,
-  ActivityIndicator,
-  RefreshControl,
-} from 'react-native';
+import React from 'react';
+import { View, Text, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import type { SheetSummary } from '@master-sheet/contracts';
+import {
+  InfiniteFlatList,
+  getNextPaginatedPageParam,
+} from '../../components/InfiniteFlatList';
 import { TagFilterBar } from '../../components/TagFilterBar';
 import { useTagFilter } from '../../hooks/useTagFilter';
 import { apiClient } from '../../lib/apiClient';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { FileText, Dices, AlertTriangle } from 'lucide-react-native';
+import { FileText, Dices } from 'lucide-react-native';
 import { colors } from '@/lib/colors';
 
 export default function SheetsScreen() {
   const router = useRouter();
-  const [refreshing, setRefreshing] = useState(false);
   const tagFilter = useTagFilter('sheet');
 
-  const {
-    data: sheetsResponse,
-    isLoading,
-    isError,
-    refetch,
-  } = useQuery({
+  const sheetsQuery = useInfiniteQuery({
     queryKey: ['mobile-sheets', tagFilter.filterParams],
-    queryFn: () => apiClient.sheets.list(tagFilter.filterParams),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      apiClient.sheets.list({
+        ...tagFilter.filterParams,
+        page: pageParam,
+        limit: 20,
+      }),
+    getNextPageParam: getNextPaginatedPageParam,
   });
 
-  const sheets = sheetsResponse?.data ?? [];
-
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await refetch();
-    setRefreshing(false);
-  }, [refetch]);
+  const sheets = sheetsQuery.data?.pages.flatMap((page) => page.data) ?? [];
 
   const renderItem = ({ item }: { item: SheetSummary }) => {
     const sheetName =
@@ -85,64 +77,38 @@ export default function SheetsScreen() {
         <TagFilterBar filter={tagFilter} />
       </View>
 
-      {isLoading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color={colors.gold} />
-        </View>
-      ) : isError ? (
-        <View className="flex-1 items-center justify-center p-6">
-          <AlertTriangle
-            size={48}
-            color="#e74c3c"
-            className="mb-3 animate-pulse"
-          />
-          <Text className="font-display font-bold text-base text-danger text-center mb-1">
-            Erro ao carregar fichas
-          </Text>
-          <Text className="text-xs text-text-muted text-center">
-            Verifique sua conexão ou tente recarregar.
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          data={sheets}
-          keyExtractor={(item) => item.id}
-          renderItem={renderItem}
-          contentContainerStyle={{ padding: 16, flexGrow: 1 }}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={colors.gold}
-              colors={[colors.gold]}
+      <InfiniteFlatList
+        data={sheets}
+        keyExtractor={(item) => item.id}
+        renderItem={renderItem}
+        query={sheetsQuery}
+        errorTitle="Erro ao carregar fichas"
+        errorMessage="Verifique sua conexão ou tente recarregar."
+        ListEmptyComponent={
+          <View className="flex-1 items-center justify-center py-12">
+            <FileText
+              size={48}
+              color={colors.gold}
+              opacity={0.5}
+              className="mb-4 animate-pulse"
             />
-          }
-          ListEmptyComponent={
-            <View className="flex-1 items-center justify-center py-12">
-              <FileText
-                size={48}
-                color={colors.gold}
-                opacity={0.5}
-                className="mb-4 animate-pulse"
-              />
-              <Text className="font-display font-bold text-base text-text-main text-center mb-2">
-                Nenhuma ficha criada
+            <Text className="font-display font-bold text-base text-text-main text-center mb-2">
+              Nenhuma ficha criada
+            </Text>
+            <Text className="text-xs text-text-muted text-center mb-6 max-w-xs">
+              Explore a galeria de modelos para criar seu primeiro personagem.
+            </Text>
+            <Pressable
+              onPress={() => router.push('/(tabs)/templates')}
+              className="bg-gold px-5 py-3 rounded-card active:opacity-80"
+            >
+              <Text className="text-on-gold font-bold text-xs uppercase tracking-widest text-center">
+                Explorar Modelos
               </Text>
-              <Text className="text-xs text-text-muted text-center mb-6 max-w-xs">
-                Explore a galeria de modelos para criar seu primeiro personagem.
-              </Text>
-              <Pressable
-                onPress={() => router.push('/(tabs)/templates')}
-                className="bg-gold px-5 py-3 rounded-card active:opacity-80"
-              >
-                <Text className="text-on-gold font-bold text-xs uppercase tracking-widest text-center">
-                  Explorar Modelos
-                </Text>
-              </Pressable>
-            </View>
-          }
-        />
-      )}
+            </Pressable>
+          </View>
+        }
+      />
     </SafeAreaView>
   );
 }

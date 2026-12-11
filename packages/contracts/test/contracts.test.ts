@@ -32,6 +32,7 @@ import {
   loginPayloadSchema,
   normalizeTagName,
   normalizeTags,
+  parseNumericInput,
   passwordMessageKey,
   removeLastTag,
   removeRepeaterItem,
@@ -571,4 +572,17 @@ test('tag normalization and listTagsQuerySchema enforce canonical dual-scope rul
       changed: true,
     },
   );
+});
+
+test('parseNumericInput classifies empty, incomplete, valid, and invalid drafts', () => {
+  assert.deepEqual(parseNumericInput(''), { kind: 'empty' });
+  assert.deepEqual(parseNumericInput('   '), { kind: 'empty' });
+  assert.deepEqual(parseNumericInput('-'), { kind: 'incomplete' });
+  assert.deepEqual(parseNumericInput('.'), { kind: 'incomplete' });
+  assert.deepEqual(parseNumericInput('-.'), { kind: 'incomplete' });
+  assert.deepEqual(parseNumericInput(' - '), { kind: 'incomplete' });
+  assert.deepEqual(parseNumericInput('42'), { kind: 'valid', value: 42 });
+  assert.deepEqual(parseNumericInput('-3.5'), { kind: 'valid', value: -3.5 });
+  assert.deepEqual(parseNumericInput('abc'), { kind: 'invalid' });
+  assert.deepEqual(parseNumericInput('Infinity'), { kind: 'invalid' });
 });

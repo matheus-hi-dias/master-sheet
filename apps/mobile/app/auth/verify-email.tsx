@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '@master-sheet/ui/button';
@@ -13,16 +13,7 @@ export default function VerifyEmailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  useEffect(() => {
-    if (token) {
-      handleVerification();
-    } else {
-      setError('Token de verificação ausente.');
-      setLoading(false);
-    }
-  }, [token]);
-
-  const handleVerification = async () => {
+  const handleVerification = useCallback(async () => {
     try {
       await apiClient.auth.verifyEmail({ token });
       setSuccess(true);
@@ -31,13 +22,26 @@ export default function VerifyEmailScreen() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [token]);
+
+  useEffect(() => {
+    if (token) {
+      void handleVerification();
+    } else {
+      setError('Token de verificação ausente.');
+      setLoading(false);
+    }
+  }, [token, handleVerification]);
 
   return (
     <View className="flex-1 items-center justify-center bg-bg-app p-6">
       <View className="w-full max-w-sm rounded-lg border border-border bg-bg-card p-8 items-center">
         <Text className="text-2xl font-bold text-text-main mb-4">
-          Verificando...
+          {loading
+            ? 'Verificando...'
+            : success
+              ? 'E-mail verificado'
+              : 'Falha na verificação'}
         </Text>
 
         {loading ? (

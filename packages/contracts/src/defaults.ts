@@ -92,3 +92,21 @@ export function toNumber(value: unknown): number {
 export function toStringValue(value: unknown): string {
   return value === null || value === undefined ? '' : String(value);
 }
+
+export type ParsedNumericInput =
+  | { kind: 'empty' }
+  | { kind: 'incomplete' }
+  | { kind: 'valid'; value: number }
+  | { kind: 'invalid' };
+
+export function parseNumericInput(raw: string): ParsedNumericInput {
+  const trimmed = raw.trim();
+  if (trimmed === '') return { kind: 'empty' };
+  if (trimmed === '-' || trimmed === '.' || trimmed === '-.') {
+    return { kind: 'incomplete' };
+  }
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed)
+    ? { kind: 'valid', value: parsed }
+    : { kind: 'invalid' };
+}

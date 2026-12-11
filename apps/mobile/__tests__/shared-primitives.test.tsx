@@ -1,3 +1,4 @@
+import { Text } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { Button } from '@master-sheet/ui/button';
@@ -55,6 +56,29 @@ describe('shared native Tag', () => {
 
     expect(screen.getByText('official')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'official' })).toBeNull();
+  });
+
+  it('wraps multi-node text arrays, numbers, and mixed children in Text nodes', () => {
+    const tag = 'dnd5e';
+    const { rerender } = render(
+      <Tag active onPress={jest.fn()} testID="multi-tag">
+        {tag} ×
+      </Tag>,
+    );
+
+    const button = screen.getByTestId('multi-tag');
+    const children = button.findAllByType(Text);
+    expect(children.length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('dnd5e ×')).toBeTruthy();
+
+    rerender(
+      <Tag onPress={jest.fn()} testID="mixed-tag">
+        + {12} <Text>pts</Text>
+      </Tag>,
+    );
+    expect(
+      screen.getByTestId('mixed-tag').findAllByType(Text).length,
+    ).toBeGreaterThanOrEqual(3);
   });
 });
 
