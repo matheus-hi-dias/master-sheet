@@ -1,5 +1,6 @@
 import { Dices, X } from 'lucide-react';
 import type { RollableAttribute } from '@master-sheet/sheet-engine/formula';
+import { useEscapeKey } from '../../../hooks/useEscapeKey';
 
 export interface RollResult {
   attribute: RollableAttribute;
@@ -26,13 +27,15 @@ export function DiceOverlayModal({
   onRoll,
   onClose,
 }: DiceOverlayModalProps) {
+  useEscapeKey(open, onClose);
+
   if (!open) {
     return null;
   }
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[200] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Quick Roll"

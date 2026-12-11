@@ -6,7 +6,7 @@ import { PageHeader } from '../../../components/ui/PageHeader';
 import { PaginationControls } from '../../../components/ui/PaginationControls';
 import { SearchInput } from '../../../components/ui/SearchInput';
 import { TagFilterControls } from '../../../components/ui/TagFilterControls';
-import { useListFilters } from '../../../hooks/useListFilters';
+import { useListFilters, usePageClamp } from '../../../hooks/useListFilters';
 import { SheetCard } from '../components/SheetCard';
 import { useDashboardSheets } from '../hooks/useDashboardSheets';
 
@@ -26,6 +26,8 @@ export function FichasPage() {
   const sheets = data?.data ?? [];
   const meta = data?.meta;
 
+  usePageClamp(meta?.totalPages, page, setPage);
+
   return (
     <div className="max-w-6xl mx-auto px-4 py-8 animate-fade-in">
       <PageHeader
@@ -37,7 +39,7 @@ export function FichasPage() {
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col md:flex-row gap-3 mb-6 items-start md:items-center">
+      <div className="relative z-20 flex flex-col md:flex-row gap-3 mb-6 items-start md:items-center">
         <SearchInput
           value={search}
           placeholder="Buscar ficha por nome..."
@@ -68,7 +70,7 @@ export function FichasPage() {
           </Button>
         }
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="relative z-0 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {sheets.map((sheet) => (
             <SheetCard
               key={sheet.id}

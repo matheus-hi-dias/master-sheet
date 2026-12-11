@@ -47,7 +47,14 @@ export function TagAutocomplete({
   };
 
   return (
-    <div className="relative w-full">
+    <div
+      className="relative w-full"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setFocused(false);
+        }
+      }}
+    >
       <div className="flex flex-wrap items-center gap-1.5 min-h-[38px] w-full bg-bg-panel border border-border rounded-card py-1.5 px-2.5 focus-within:border-gold focus-within:ring-2 focus-within:ring-gold/20 transition-all duration-200">
         {selected.map((tag) => (
           <Tag
@@ -65,11 +72,22 @@ export function TagAutocomplete({
           type="text"
           value={input}
           onFocus={() => setFocused(true)}
-          onBlur={() => setTimeout(() => setFocused(false), 150)}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              setFocused(false);
+              return;
+            }
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              if (canCommitTagInput(input, filteredSuggestions, allowCreate)) {
+                addTag(input);
+              }
+              return;
+            }
             if (
-              (e.key === 'Enter' || e.key === ',') &&
+              e.key === ',' &&
               canCommitTagInput(input, filteredSuggestions, allowCreate)
             ) {
               e.preventDefault();
@@ -92,7 +110,10 @@ export function TagAutocomplete({
             filteredSuggestions,
             allowCreate,
           )) && (
-          <div className="absolute z-20 left-0 right-0 mt-1 p-2 rounded-card border border-border bg-bg-card shadow-card flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
+          <div
+            onMouseDown={(e) => e.preventDefault()}
+            className="absolute z-30 left-0 right-0 mt-1 p-2 rounded-card border border-border bg-bg-card shadow-card flex flex-wrap gap-1.5 max-h-40 overflow-y-auto"
+          >
             {filteredSuggestions.map((suggestion) => (
               <Tag key={suggestion.id} onClick={() => addTag(suggestion.name)}>
                 {suggestion.name}

@@ -18,22 +18,22 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="w-full">
         {label && (
-          <div className="mb-1.5 flex items-center gap-1.5">
+          <div className="relative mb-1.5 flex items-center gap-1.5">
             <span className="block text-[11px] font-bold uppercase tracking-widest text-text-muted">
               {label}
             </span>
             {tooltip && (
-              <span className="group relative inline-flex items-center">
+              <span className="group inline-flex items-center">
                 <button
                   type="button"
-                  tabIndex={-1}
+                  tabIndex={0}
                   aria-label={tooltip}
                   title={tooltip}
                   className="cursor-help text-text-muted transition-colors hover:text-text-main"
                 >
                   <Info size={13} />
                 </button>
-                <span className="pointer-events-none absolute left-1/2 top-full z-20 mt-2 hidden w-64 -translate-x-1/2 rounded-md border border-border bg-bg-card px-3 py-2 text-[11px] leading-snug text-text-main shadow-card group-hover:block">
+                <span className="pointer-events-none absolute left-0 top-full z-20 mt-1.5 hidden w-full max-w-full rounded-md border border-border bg-bg-card px-3 py-2 text-[11px] leading-snug text-text-main shadow-card group-hover:block group-focus-within:block">
                   {tooltip}
                 </span>
               </span>

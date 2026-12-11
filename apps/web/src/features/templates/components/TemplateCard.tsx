@@ -18,6 +18,9 @@ export interface TemplateData {
 export interface TemplateCardProps {
   tmpl: TemplateData;
   mode: 'gallery' | 'mine';
+  isUsing?: boolean;
+  isForking?: boolean;
+  isDeleting?: boolean;
   onUse?: () => void;
   onDetail: () => void;
   onFork?: () => void;
@@ -28,6 +31,9 @@ export interface TemplateCardProps {
 export function TemplateCard({
   tmpl,
   mode,
+  isUsing = false,
+  isForking = false,
+  isDeleting = false,
   onUse,
   onDetail,
   onFork,
@@ -37,7 +43,7 @@ export function TemplateCard({
   const systemLabel = SYSTEM_LABELS[tmpl.system] ?? tmpl.system;
 
   return (
-    <div className="group bg-bg-panel border border-border rounded-card overflow-hidden transition-all duration-200 hover:border-[rgba(212,175,55,0.4)] hover:-translate-y-0.5 hover:shadow-[0_8px_32px_rgba(0,0,0,0.3)] animate-fade-in flex flex-col h-full">
+    <div className="relative isolate group bg-bg-panel border border-border rounded-card overflow-hidden transition-all duration-200 hover:border-[rgba(212,175,55,0.4)] hover:-translate-y-0.5 hover:shadow-[0_8px_32px_rgba(0,0,0,0.3)] animate-fade-in flex flex-col h-full">
       <div className="h-20 flex items-center justify-center relative overflow-hidden bg-[linear-gradient(135deg,rgba(212,175,55,0.05),rgba(212,175,55,0.12))] border-b border-border">
         <div className="absolute inset-0 bg-[repeating-linear-gradient(45deg,transparent,transparent_8px,rgba(212,175,55,0.025)_8px,rgba(212,175,55,0.025)_9px)]" />
         <span className="relative z-10 flex items-center justify-center text-gold">
@@ -50,8 +56,9 @@ export function TemplateCard({
               type="button"
               title="Duplicate template"
               aria-label="Duplicate template"
+              disabled={isForking}
               onClick={onFork}
-              className="absolute top-2 right-2 z-20 p-1.5 rounded-md bg-bg-card/80 border border-border text-text-muted hover:text-gold hover:border-gold transition-colors cursor-pointer"
+              className="absolute top-2 right-2 z-20 p-1.5 rounded-md bg-bg-card/80 border border-border text-text-muted hover:text-gold hover:border-gold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Copy size={13} />
             </button>
@@ -74,8 +81,9 @@ export function TemplateCard({
                 type="button"
                 title="Delete template"
                 aria-label="Delete template"
+                disabled={isDeleting}
                 onClick={onDelete}
-                className="p-1.5 rounded-md bg-bg-card/80 border border-border text-text-muted hover:text-danger hover:border-danger transition-colors cursor-pointer"
+                className="p-1.5 rounded-md bg-bg-card/80 border border-border text-text-muted hover:text-danger hover:border-danger transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Trash2 size={13} />
               </button>
@@ -125,7 +133,7 @@ export function TemplateCard({
           size="sm"
           onClick={onUse}
           className="flex-1"
-          disabled={!onUse}
+          disabled={!onUse || isUsing}
         >
           Usar Modelo
         </Button>

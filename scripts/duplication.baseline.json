@@ -1,7 +1,7 @@
 {
   "minTokens": 40,
   "minLines": 5,
-  "expectedCount": 28,
+  "expectedCount": 26,
   "clones": [
     {
       "id": "6c5fb4eb24fb",
@@ -204,28 +204,12 @@
       "reason": "App-local pt-BR message catalog mapping shared MessageKey codes from @master-sheet/contracts; each app owns its locale catalog."
     },
     {
-      "id": "8ea0f4c227e1",
-      "firstFile": "apps/web/src/components/layout/BottomNav.tsx",
-      "secondFile": "apps/web/src/components/layout/Sidebar.tsx",
-      "lines": 7,
-      "tokens": 72,
-      "reason": "Active route matching reduction over NAV_LINKS shared by mobile-viewport BottomNav and desktop Sidebar."
-    },
-    {
       "id": "00dd56b25cab",
       "firstFile": "apps/web/src/features/builder/components/BuilderHeader.tsx",
       "secondFile": "apps/web/src/features/templates/pages/TemplatesHub.tsx",
       "lines": 7,
       "tokens": 47,
       "reason": "HTML <select> options list over DEFAULT_SYSTEMS and SYSTEM_LABELS in two web template views."
-    },
-    {
-      "id": "402c5bafff69",
-      "firstFile": "apps/web/src/features/sheets/components/FieldInput.tsx",
-      "secondFile": "apps/web/src/features/sheets/components/RepeaterField.tsx",
-      "lines": 11,
-      "tokens": 72,
-      "reason": "Web HTML <select> JSX rendered by React Hook Form FieldInput and RepeaterField item rows."
     }
   ]
 }

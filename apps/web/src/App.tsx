@@ -12,6 +12,7 @@ import { SheetEditorPage } from './features/sheets/pages/SheetEditorPage';
 import { TemplatesHub } from './features/templates/pages/TemplatesHub';
 import { TemplateBuilder } from './features/builder/pages/TemplateBuilder';
 import { DashboardLayout } from './components/layout/DashboardLayout';
+import { LoadingSpinner } from './components/ui/LoadingSpinner';
 import { useAuthStore } from './store/useAuthStore';
 import { useThemeStore } from './store/useThemeStore';
 import { useEffect } from 'react';
@@ -28,6 +29,8 @@ const queryClient = new QueryClient({
 // Protected Route Wrapper
 const ProtectedRoute = ({ children }: { children: ReactNode }) => {
   const isAuth = useAuthStore((s) => s.isAuthenticated);
+  const isBootstrapping = useAuthStore((s) => s.isBootstrapping);
+  if (isBootstrapping) return <LoadingSpinner className="min-h-screen" />;
   if (!isAuth) return <Navigate to="/login" replace />;
   return children;
 };
@@ -35,6 +38,8 @@ const ProtectedRoute = ({ children }: { children: ReactNode }) => {
 // Login Route Wrapper (Redirect to dashboard if already logged in)
 const PublicRoute = ({ children }: { children: ReactNode }) => {
   const isAuth = useAuthStore((s) => s.isAuthenticated);
+  const isBootstrapping = useAuthStore((s) => s.isBootstrapping);
+  if (isBootstrapping) return <LoadingSpinner className="min-h-screen" />;
   if (isAuth) return <Navigate to="/fichas" replace />;
   return children;
 };
@@ -89,6 +94,40 @@ function ThemeProvider({ children }: { children: ReactNode }) {
   );
 }
 
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route
+        path="/login"
+        element={
+          <PublicRoute>
+            <Login />
+          </PublicRoute>
+        }
+      />
+      <Route path="/email-verified" element={<EmailVerified />} />
+      <Route path="/email-verify" element={<EmailVerify />} />
+      <Route path="/verify-email" element={<EmailVerify />} />
+
+      {/* Protected Layout wrapper */}
+      <Route
+        element={
+          <ProtectedRoute>
+            <DashboardLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="/fichas" element={<FichasPage />} />
+        <Route path="/sheets/:id" element={<SheetEditorPage />} />
+        <Route path="/templates" element={<TemplatesHub />} />
+        <Route path="/templates/builder" element={<TemplateBuilder />} />
+        <Route path="/templates/builder/:id" element={<TemplateBuilder />} />
+      </Route>
+    </Routes>
+  );
+}
+
 function App() {
   // Attempt silent refresh on app startup to bootstrap auth state
   useEffect(() => {
@@ -99,38 +138,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<Navigate to="/login" replace />} />
-            <Route
-              path="/login"
-              element={
-                <PublicRoute>
-                  <Login />
-                </PublicRoute>
-              }
-            />
-
-            {/* Protected Layout wrapper */}
-            <Route
-              element={
-                <ProtectedRoute>
-                  <DashboardLayout />
-                </ProtectedRoute>
-              }
-            >
-              <Route path="/fichas" element={<FichasPage />} />
-              <Route path="/sheets/:id" element={<SheetEditorPage />} />
-              <Route path="/templates" element={<TemplatesHub />} />
-              <Route path="/templates/builder" element={<TemplateBuilder />} />
-              <Route
-                path="/templates/builder/:id"
-                element={<TemplateBuilder />}
-              />
-              <Route path="/email-verified" element={<EmailVerified />} />
-              <Route path="/email-verify" element={<EmailVerify />} />
-              <Route path="/verify-email" element={<EmailVerify />} />
-            </Route>
-          </Routes>
+          <AppRoutes />
         </BrowserRouter>
       </ThemeProvider>
     </QueryClientProvider>

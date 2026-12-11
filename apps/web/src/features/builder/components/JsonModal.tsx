@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Copy, Download, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@master-sheet/ui/button';
+import { useEscapeKey } from '../../../hooks/useEscapeKey';
 import { cn } from '../../../lib/utils';
 import { parseTemplateStructure } from '../lib/structureImport';
 import {
@@ -30,6 +31,8 @@ export function JsonModal({
   );
   const [errors, setErrors] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
+
+  useEscapeKey(true, onClose);
 
   const handleImport = () => {
     const result = parseTemplateStructure(text);
@@ -68,14 +71,19 @@ export function JsonModal({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={
+        mode === 'import' ? 'Import template JSON' : 'Export template JSON'
+      }
       className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl border border-border rounded-card bg-bg-panel shadow-card overflow-hidden"
+        className="w-full max-w-2xl max-h-[90vh] flex flex-col border border-border rounded-card bg-bg-panel shadow-card overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2 px-4 py-3 border-b border-border">
+        <div className="shrink-0 flex items-center gap-2 px-4 py-3 border-b border-border">
           <h2 className="text-[13px] font-display font-bold uppercase tracking-[0.14em] text-text-main">
             {mode === 'import'
               ? 'Import template JSON'
@@ -91,7 +99,7 @@ export function JsonModal({
           </button>
         </div>
 
-        <div className="p-4">
+        <div className="p-4 flex-1 min-h-0 overflow-y-auto flex flex-col">
           {mode === 'import' ? (
             <p className="text-[12px] text-text-muted mb-3">
               Paste a template DSL export. The structure will replace the
@@ -113,7 +121,7 @@ export function JsonModal({
             readOnly={mode === 'export'}
             spellCheck={false}
             className={cn(
-              'w-full font-mono text-[12px] leading-relaxed bg-bg-card border border-border rounded-card p-3 text-text-main outline-none resize-y focus:border-gold',
+              'w-full min-h-[180px] max-h-[50vh] font-mono text-[12px] leading-relaxed bg-bg-card border border-border rounded-card p-3 text-text-main outline-none resize-y focus:border-gold',
               mode === 'export' && 'opacity-90 cursor-text select-text',
             )}
           />
@@ -130,7 +138,7 @@ export function JsonModal({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-t border-border">
+        <div className="shrink-0 flex flex-wrap items-center gap-2 px-4 py-3 border-t border-border">
           {mode === 'import' ? (
             <>
               <Button variant="gold" size="sm" onClick={handleImport}>

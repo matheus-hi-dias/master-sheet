@@ -4,6 +4,7 @@ import { apiClient, webTokenProvider } from '../lib/apiClient';
 
 interface AuthState {
   isAuthenticated: boolean;
+  isBootstrapping: boolean;
   accessToken: string | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -21,6 +22,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
   return {
     isAuthenticated: false,
+    isBootstrapping: true,
     accessToken: null,
     login: async (email, password) => {
       const session = await apiClient.auth.login({ email, password });
@@ -35,7 +37,12 @@ export const useAuthStore = create<AuthState>((set, get) => {
     },
     refresh: () => webTokenProvider.refresh(),
     bootstrap: async () => {
-      await get().refresh();
+      set({ isBootstrapping: true });
+      try {
+        await get().refresh();
+      } finally {
+        set({ isBootstrapping: false });
+      }
     },
   };
 });

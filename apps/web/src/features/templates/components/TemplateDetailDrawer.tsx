@@ -18,6 +18,7 @@ import {
   structureDefaultValues,
   SYSTEM_LABELS,
 } from '@master-sheet/contracts';
+import { useEscapeKey } from '../../../hooks/useEscapeKey';
 import { apiClient } from '../../../lib/apiClient';
 import { useCreateSheet } from '../../sheets/hooks/useCreateSheet';
 import type { TemplateSummary } from '../types/templates';
@@ -34,6 +35,7 @@ export function TemplateDetailDrawer({
 }: TemplateDetailDrawerProps) {
   const forkMutation = useForkTemplate();
   const createSheetMutation = useCreateSheet(onClose);
+  useEscapeKey(true, onClose);
 
   const { data: detail } = useQuery({
     queryKey: ['template-detail', template.id],
@@ -69,7 +71,7 @@ export function TemplateDetailDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end"
+      className="fixed inset-0 z-[200] flex justify-end"
       role="dialog"
       aria-modal="true"
     >

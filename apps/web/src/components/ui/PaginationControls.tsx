@@ -18,7 +18,7 @@ export function PaginationControls({
   nextLabel = 'Next',
   onPageChange,
 }: PaginationControlsProps) {
-  if (totalPages <= 1) return null;
+  if (totalPages <= 1 && page <= 1) return null;
 
   return (
     <div className="flex items-center justify-center gap-3 mt-8">

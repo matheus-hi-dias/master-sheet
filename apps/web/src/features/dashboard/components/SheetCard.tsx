@@ -23,7 +23,7 @@ export function SheetCard({
   const systemLabel = SYSTEM_LABELS[systemKey] ?? systemKey;
 
   return (
-    <article className="bg-bg-card border border-border rounded-card p-5 flex flex-col justify-between gap-4 hover:border-gold/50 transition-colors">
+    <article className="relative isolate bg-bg-card border border-border rounded-card p-5 flex flex-col justify-between gap-4 hover:border-gold/50 transition-colors">
       <div>
         <div className="flex items-start justify-between gap-2 mb-2">
           <button

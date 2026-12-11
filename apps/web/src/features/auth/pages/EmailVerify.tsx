@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { apiClient } from '../../../lib/apiClient';
 import { Button } from '@master-sheet/ui/button';
@@ -15,35 +15,38 @@ export function EmailVerify() {
 
   const [loading, setLoading] = useState(false);
   const [localToken, setLocalToken] = useState(token);
+  const autoSubmittedTokenRef = useRef<string | null>(null);
+
+  const handleVerify = useCallback(
+    async (t: string) => {
+      setLoading(true);
+      try {
+        const res = await apiClient.auth.verifyEmail({ token: t });
+        // If API returns status, map it; otherwise assume success
+        const status = res?.status || 'success';
+        navigate(`/email-verified?status=${status}`);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'invalid';
+        if (msg.toLowerCase().includes('expired')) {
+          navigate('/email-verified?status=expired');
+        } else {
+          navigate(
+            '/email-verified?status=invalid&message=' + encodeURIComponent(msg),
+          );
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [navigate],
+  );
 
   useEffect(() => {
-    if (token) {
-      // attempt POST fallback automatically
-      handleVerify(token);
+    if (token && autoSubmittedTokenRef.current !== token) {
+      autoSubmittedTokenRef.current = token;
+      void handleVerify(token);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  async function handleVerify(t: string) {
-    setLoading(true);
-    try {
-      const res = await apiClient.auth.verifyEmail({ token: t });
-      // If API returns status, map it; otherwise assume success
-      const status = res?.status || 'success';
-      navigate(`/email-verified?status=${status}`);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'invalid';
-      if (msg.toLowerCase().includes('expired')) {
-        navigate('/email-verified?status=expired');
-      } else {
-        navigate(
-          '/email-verified?status=invalid&message=' + encodeURIComponent(msg),
-        );
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
+  }, [token, handleVerify]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-bg-app">
@@ -61,13 +64,14 @@ export function EmailVerify() {
           onChange={(e) => setLocalToken(e.target.value)}
         />
         <div className="flex justify-center gap-2">
-          <button
-            className="btn btn-primary"
+          <Button
+            variant="gold"
+            size="md"
             onClick={() => handleVerify(localToken)}
             disabled={loading || !localToken}
           >
             {loading ? 'Verificando...' : 'Verificar e-mail'}
-          </button>
+          </Button>
           <Button
             variant="outline"
             size="md"

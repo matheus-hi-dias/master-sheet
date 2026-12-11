@@ -7,6 +7,13 @@ import type { SheetForm, SheetFormValues } from '../types/sheet.types';
 import { createSheetResolver } from '../lib/sheetValidation';
 import { FieldInput } from './FieldInput';
 
+const GRID_COLUMNS_CLASS: Record<number, string> = {
+  1: 'grid-cols-1',
+  2: 'grid-cols-1 sm:grid-cols-2',
+  3: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
+  4: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
+};
+
 interface DynamicFormMapperProps {
   structure: TemplateStructure;
   initialValues?: Record<string, unknown>;
@@ -87,10 +94,10 @@ export function DynamicFormMapper({
             </h3>
 
             <div
-              className="grid gap-4"
-              style={{
-                gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-              }}
+              className={cn(
+                'grid gap-4',
+                GRID_COLUMNS_CLASS[columns] ?? GRID_COLUMNS_CLASS[1],
+              )}
             >
               {section.fields.map((field) => (
                 <FieldInput

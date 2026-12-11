@@ -9,6 +9,7 @@ import {
   PASSWORD_RULE_CODES,
   SUPPORTED_FIELD_TYPES,
   apiErrorMessageKey,
+  appendRepeaterItem,
   authRegisterResponseSchema,
   buildDefaultValues,
   buildItemDefaults,
@@ -33,6 +34,7 @@ import {
   normalizeTags,
   passwordMessageKey,
   removeLastTag,
+  removeRepeaterItem,
   sheetDetailSchema,
   sheetSummarySchema,
   tabFieldCount,
@@ -40,6 +42,7 @@ import {
   toApiErrorCode,
   toNumber,
   toStringValue,
+  updateRepeaterItem,
   updateSheetPayloadSchema,
   totalFields,
   type FieldDefinition,
@@ -246,6 +249,26 @@ test('buildItemDefaults uses the repeater schema', () => {
   ]);
 
   assert.deepEqual(defaults, { name: '' });
+});
+
+test('appendRepeaterItem, updateRepeaterItem, and removeRepeaterItem mutate immutably', () => {
+  const itemSchema: FieldDefinition[] = [
+    { id: 'weapon', label: 'Weapon', type: 'text' },
+    { id: 'bonus', label: 'Bonus', type: 'number', defaultValue: 1 },
+  ];
+  const initial: Record<string, unknown>[] = [];
+
+  const appended = appendRepeaterItem(initial, itemSchema);
+  assert.deepEqual(appended, [{ weapon: '', bonus: 1 }]);
+  assert.deepEqual(initial, []);
+
+  const updated = updateRepeaterItem(appended, 0, 'weapon', 'Longsword');
+  assert.deepEqual(updated, [{ weapon: 'Longsword', bonus: 1 }]);
+  assert.deepEqual(appended, [{ weapon: '', bonus: 1 }]);
+
+  const second = appendRepeaterItem(updated, itemSchema);
+  const removed = removeRepeaterItem(second, 0);
+  assert.deepEqual(removed, [{ weapon: '', bonus: 1 }]);
 });
 
 test('toNumber matches legacy frontend coercion', () => {

@@ -9,6 +9,7 @@ import { Controller } from 'react-hook-form';
 import { DotTracker } from '@master-sheet/ui/dot-tracker';
 import { FormulaField } from './FormulaField';
 import { RepeaterField } from './RepeaterField';
+import { SelectOptions, sheetInputClass } from './SelectOptions';
 
 interface FieldInputProps {
   field: FieldDefinition;
@@ -16,9 +17,6 @@ interface FieldInputProps {
   error?: string;
   onQuickRoll?: (fieldId: string) => void;
 }
-
-const inputClass =
-  'w-full bg-bg-panel border border-border rounded-card py-[10px] px-3 text-text-main font-body text-[13px] outline-none transition-all duration-200 placeholder:text-text-muted focus:border-gold focus:shadow-[0_0_0_3px_rgba(212,175,55,0.12)]';
 
 function renderInput(field: FieldDefinition, form: SheetForm) {
   const { register, setValue, getValues } = form;
@@ -33,7 +31,7 @@ function renderInput(field: FieldDefinition, form: SheetForm) {
           max={field.max}
           step={field.step}
           {...register(field.id)}
-          className={inputClass}
+          className={sheetInputClass}
         />
       );
     case 'text':
@@ -44,7 +42,7 @@ function renderInput(field: FieldDefinition, form: SheetForm) {
           maxLength={field.maxLength}
           placeholder={field.placeholder}
           {...register(field.id)}
-          className={inputClass}
+          className={sheetInputClass}
         />
       );
     case 'textarea':
@@ -55,7 +53,7 @@ function renderInput(field: FieldDefinition, form: SheetForm) {
           maxLength={field.maxLength}
           placeholder={field.placeholder}
           {...register(field.id)}
-          className={cn(inputClass, 'resize-y')}
+          className={cn(sheetInputClass, 'resize-y')}
         />
       );
     case 'dots':
@@ -78,13 +76,9 @@ function renderInput(field: FieldDefinition, form: SheetForm) {
         <select
           key={field.id}
           {...register(field.id)}
-          className={cn(inputClass, 'cursor-pointer')}
+          className={cn(sheetInputClass, 'cursor-pointer')}
         >
-          {(field.options ?? []).map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+          <SelectOptions options={field.options ?? []} />
         </select>
       );
     case 'checkbox': {
@@ -108,19 +102,25 @@ function renderInput(field: FieldDefinition, form: SheetForm) {
           setValue={setValue}
         />
       );
-    case 'repeater': {
-      const initialItems = (
-        (getValues(field.id) as Record<string, unknown>[] | undefined) ?? []
-      ).map((item) => ({ ...item }));
+    case 'repeater':
       return (
-        <RepeaterField
+        <Controller
           key={field.id}
-          field={field}
-          initialItems={initialItems}
-          onItemsChange={(items) => setValue(field.id, items)}
+          control={form.control}
+          name={field.id}
+          render={({ field: controlled }) => (
+            <RepeaterField
+              field={field}
+              items={
+                Array.isArray(controlled.value)
+                  ? (controlled.value as Record<string, unknown>[])
+                  : []
+              }
+              onChange={controlled.onChange}
+            />
+          )}
         />
       );
-    }
   }
 }
 
@@ -137,24 +137,41 @@ export function FieldInput({
     onQuickRoll !== undefined &&
     (field.type === 'formula' || NUMERIC_FIELD_TYPES.includes(field.type));
 
+  const usesLabelWrapper =
+    field.type !== 'dots' &&
+    field.type !== 'repeater' &&
+    field.type !== 'formula';
+  const labelId = `field-label-${field.id}`;
+
+  const labelContent = (
+    <>
+      <span
+        id={usesLabelWrapper ? undefined : labelId}
+        className={cn(
+          'block text-[11px] font-bold uppercase tracking-widest text-text-muted mb-1',
+          isRollable && 'pr-6',
+        )}
+      >
+        {field.label}
+      </span>
+      {renderInput(field, form)}
+      {resolvedError && (
+        <span role="alert" className="block text-xs text-danger mt-1">
+          {resolvedError}
+        </span>
+      )}
+    </>
+  );
+
   return (
     <div className="relative min-w-0">
-      <label className="block min-w-0">
-        <span
-          className={cn(
-            'block text-[11px] font-bold uppercase tracking-widest text-text-muted mb-1',
-            isRollable && 'pr-6',
-          )}
-        >
-          {field.label}
-        </span>
-        {renderInput(field, form)}
-        {resolvedError && (
-          <span role="alert" className="block text-xs text-danger mt-1">
-            {resolvedError}
-          </span>
-        )}
-      </label>
+      {usesLabelWrapper ? (
+        <label className="block min-w-0">{labelContent}</label>
+      ) : (
+        <div className="block min-w-0" role="group" aria-labelledby={labelId}>
+          {labelContent}
+        </div>
+      )}
       {isRollable && (
         <button
           type="button"

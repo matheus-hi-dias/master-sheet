@@ -16,6 +16,7 @@ import {
 import {
   createField,
   slugify,
+  uniqueId,
   type DepCandidate,
 } from '@master-sheet/sheet-engine/structure-editor';
 import { translate } from '../../../lib/i18n/pt-BR';
@@ -23,6 +24,8 @@ import { translate } from '../../../lib/i18n/pt-BR';
 interface FieldConfigFormProps {
   field: FieldDefinition;
   patch: (patch: Partial<FieldDefinition>) => void;
+  allIds?: string[];
+  hideIdInput?: boolean;
   candidates?: DepCandidate[];
   labelById?: Record<string, string>;
   previewContext?: FormulaContext;
@@ -60,6 +63,8 @@ function NumberInput({
 export function FieldConfigForm({
   field,
   patch,
+  allIds = [],
+  hideIdInput = false,
   candidates = [],
   labelById = {},
   previewContext = {},
@@ -98,25 +103,27 @@ export function FieldConfigForm({
 
     return (
       <div className="space-y-3">
-        <div className="flex items-end gap-2">
-          <label className="flex-1">
-            <span className={labelClass}>Field ID</span>
-            <input
-              value={field.id}
-              onChange={(e) => patch({ id: e.target.value })}
-              className={cn(inputClass, 'font-mono text-[12px]')}
-            />
-          </label>
-          <button
-            type="button"
-            title="Generate id from label"
-            aria-label="Generate id from label"
-            onClick={() => patch({ id: slugify(field.label) })}
-            className="px-2.5 py-[9px] rounded-card border border-border text-text-muted hover:text-gold hover:border-gold transition-colors cursor-pointer"
-          >
-            <Sparkles size={14} />
-          </button>
-        </div>
+        {!hideIdInput && (
+          <div className="flex items-end gap-2">
+            <label className="flex-1">
+              <span className={labelClass}>Field ID</span>
+              <input
+                value={field.id}
+                onChange={(e) => patch({ id: e.target.value })}
+                className={cn(inputClass, 'font-mono text-[12px]')}
+              />
+            </label>
+            <button
+              type="button"
+              title="Generate id from label"
+              aria-label="Generate id from label"
+              onClick={() => patch({ id: slugify(field.label) })}
+              className="px-2.5 py-[9px] rounded-card border border-border text-text-muted hover:text-gold hover:border-gold transition-colors cursor-pointer"
+            >
+              <Sparkles size={14} />
+            </button>
+          </div>
+        )}
 
         <label>
           <span className={labelClass}>Expression</span>
@@ -226,9 +233,11 @@ export function FieldConfigForm({
           <div className="space-y-2">
             {children.map((child, index) => (
               <ChildEditor
-                key={child.id}
+                key={`${index}-${child.id}`}
                 child={child}
                 index={index}
+                allIds={allIds}
+                siblings={children}
                 onChange={(next) => {
                   patch({
                     itemSchema: children.map((c, i) =>
@@ -259,10 +268,10 @@ export function FieldConfigForm({
           <button
             type="button"
             onClick={() => {
-              const child = createField(
-                newChildType,
-                children.map((c) => c.id),
+              const takenIds = Array.from(
+                new Set([...allIds, ...children.map((c) => c.id)]),
               );
+              const child = createField(newChildType, takenIds);
               patch({ itemSchema: [...children, child] });
             }}
             className="px-3 rounded-card border border-gold text-gold text-[11px] font-bold uppercase tracking-[0.08em] hover:bg-gold/10 transition-colors cursor-pointer"
@@ -444,17 +453,25 @@ function TypeSelector({
 function ChildEditor({
   child,
   index,
+  allIds,
+  siblings,
   onChange,
   onRemove,
 }: {
   child: FieldDefinition;
   index: number;
+  allIds: string[];
+  siblings: FieldDefinition[];
   onChange: (next: FieldDefinition) => void;
   onRemove: () => void;
 }) {
   const [editing, setEditing] = useState(false);
 
   if (editing) {
+    const takenIds = Array.from(
+      new Set([...allIds, ...siblings.map((c) => c.id)]),
+    ).filter((id) => id !== child.id);
+
     return (
       <div className="border border-border rounded-card bg-bg-card p-3 space-y-2">
         <div className="flex items-center justify-between">
@@ -469,8 +486,44 @@ function ChildEditor({
             <Check size={12} /> Done
           </button>
         </div>
+        <label className="block">
+          <span className={labelClass}>Label</span>
+          <input
+            aria-label="Child label"
+            value={child.label}
+            onChange={(e) => onChange({ ...child, label: e.target.value })}
+            className={inputClass}
+          />
+        </label>
+        <div className="flex items-end gap-2">
+          <label className="flex-1">
+            <span className={labelClass}>Field ID</span>
+            <input
+              aria-label="Child field ID"
+              value={child.id}
+              onChange={(e) => onChange({ ...child, id: e.target.value })}
+              className={cn(inputClass, 'font-mono text-[12px]')}
+            />
+          </label>
+          <button
+            type="button"
+            title="Generate child id from label"
+            aria-label="Generate child id from label"
+            onClick={() =>
+              onChange({
+                ...child,
+                id: uniqueId(slugify(child.label), takenIds),
+              })
+            }
+            className="px-2.5 py-[9px] rounded-card border border-border text-text-muted hover:text-gold hover:border-gold transition-colors cursor-pointer"
+          >
+            <Sparkles size={14} />
+          </button>
+        </div>
         <FieldConfigForm
           field={child}
+          allIds={allIds}
+          hideIdInput
           candidates={[]}
           patch={(patchProps) =>
             onChange({ ...child, ...patchProps } as FieldDefinition)

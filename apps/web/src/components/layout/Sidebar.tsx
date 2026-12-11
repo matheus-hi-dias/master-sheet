@@ -1,51 +1,22 @@
-import { useLocation, useNavigate } from 'react-router-dom';
-import { useAuthStore } from '../../store/useAuthStore';
-import { useThemeStore } from '../../store/useThemeStore';
 import { GemLogo } from '@master-sheet/ui/gem-logo';
 import { LogOut, Sun, Moon, FileText, FolderOpen, Wrench } from 'lucide-react';
+import { NAV_ITEMS, useNavActions } from '../../hooks/useNavActions';
 
-const NAV_LINKS = [
-  { id: '/fichas', icon: <FileText size={18} />, label: 'Fichas' },
-  { id: '/templates', icon: <FolderOpen size={18} />, label: 'Modelos' },
-  { id: '/templates/builder', icon: <Wrench size={18} />, label: 'Builder' },
-];
+const NAV_ICONS: Record<(typeof NAV_ITEMS)[number]['id'], React.ReactNode> = {
+  '/fichas': <FileText size={18} />,
+  '/templates': <FolderOpen size={18} />,
+  '/templates/builder': <Wrench size={18} />,
+};
 
 export function Sidebar() {
-  const { pathname } = useLocation();
-  const navigate = useNavigate();
-  const { theme, setTheme } = useThemeStore();
-  const logout = useAuthStore((s) => s.logout);
-
-  const activeMatch = NAV_LINKS.reduce<string | null>((best, link) => {
-    const matches = pathname === link.id || pathname.startsWith(`${link.id}/`);
-    if (matches && link.id.length > (best?.length ?? 0)) return link.id;
-    return best;
-  }, null);
-
-  const isSystemLight =
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-color-scheme: light)').matches;
-  const isCurrentlyLight =
-    theme === 'light' || (theme === 'system' && isSystemLight);
-
-  const toggleTheme = () => {
-    setTheme(isCurrentlyLight ? 'dark' : 'light');
-  };
-
-  const getThemeIcon = () => {
-    return isCurrentlyLight ? <Sun size={16} /> : <Moon size={16} />;
-  };
-
-  const getThemeTitle = () => {
-    if (theme === 'system')
-      return `Tema atual: ${isCurrentlyLight ? 'Claro' : 'Escuro'} (Sistema)`;
-    return `Tema atual: ${theme === 'light' ? 'Claro' : 'Escuro'}`;
-  };
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
+  const {
+    activeMatch,
+    navigate,
+    isCurrentlyLight,
+    toggleTheme,
+    themeTitle,
+    handleLogout,
+  } = useNavActions();
 
   const userInitial = 'M';
   const userName = 'Aventureiro';
@@ -65,7 +36,7 @@ export function Sidebar() {
 
       {/* Links */}
       <div className="flex-1 flex flex-col gap-1 px-3 py-4">
-        {NAV_LINKS.map((l) => (
+        {NAV_ITEMS.map((l) => (
           <button
             key={l.id}
             onClick={() => navigate(l.id)}
@@ -78,7 +49,9 @@ export function Sidebar() {
                 : 'text-text-muted border-transparent hover:text-text-main hover:bg-bg-card')
             }
           >
-            <span className="flex items-center justify-center">{l.icon}</span>
+            <span className="flex items-center justify-center">
+              {NAV_ICONS[l.id]}
+            </span>
             {l.label}
           </button>
         ))}
@@ -99,16 +72,19 @@ export function Sidebar() {
             </p>
           </div>
           <button
+            type="button"
             onClick={toggleTheme}
-            title={getThemeTitle()}
+            title={themeTitle}
+            aria-label={themeTitle}
             className="bg-transparent border border-border rounded-card px-2 py-1.5 text-text-muted text-sm cursor-pointer transition-all duration-200 hover:text-gold hover:border-gold flex items-center justify-center"
           >
-            {getThemeIcon()}
+            {isCurrentlyLight ? <Sun size={16} /> : <Moon size={16} />}
           </button>
         </div>
 
         <button
-          onClick={handleLogout}
+          type="button"
+          onClick={() => void handleLogout()}
           className="mt-3 flex items-center justify-center gap-2 w-full py-1.5 px-2 bg-transparent border border-border rounded-card text-text-muted text-[11px] font-bold uppercase tracking-[0.05em] cursor-pointer transition-all duration-200 hover:text-danger hover:border-danger hover:bg-danger/10"
         >
           <LogOut size={14} />

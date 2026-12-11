@@ -74,9 +74,9 @@ export function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-bg-app relative overflow-hidden">
+    <div className="min-h-screen flex items-center justify-center bg-bg-app relative overflow-x-clip">
       {/* Background glassmorphism effects */}
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
         <div className="w-[600px] h-[600px] rounded-full bg-aura opacity-5" />
       </div>
 

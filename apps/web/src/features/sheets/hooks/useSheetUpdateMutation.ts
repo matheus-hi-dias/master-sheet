@@ -1,4 +1,4 @@
-import type { MutableRefObject } from 'react';
+import { useEffect, useRef, type MutableRefObject } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { SheetDetail, UpdateSheetPayload } from '@master-sheet/contracts';
@@ -33,6 +33,11 @@ export function useSheetUpdateMutation({
   onRollback,
 }: UseSheetUpdateMutationOptions) {
   const queryClient = useQueryClient();
+  const currentIdRef = useRef(id);
+
+  useEffect(() => {
+    currentIdRef.current = id;
+  }, [id]);
 
   return useMutation({
     mutationFn: (payload: UpdateSheetPayload) => {
@@ -42,13 +47,17 @@ export function useSheetUpdateMutation({
       return apiClient.sheets.update(id, payload);
     },
     onMutate: async (payload) => {
+      const targetId = id;
       setSaveStatus('saving');
       setValidationError(null);
-      await queryClient.cancelQueries({ queryKey: ['sheet', id] });
-      const previous = queryClient.getQueryData<SheetDetail>(['sheet', id]);
+      await queryClient.cancelQueries({ queryKey: ['sheet', targetId] });
+      const previous = queryClient.getQueryData<SheetDetail>([
+        'sheet',
+        targetId,
+      ]);
 
       if (previous) {
-        queryClient.setQueryData<SheetDetail>(['sheet', id], {
+        queryClient.setQueryData<SheetDetail>(['sheet', targetId], {
           ...previous,
           ...(payload.character !== undefined
             ? { character: payload.character }
@@ -59,11 +68,15 @@ export function useSheetUpdateMutation({
         });
       }
 
-      return { previous };
+      return { previous, targetId };
     },
-    onSuccess: (updated, payload) => {
-      queryClient.setQueryData(['sheet', id], updated);
+    onSuccess: (updated, payload, context) => {
+      const targetId = context?.targetId ?? currentIdRef.current;
+      queryClient.setQueryData(['sheet', targetId], updated);
       queryClient.invalidateQueries({ queryKey: ['sheets'] });
+      if (currentIdRef.current !== targetId) {
+        return;
+      }
       if (payload.character !== undefined) {
         onCharacterAck(payload.character);
       }
@@ -80,12 +93,18 @@ export function useSheetUpdateMutation({
       }
     },
     onError: (err, payload, context) => {
+      const targetId = context?.targetId ?? currentIdRef.current;
+      if (context?.previous && targetId) {
+        queryClient.setQueryData(['sheet', targetId], context.previous);
+      }
+      if (currentIdRef.current !== targetId) {
+        return;
+      }
       setSaveStatus('error');
       if (payload.data !== undefined) {
         inFlightDataJsonRef.current = null;
       }
       if (context?.previous) {
-        queryClient.setQueryData(['sheet', id], context.previous);
         clearValidation();
         onRollback();
       }
