@@ -45,7 +45,9 @@ describe('AuthService', () => {
       create: jest.Mock;
       findUnique: jest.Mock;
       update: jest.Mock;
+      updateMany: jest.Mock;
     };
+    $transaction: jest.Mock;
   };
   let jwtServiceMock: {
     signAsync: jest.Mock;
@@ -91,8 +93,13 @@ describe('AuthService', () => {
         create: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
       },
+      $transaction: jest.fn(),
     };
+    prismaMock.$transaction.mockImplementation(
+      (fn: (tx: typeof prismaMock) => Promise<unknown>) => fn(prismaMock),
+    );
 
     jwtServiceMock = {
       signAsync: jest.fn(),
@@ -261,12 +268,18 @@ describe('AuthService', () => {
     );
 
     expect(refreshResult.payload.access_token).toBe('access-token-2');
-    expect(prismaMock.refreshToken.update).toHaveBeenCalledWith({
-      where: { id: 'refresh-record-1' },
+    expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { id: 'refresh-record-1', revoked: false },
       data: expect.objectContaining({
         revoked: true,
-        replacedBy: 'refresh-record-2',
+        lastUsedAt: expect.any(Date),
       }),
+    });
+    expect(prismaMock.refreshToken.update).toHaveBeenCalledWith({
+      where: { id: 'refresh-record-1' },
+      data: {
+        replacedBy: 'refresh-record-2',
+      },
     });
 
     await service.logout({ refreshToken: 'refresh-token-2' }, 'web');
@@ -312,7 +325,7 @@ describe('AuthService', () => {
       used: false,
       expiresAt: new Date(Date.now() + 60_000),
     });
-    prismaMock.passwordResetToken.update.mockResolvedValue({});
+    prismaMock.passwordResetToken.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.user.update.mockResolvedValue({});
     mailServiceMock.sendPasswordResetEmail.mockResolvedValue({});
 
@@ -339,11 +352,16 @@ describe('AuthService', () => {
         lockoutUntil: null,
       }),
     });
-    expect(prismaMock.passwordResetToken.update).toHaveBeenCalledWith({
+    expect(prismaMock.passwordResetToken.updateMany).toHaveBeenCalledWith({
       where: {
         tokenHash: sha256(requestResult.reset_token as string),
+        used: false,
       },
       data: { used: true },
+    });
+    expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { userId: baseUser.id, revoked: false },
+      data: expect.objectContaining({ revoked: true }),
     });
   });
 
@@ -433,6 +451,84 @@ describe('AuthService', () => {
     expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
       where: { userId: baseUser.id, revoked: false },
       data: { revoked: true },
+    });
+  });
+
+  it('handles concurrent refresh token race atomically and revokes active sessions', async () => {
+    jwtServiceMock.verifyAsync.mockResolvedValue({
+      sub: baseUser.id,
+      email: baseUser.email,
+      typ: 'refresh',
+      jti: 'race-jti',
+    });
+    prismaMock.refreshToken.findUnique.mockResolvedValue({
+      id: 'race-record-id',
+      userId: baseUser.id,
+      revoked: false,
+      jti: 'race-jti',
+      expiresAt: new Date(Date.now() + 60_000),
+      user: {
+        id: baseUser.id,
+        email: baseUser.email,
+        name: baseUser.name,
+        emailVerified: true,
+      },
+    });
+    prismaMock.refreshToken.updateMany
+      .mockResolvedValueOnce({ count: 0 })
+      .mockResolvedValueOnce({ count: 2 });
+
+    await expect(
+      service.refresh({ refreshToken: 'race-token-value' }, 'web', {}),
+    ).rejects.toThrow(UnauthorizedException);
+
+    expect(prismaMock.refreshToken.updateMany).toHaveBeenLastCalledWith({
+      where: { userId: baseUser.id, revoked: false },
+      data: { revoked: true },
+    });
+  });
+
+  it('rejects malformed percent-encoded refresh cookies with 401 instead of URIError', async () => {
+    await expect(
+      service.refresh(
+        { cookieHeader: 'master-sheet-refresh-token=%E0%A4%A' },
+        'web',
+        {},
+      ),
+    ).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('uses ConfigService NODE_ENV for secure cookies and returns matching clearCookie options', async () => {
+    configValues.NODE_ENV = 'production';
+    prismaMock.user.findUnique.mockResolvedValue({
+      ...baseUser,
+      emailVerified: true,
+    });
+    prismaMock.user.update.mockResolvedValue({});
+    prismaMock.refreshToken.create.mockResolvedValue({ id: 'ref-prod' });
+    jwtServiceMock.signAsync.mockResolvedValue('tok');
+
+    const loginResult = await service.login(
+      { email: baseUser.email, password: 'password123' },
+      'web',
+      {},
+    );
+    expect(loginResult.refreshTokenCookie?.options).toMatchObject({
+      httpOnly: true,
+      secure: true,
+      sameSite: 'lax',
+      path: '/',
+    });
+
+    const logoutResult = await service.logout({}, 'web');
+    expect(logoutResult.clearRefreshCookie).toEqual({
+      name: 'master-sheet-refresh-token',
+      options: {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'lax',
+        path: '/',
+      },
     });
   });
 

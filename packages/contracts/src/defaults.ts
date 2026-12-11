@@ -1,18 +1,33 @@
-import type { FieldDefinition, TemplateStructure } from './template';
+import {
+  collectTopLevelFields,
+  type FieldDefinition,
+  type TemplateStructure,
+} from './template';
 
 export function defaultFieldValue(field: FieldDefinition): unknown {
   switch (field.type) {
-    case 'number':
-      return field.defaultValue ?? 0;
+    case 'number': {
+      if (field.defaultValue !== undefined) {
+        return field.defaultValue;
+      }
+      let base = 0;
+      if (field.min !== undefined && base < field.min) {
+        base = field.min;
+      }
+      if (field.max !== undefined && base > field.max) {
+        base = field.max;
+      }
+      return base;
+    }
     case 'dots':
-      return field.defaultValue ?? 0;
+      return Math.min(Math.max(0, field.defaultValue ?? 0), field.maxDots);
     case 'checkbox':
       return field.defaultValue ?? false;
     case 'text':
     case 'textarea':
       return '';
     case 'select':
-      return field.options[0]?.value ?? '';
+      return field.options[0]?.value ?? undefined;
     case 'formula':
       return undefined;
     case 'repeater':
@@ -78,11 +93,7 @@ export function structureDefaultValues(
   structure: TemplateStructure,
   seed?: Record<string, unknown>,
 ): Record<string, unknown> {
-  const fields = structure.tabs.flatMap((tab) =>
-    tab.sections.flatMap((section) => section.fields),
-  );
-
-  return buildDefaultValues(fields, seed);
+  return buildDefaultValues(collectTopLevelFields(structure), seed);
 }
 
 export function toNumber(value: unknown): number {

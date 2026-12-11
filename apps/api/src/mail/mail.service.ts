@@ -57,10 +57,17 @@ export class MailService {
   }
 
   async sendMail(options: SendMailOptions) {
+    const from =
+      options.from ??
+      this.config.get<string>('SMTP_FROM') ??
+      this.config.get<string>('SMTP_USER') ??
+      'noreply@mastersheet.com';
+    const mailOptions: SendMailOptions = { ...options, from };
+
     if (this.transporter) {
       try {
-        const result = await this.transporter.sendMail(options);
-        this.logger.log(`Email sent to ${options.to}`);
+        const result = await this.transporter.sendMail(mailOptions);
+        this.logger.log(`Email sent to ${mailOptions.to}`);
         return result;
       } catch (e) {
         this.logger.error('Error sending email', e as Error);
@@ -70,42 +77,70 @@ export class MailService {
 
     // Fallback: log the message body for development
     this.logger.log('--- Email (logged fallback) ---');
-    this.logger.log(`To: ${options.to}`);
-    this.logger.log(`Subject: ${options.subject}`);
-    if (options.text) this.logger.log(options.text);
-    if (options.html) this.logger.log(options.html);
+    this.logger.log(`From: ${from}`);
+    this.logger.log(`To: ${mailOptions.to}`);
+    this.logger.log(`Subject: ${mailOptions.subject}`);
+    if (mailOptions.text) this.logger.log(mailOptions.text);
+    if (mailOptions.html) this.logger.log(mailOptions.html);
     this.logger.log('--- End Email ---');
-    return { accepted: [String(options.to)], messageId: 'logged-fallback' };
+    return { accepted: [String(mailOptions.to)], messageId: 'logged-fallback' };
+  }
+
+  private buildTokenUrl(
+    configuredUrl: string | undefined,
+    defaultBaseUrl: string,
+    defaultPath: string,
+    token: string,
+  ): string {
+    const encodedToken = encodeURIComponent(token);
+    const trimmed = configuredUrl?.trim();
+    if (trimmed) {
+      if (trimmed.includes('{{token}}') || trimmed.includes('{token}')) {
+        return trimmed
+          .replace(/\{\{token\}\}/g, encodedToken)
+          .replace(/\{token\}/g, encodedToken);
+      }
+      const separator = trimmed.includes('?') ? '&' : '?';
+      return `${trimmed}${separator}token=${encodedToken}`;
+    }
+
+    const base = defaultBaseUrl.replace(/\/$/, '');
+    return `${base}${defaultPath}?token=${encodedToken}`;
   }
 
   async sendVerificationEmail(to: string, token: string) {
-    const urlOne = this.config.get<string>('EMAIL_VERIFY_URL');
-    const RawUrl =
-      this.config.get<string>('EMAIL_VERIFY_REDIRECT_BASE') ||
-      `${this.config.get<string>('APP_URL') ?? 'http://localhost:3000'}/auth/verify-email?token={{token}}`;
-    const urlTwo = RawUrl.replace(
-      '{{token}}',
-      encodeURIComponent(token),
-    ).replace('{token}', encodeURIComponent(token));
+    const verifyUrl = this.buildTokenUrl(
+      this.config.get<string>('EMAIL_VERIFY_URL'),
+      this.config.get<string>('APP_URL') ?? 'http://localhost:3000',
+      '/auth/verify-email',
+      token,
+    );
 
     return this.sendMail({
       to,
       subject: 'Verify your email',
-      text: `Verify your email on Master Sheet`,
-      html: `<p>Verify your email by visiting our page ${urlOne} and pasting your token ${token}.<br/>
-      Or clicking <a href="${urlTwo}">here</a></p>`,
+      text: `Verify your email on Master Sheet by visiting: ${verifyUrl}`,
+      html: `<p>Verify your email by clicking <a href="${verifyUrl}">here</a></p>`,
     });
   }
 
   async sendPasswordResetEmail(to: string, token: string) {
-    const url = `${this.config.get<string>('APP_URL') ?? 'http://localhost:3000'}/auth/password-reset/confirm?token=${encodeURIComponent(
+    const resetBaseUrl =
+      this.config.get<string>('FRONTEND_URL') ??
+      this.config.get<string>('EMAIL_VERIFY_REDIRECT_BASE') ??
+      'http://localhost:5173';
+    const resetUrl = this.buildTokenUrl(
+      this.config.get<string>('PASSWORD_RESET_URL'),
+      resetBaseUrl,
+      '/reset-password',
       token,
-    )}`;
+    );
+
     return this.sendMail({
       to,
       subject: 'Reset your password',
-      text: `Reset your password by visiting: ${url}`,
-      html: `<p>Reset your password by clicking <a href="${url}">here</a></p>`,
+      text: `Reset your password by visiting: ${resetUrl}`,
+      html: `<p>Reset your password by clicking <a href="${resetUrl}">here</a></p>`,
     });
   }
 }

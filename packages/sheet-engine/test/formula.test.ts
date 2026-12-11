@@ -179,3 +179,121 @@ test('collectRollableAttributes extracts numeric and evaluated formula attribute
     ],
   );
 });
+
+test('parseFormula rejects invalid function arities and accepts valid ones', () => {
+  const invalid = [
+    'floor()',
+    'floor(1, 2)',
+    'ceil()',
+    'ceil(1, 2)',
+    'round()',
+    'round(1, 2)',
+    'abs()',
+    'abs(1, 2)',
+    'min()',
+    'min(1)',
+    'max()',
+    'max(1)',
+  ];
+
+  for (const expr of invalid) {
+    assert.throws(
+      () => parseFormula(expr),
+      (err) =>
+        err instanceof FormulaParseError && err.code === 'FORMULA_SYNTAX',
+      `Expected syntax/arity error for "${expr}"`,
+    );
+  }
+
+  assert.equal(evaluateFormula('floor(1.9)', {}), 1);
+  assert.equal(evaluateFormula('min(4, 2, 9)', {}), 2);
+  assert.equal(evaluateFormula('max(4, 2, 9)', {}), 9);
+});
+
+test('computeStructureFormulas, collectRollableAttributes, and stripFormulaKeys isolate repeaters', () => {
+  const structure = {
+    system: 'custom',
+    version: 1,
+    tabs: [
+      {
+        id: 'main',
+        label: 'Main',
+        sections: [
+          {
+            id: 'core',
+            title: 'Core',
+            fields: [
+              { id: 'str', label: 'Strength', type: 'number' as const },
+              {
+                id: 'bonus',
+                label: 'Top Bonus',
+                type: 'number' as const,
+              },
+              {
+                id: 'attacks',
+                label: 'Attacks',
+                type: 'repeater' as const,
+                itemSchema: [
+                  { id: 'hit', label: 'Hit', type: 'number' as const },
+                  {
+                    id: 'bonus',
+                    label: 'Child Formula Bonus',
+                    type: 'formula' as const,
+                    expression: 'hit * 2',
+                    dependencies: ['hit'],
+                  },
+                ],
+              },
+              {
+                id: 'mod',
+                label: 'Modifier',
+                type: 'formula' as const,
+                expression: 'floor((str - 10) / 2)',
+                dependencies: ['str'],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  assert.deepEqual(
+    computeStructureFormulas(structure, {
+      str: 14,
+      bonus: 3,
+      attacks: [{ hit: 5, bonus: 99 }],
+    }),
+    { mod: 2 },
+  );
+
+  assert.deepEqual(
+    collectRollableAttributes(structure, {
+      str: 14,
+      bonus: 3,
+      attacks: [{ hit: 5, bonus: 99 }],
+    }),
+    [
+      { id: 'str', label: 'Strength', value: 14 },
+      { id: 'bonus', label: 'Top Bonus', value: 3 },
+      { id: 'mod', label: 'Modifier', value: 2 },
+    ],
+  );
+
+  assert.deepEqual(
+    stripFormulaKeys(
+      {
+        str: 14,
+        bonus: 3,
+        mod: 999,
+        attacks: [{ hit: 5, bonus: 99 }],
+      },
+      structure,
+    ),
+    {
+      str: 14,
+      bonus: 3,
+      attacks: [{ hit: 5 }],
+    },
+  );
+});

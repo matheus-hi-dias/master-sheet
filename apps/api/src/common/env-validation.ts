@@ -60,4 +60,10 @@ export const APP_ENV_VALIDATION_SCHEMA = Joi.object({
   SMTP_USER: Joi.string().optional(),
   SMTP_PASSWORD: Joi.string().optional(),
   SMTP_SECURE: Joi.boolean().truthy('true').falsy('false').default(false),
+  SMTP_FROM: Joi.string().optional(),
+  APP_URL: Joi.string().optional(),
+  FRONTEND_URL: Joi.string().optional(),
+  EMAIL_VERIFY_URL: Joi.string().optional(),
+  EMAIL_VERIFY_REDIRECT_BASE: Joi.string().optional(),
+  PASSWORD_RESET_URL: Joi.string().optional(),
 });

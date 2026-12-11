@@ -13,11 +13,11 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { TemplateStructure } from '@master-sheet/contracts';
+import { IsTrimmedName } from '../../common/dto/trimmed-name.decorator';
 
 export class CreateTemplateDto {
   @ApiProperty({ example: 'D&D 5e Character Sheet', maxLength: 120 })
-  @IsString()
-  @MaxLength(120)
+  @IsTrimmedName(120)
   name!: string;
 
   @ApiPropertyOptional({

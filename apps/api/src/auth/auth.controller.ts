@@ -72,6 +72,39 @@ export class AuthController {
     return configuredBase;
   }
 
+  private buildRequestMeta(request: Request) {
+    return {
+      ip: request.ip,
+      userAgent: request.headers['user-agent'],
+    };
+  }
+
+  private applySessionResponse(
+    response: Response,
+    result: Awaited<ReturnType<AuthService['login']>>,
+  ) {
+    if (result.refreshTokenCookie) {
+      response.cookie(
+        result.refreshTokenCookie.name,
+        result.refreshTokenCookie.value,
+        result.refreshTokenCookie.options,
+      );
+    }
+
+    return result.payload;
+  }
+
+  private clearSessionResponse(
+    response: Response,
+    result: Awaited<ReturnType<AuthService['logout']>>,
+  ) {
+    response.clearCookie(
+      result.clearRefreshCookie.name,
+      result.clearRefreshCookie.options,
+    );
+    return { message: result.message };
+  }
+
   @Post('register')
   @Throttle(THROTTLE_POLICIES.register)
   @ApiOperation({ summary: 'Registra um novo usuário no sistema.' })
@@ -85,10 +118,7 @@ export class AuthController {
     const result = await this.authService.register(
       user,
       this.resolvePlatform(platform),
-      {
-        ip: request.ip,
-        userAgent: request.headers['user-agent'],
-      },
+      this.buildRequestMeta(request),
     );
 
     return result.payload;
@@ -108,21 +138,10 @@ export class AuthController {
     const result = await this.authService.login(
       loginDto,
       this.resolvePlatform(platform),
-      {
-        ip: request.ip,
-        userAgent: request.headers['user-agent'],
-      },
+      this.buildRequestMeta(request),
     );
 
-    if (result.refreshTokenCookie) {
-      response.cookie(
-        result.refreshTokenCookie.name,
-        result.refreshTokenCookie.value,
-        result.refreshTokenCookie.options,
-      );
-    }
-
-    return result.payload;
+    return this.applySessionResponse(response, result);
   }
 
   @Post('refresh')
@@ -147,21 +166,10 @@ export class AuthController {
         cookieHeader: request.headers.cookie,
       },
       this.resolvePlatform(platform),
-      {
-        ip: request.ip,
-        userAgent: request.headers['user-agent'],
-      },
+      this.buildRequestMeta(request),
     );
 
-    if (result.refreshTokenCookie) {
-      response.cookie(
-        result.refreshTokenCookie.name,
-        result.refreshTokenCookie.value,
-        result.refreshTokenCookie.options,
-      );
-    }
-
-    return result.payload;
+    return this.applySessionResponse(response, result);
   }
 
   @Post('logout')
@@ -174,17 +182,16 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
     @Headers('x-client-platform') platform = 'web',
   ) {
-    await this.authService.logout(
-      {
-        refreshToken: refreshTokenDto.refreshToken,
-        cookieHeader: request.headers.cookie,
-      },
-      this.resolvePlatform(platform),
+    return this.clearSessionResponse(
+      response,
+      await this.authService.logout(
+        {
+          cookieHeader: request.headers.cookie,
+          refreshToken: refreshTokenDto.refreshToken,
+        },
+        this.resolvePlatform(platform),
+      ),
     );
-
-    response.clearCookie('master-sheet-refresh-token');
-
-    return { message: 'Sessão encerrada com sucesso.' };
   }
 
   @Post('verify-email')

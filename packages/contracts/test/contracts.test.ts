@@ -5,6 +5,7 @@ import {
   FIELD_TYPE_CODES,
   FIELD_TYPE_MESSAGE_KEYS,
   ISSUE_CODES,
+  MAX_DOTS,
   NUMERIC_FIELD_TYPES,
   PASSWORD_RULE_CODES,
   SUPPORTED_FIELD_TYPES,
@@ -18,8 +19,10 @@ import {
   clientPlatformSchema,
   collectFieldsFromList,
   collectTabFieldLabels,
+  collectTopLevelFields,
   commitCommaSeparatedTags,
   createSheetPayloadSchema,
+  defaultFieldValue,
   fieldTypeMessageKey,
   filterTagSuggestions,
   formatIssuePath,
@@ -38,6 +41,7 @@ import {
   removeRepeaterItem,
   sheetDetailSchema,
   sheetSummarySchema,
+  structureDefaultValues,
   tabFieldCount,
   templateStructureSchema,
   toApiErrorCode,
@@ -585,4 +589,165 @@ test('parseNumericInput classifies empty, incomplete, valid, and invalid drafts'
   assert.deepEqual(parseNumericInput('-3.5'), { kind: 'valid', value: -3.5 });
   assert.deepEqual(parseNumericInput('abc'), { kind: 'invalid' });
   assert.deepEqual(parseNumericInput('Infinity'), { kind: 'invalid' });
+});
+
+test('templateStructureSchema enforces MAX_DOTS, non-empty select options, and non-empty repeater itemSchema', () => {
+  assert.equal(MAX_DOTS, 100);
+
+  const valid = templateStructureSchema.safeParse({
+    system: 'custom',
+    version: 1,
+    tabs: [
+      {
+        id: 't1',
+        label: 'Main',
+        sections: [
+          {
+            id: 's1',
+            title: 'Stats',
+            fields: [
+              {
+                id: 'hp_dots',
+                label: 'HP Dots',
+                type: 'dots',
+                maxDots: 100,
+                defaultValue: 3,
+              },
+              {
+                id: 'rank',
+                label: 'Rank',
+                type: 'select',
+                options: [{ label: 'Novice', value: 'novice' }],
+              },
+              {
+                id: 'skills',
+                label: 'Skills',
+                type: 'repeater',
+                itemSchema: [{ id: 'name', label: 'Name', type: 'text' }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(valid.success, true);
+
+  const wrap = (field: Record<string, unknown>) =>
+    templateStructureSchema.safeParse({
+      system: 'custom',
+      version: 1,
+      tabs: [
+        {
+          id: 't1',
+          label: 'Main',
+          sections: [{ id: 's1', title: 'S1', fields: [field] }],
+        },
+      ],
+    }).success;
+
+  assert.equal(wrap({ id: 'd', label: 'D', type: 'dots', maxDots: 0 }), false);
+  assert.equal(
+    wrap({ id: 'd', label: 'D', type: 'dots', maxDots: 2.5 }),
+    false,
+  );
+  assert.equal(
+    wrap({ id: 'd', label: 'D', type: 'dots', maxDots: 101 }),
+    false,
+  );
+  assert.equal(
+    wrap({
+      id: 'd',
+      label: 'D',
+      type: 'dots',
+      maxDots: 5,
+      defaultValue: 1.5,
+    }),
+    false,
+  );
+  assert.equal(
+    wrap({
+      id: 'd',
+      label: 'D',
+      type: 'dots',
+      maxDots: 5,
+      defaultValue: -1,
+    }),
+    false,
+  );
+  assert.equal(
+    wrap({ id: 's', label: 'S', type: 'select', options: [] }),
+    false,
+  );
+  assert.equal(
+    wrap({ id: 'r', label: 'R', type: 'repeater', itemSchema: [] }),
+    false,
+  );
+});
+
+test('defaultFieldValue clamps bounds and collectTopLevelFields excludes repeater children', () => {
+  assert.equal(
+    defaultFieldValue({ id: 'str', label: 'STR', type: 'number', min: 5 }),
+    5,
+  );
+  assert.equal(
+    defaultFieldValue({ id: 'debt', label: 'Debt', type: 'number', max: -2 }),
+    -2,
+  );
+  assert.equal(
+    defaultFieldValue({
+      id: 'dots',
+      label: 'Dots',
+      type: 'dots',
+      maxDots: 5,
+      defaultValue: 9,
+    }),
+    5,
+  );
+  assert.equal(
+    defaultFieldValue({
+      id: 'empty_sel',
+      label: 'Empty',
+      type: 'select',
+      options: [],
+    }),
+    undefined,
+  );
+
+  const structure = {
+    system: 'custom',
+    version: 1,
+    tabs: [
+      {
+        id: 't1',
+        label: 'Main',
+        sections: [
+          {
+            id: 's1',
+            title: 'Stats',
+            fields: [
+              { id: 'str', label: 'STR', type: 'number' as const, min: 3 },
+              {
+                id: 'weapons',
+                label: 'Weapons',
+                type: 'repeater' as const,
+                itemSchema: [
+                  { id: 'bonus', label: 'Bonus', type: 'number' as const },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  assert.deepEqual(
+    collectTopLevelFields(structure).map((f) => f.id),
+    ['str', 'weapons'],
+  );
+  assert.deepEqual(structureDefaultValues(structure), {
+    str: 3,
+    weapons: [],
+  });
 });

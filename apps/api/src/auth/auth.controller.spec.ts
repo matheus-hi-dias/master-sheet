@@ -5,7 +5,7 @@ jest.mock('../prisma/prisma.service', () => ({
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { authRegisterResponseSchema } from '@master-sheet/contracts';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import type { RegisterDto } from './dto/register.dto';
@@ -136,6 +136,36 @@ describe('AuthController', () => {
       expect(res.redirect).toHaveBeenCalledWith(
         'http://localhost:3000/welcome/email-verified?status=success',
       );
+    });
+  });
+
+  describe('logout', () => {
+    it('clears the refresh cookie using matching cookie attributes returned by AuthService', async () => {
+      const clearOptions = {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'lax' as const,
+        path: '/',
+      };
+      (controller['authService'] as unknown as { logout: jest.Mock }).logout =
+        jest.fn().mockResolvedValue({
+          message: 'Sessão encerrada com sucesso.',
+          clearRefreshCookie: {
+            name: 'master-sheet-refresh-token',
+            options: clearOptions,
+          },
+        });
+      const req = { headers: { cookie: '' } } as unknown as Request;
+      const clearCookie = jest.fn();
+      const res = { clearCookie } as unknown as Response;
+
+      const body = await controller.logout({}, req, res, 'web');
+
+      expect(clearCookie).toHaveBeenCalledWith(
+        'master-sheet-refresh-token',
+        clearOptions,
+      );
+      expect(body).toEqual({ message: 'Sessão encerrada com sucesso.' });
     });
   });
 });

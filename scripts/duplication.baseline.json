@@ -1,16 +1,8 @@
 {
   "minTokens": 40,
   "minLines": 5,
-  "expectedCount": 25,
+  "expectedCount": 24,
   "clones": [
-    {
-      "id": "6c5fb4eb24fb",
-      "firstFile": "apps/api/src/auth/auth.controller.ts",
-      "secondFile": "apps/api/src/auth/auth.controller.ts",
-      "lines": 20,
-      "tokens": 69,
-      "reason": "Controller cookie/session response boilerplate shared across login and refresh endpoints with distinct DTO and service calls."
-    },
     {
       "id": "2ea1b146c78c",
       "firstFile": "apps/api/src/auth/auth.controller.ts",

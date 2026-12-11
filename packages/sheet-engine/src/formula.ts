@@ -2,8 +2,9 @@ import {
   MAX_FORMULA_LENGTH,
   MAX_NESTING_DEPTH,
   NUMERIC_FIELD_TYPES,
-  collectFields,
+  collectTopLevelFields,
   toNumber,
+  type FieldDefinition,
   type SheetComputed,
   type SheetData,
   type TemplateStructure,
@@ -53,6 +54,17 @@ export const FORMULA_FUNCTIONS = [
 export type FormulaFunctionName = (typeof FORMULA_FUNCTIONS)[number];
 
 const FUNCTION_NAMES = new Set<string>(FORMULA_FUNCTIONS);
+const FUNCTION_ARITY: Record<
+  FormulaFunctionName,
+  { min: number; max: number }
+> = {
+  floor: { min: 1, max: 1 },
+  ceil: { min: 1, max: 1 },
+  round: { min: 1, max: 1 },
+  abs: { min: 1, max: 1 },
+  min: { min: 2, max: 64 },
+  max: { min: 2, max: 64 },
+};
 const OPERATORS = new Set(['+', '-', '*', '/', '%', '^']);
 const IDENTIFIER_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 const NAME_RE = /[a-zA-Z_][a-zA-Z0-9_]*/y;
@@ -306,6 +318,18 @@ class Parser {
       );
     }
 
+    const arity = FUNCTION_ARITY[name as FormulaFunctionName];
+    if (args.length < arity.min || args.length > arity.max) {
+      const expected =
+        arity.min === arity.max
+          ? `${arity.min}`
+          : `${arity.min} to ${arity.max}`;
+      throw new FormulaParseError(
+        'FORMULA_SYNTAX',
+        `Function "${name}" expects ${expected} argument(s), received ${args.length}`,
+      );
+    }
+
     return { type: 'call', name: name as FormulaFunctionName, arguments: args };
   }
 
@@ -555,26 +579,54 @@ export interface RollableAttribute {
   value: number;
 }
 
+function stripFieldsFormulaKeys(
+  record: Record<string, unknown>,
+  fields: ReadonlyArray<FieldDefinition>,
+): Record<string, unknown> {
+  const formulaIds = new Set<string>();
+  const repeatersById = new Map<string, ReadonlyArray<FieldDefinition>>();
+
+  for (const field of fields) {
+    if (field.type === 'formula') {
+      formulaIds.add(field.id);
+    } else if (field.type === 'repeater') {
+      repeatersById.set(field.id, field.itemSchema);
+    }
+  }
+
+  let changed = false;
+  const cleaned: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(record)) {
+    if (formulaIds.has(key)) {
+      changed = true;
+      continue;
+    }
+
+    const itemSchema = repeatersById.get(key);
+    if (itemSchema && Array.isArray(value)) {
+      const cleanedRows = value.map((row) =>
+        row && typeof row === 'object' && !Array.isArray(row)
+          ? stripFieldsFormulaKeys(row as Record<string, unknown>, itemSchema)
+          : row,
+      );
+      changed =
+        changed || cleanedRows.some((row, index) => row !== value[index]);
+      cleaned[key] = cleanedRows;
+      continue;
+    }
+
+    cleaned[key] = value;
+  }
+
+  return changed ? cleaned : record;
+}
+
 export function stripFormulaKeys(
   data: SheetData,
   structure: TemplateStructure,
 ): SheetData {
-  const formulaIds = new Set(
-    collectFields(structure)
-      .filter((field) => field.type === 'formula')
-      .map((field) => field.id),
-  );
-  if (formulaIds.size === 0) {
-    return data;
-  }
-
-  const cleaned: SheetData = {};
-  for (const [key, value] of Object.entries(data)) {
-    if (!formulaIds.has(key)) {
-      cleaned[key] = value;
-    }
-  }
-  return cleaned;
+  return stripFieldsFormulaKeys(data, collectTopLevelFields(structure));
 }
 
 export function computeStructureFormulas(
@@ -583,7 +635,7 @@ export function computeStructureFormulas(
 ): SheetComputed {
   const computed: SheetComputed = {};
 
-  for (const field of collectFields(structure)) {
+  for (const field of collectTopLevelFields(structure)) {
     if (field.type !== 'formula') continue;
     try {
       const context: Record<string, number> = {};
@@ -610,7 +662,7 @@ export function collectRollableAttributes(
     computed ?? computeStructureFormulas(structure, values as SheetData);
   const attributes: RollableAttribute[] = [];
 
-  for (const field of collectFields(structure)) {
+  for (const field of collectTopLevelFields(structure)) {
     if (field.type === 'repeater') continue;
 
     if (field.type === 'formula') {

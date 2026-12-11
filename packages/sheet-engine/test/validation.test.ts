@@ -6,7 +6,11 @@ import {
   validateSheetData,
   validateTemplateStructure,
 } from '../src';
-import type { SheetData, TemplateStructure } from '@master-sheet/contracts';
+import {
+  structureDefaultValues,
+  type SheetData,
+  type TemplateStructure,
+} from '@master-sheet/contracts';
 
 interface EvaluateStructureCase {
   name: string;
@@ -141,4 +145,81 @@ test('validateSheetData tolerates missing and null values', () => {
   const data = validateSheetData(result.data, { str: null });
 
   assert.equal(data.ok, true);
+});
+
+test('validateSheetData rejects fractional dots and accepts clamped defaults', () => {
+  const structure: TemplateStructure = {
+    system: 'custom',
+    version: 1,
+    tabs: [
+      {
+        id: 't1',
+        label: 'Main',
+        sections: [
+          {
+            id: 's1',
+            title: 'Stats',
+            fields: [
+              { id: 'str', label: 'Strength', type: 'number', min: 5 },
+              { id: 'hp_dots', label: 'HP Dots', type: 'dots', maxDots: 5 },
+              {
+                id: 'align',
+                label: 'Align',
+                type: 'select',
+                options: [{ label: 'Good', value: 'good' }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  assert.equal(validateTemplateStructure(structure).ok, true);
+  assert.equal(
+    validateSheetData(structure, structureDefaultValues(structure)).ok,
+    true,
+  );
+
+  const fractionalDots = validateSheetData(structure, { hp_dots: 2.5 });
+  assert.equal(fractionalDots.ok, false);
+  if (!fractionalDots.ok) {
+    assert.equal(fractionalDots.issues[0]?.code, 'SHEET_FIELD_TYPE_MISMATCH');
+  }
+});
+
+test('validateTemplateStructure rejects invalid dots bounds, empty select options, and empty repeater itemSchema', () => {
+  const make = (field: unknown) =>
+    validateTemplateStructure({
+      system: 'custom',
+      version: 1,
+      tabs: [
+        {
+          id: 't1',
+          label: 'Main',
+          sections: [{ id: 's1', title: 'S1', fields: [field] }],
+        },
+      ],
+    });
+
+  assert.equal(
+    make({ id: 'd', label: 'D', type: 'dots', maxDots: 0 }).ok,
+    false,
+  );
+  assert.equal(
+    make({ id: 'd', label: 'D', type: 'dots', maxDots: 2.5 }).ok,
+    false,
+  );
+  assert.equal(
+    make({ id: 'd', label: 'D', type: 'dots', maxDots: 101 }).ok,
+    false,
+  );
+  assert.equal(
+    make({ id: 's', label: 'S', type: 'select', options: [] }).ok,
+    false,
+  );
+  assert.equal(
+    make({ id: 'r', label: 'R', type: 'repeater', itemSchema: [] }).ok,
+    false,
+  );
 });

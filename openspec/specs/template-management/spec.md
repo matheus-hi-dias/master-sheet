@@ -42,3 +42,12 @@ The system SHALL support server-side pagination, text search against name and de
 
 - **WHEN** a client sends `GET /templates?page=1&limit=10&search=vampire&system=vampire_v5&scope=public`
 - **THEN** the system returns a paginated response with matching templates and metadata `{ total, page, limit, totalPages }`
+
+### Requirement: Non-Empty Template Name Validation
+
+`CreateTemplateDto` SHALL trim `name` and reject empty or whitespace-only names with HTTP `400 Bad Request` on template creation.
+
+#### Scenario: Rejecting whitespace-only template name
+
+- **WHEN** an authenticated user sends `POST /templates` with `name: "   "`
+- **THEN** DTO validation rejects the request with HTTP `400` before reaching persistence
