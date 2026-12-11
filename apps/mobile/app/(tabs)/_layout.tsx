@@ -1,6 +1,5 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 import { FileText, FolderOpen, User } from 'lucide-react-native';
 import { colors } from '@/lib/colors';
 
@@ -17,19 +16,7 @@ export default function TabLayout() {
           paddingBottom: 8,
           paddingTop: 8,
         },
-        headerStyle: {
-          backgroundColor: colors.bgPanel,
-          borderBottomColor: colors.border,
-          borderBottomWidth: 1,
-        },
-        headerTintColor: colors.textMain,
-        headerTitleStyle: {
-          fontFamily: 'Cinzel',
-          fontWeight: 'bold',
-          fontSize: 18,
-          letterSpacing: 1,
-        },
-        headerShown: useClientOnlyValue(false, true),
+        headerShown: false,
       }}
     >
       <Tabs.Screen

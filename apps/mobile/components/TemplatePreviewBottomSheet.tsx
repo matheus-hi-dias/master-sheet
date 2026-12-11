@@ -137,9 +137,9 @@ export function TemplatePreviewBottomSheet({
             {keyFields.length > 0 && (
               <View className="mt-4">
                 <View className="flex-row flex-wrap justify-start gap-2">
-                  {keyFields.map((label) => (
+                  {keyFields.map((label, index) => (
                     <View
-                      key={label}
+                      key={`${index}-${label}`}
                       className="bg-bg-card border border-border px-2.5 py-1 rounded-full"
                     >
                       <Text className="text-[10px] text-text-muted font-bold uppercase tracking-wider">

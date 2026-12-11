@@ -1,0 +1,34 @@
+## MODIFIED Requirements
+
+### Requirement: Creator-Lite Mobile Template Builder
+
+The mobile application SHALL provide a template builder accessible as a stack route (not an additional tab) that supports the full DSL editing loop in a phone-appropriate shape: create from blank or continue editing an existing user-owned template, with drill-down navigation (tabs → sections → fields), inline rename, chevron-based reorder, delete, and metadata editing (name, description, system, public/private, tags). Persistence SHALL reuse the existing template create/update API, surfacing validation failures (`400`) as user-facing toasts positioned below the top safe-area inset (`Toast`), guarding failed edit loads against blank overwrites, rejecting blank template names, sending trimmed `description` (allowing clearing), and invalidating `['mobile-templates']` and `['tags', 'template']` on save.
+
+#### Scenario: Editing an Existing User Template
+
+- **WHEN** the user opens one of their own templates in the builder
+- **THEN** if loading fails an error/retry view is shown without risking a blank overwrite; when loaded, the user can edit, clear `description`, and save while invalidating `['mobile-templates']` and `['tags', 'template']`
+
+#### Scenario: Creating a Template From Blank
+
+- **WHEN** the user starts a new blank template from "Meus modelos"
+- **THEN** the builder seeds a default tab/section, rejects blank template names, displays toasts below `insets.top`, and persists a new template on save via `POST /templates`
+
+### Requirement: Mobile Field Configuration Inspector
+
+The mobile application SHALL provide a keyboard-avoiding bottom-sheet field inspector (`BottomSheetModal` wrapped in `KeyboardAvoidingView`) covering all DSL field types, including a formula editor with auto-derived dependency chips (from `extractIdentifiers`) and inline evaluated result feedback, and a repeater editor for nested `itemSchema` fields. The inspector SHALL allow adding options to `select` fields inside repeaters, preserve incomplete numeric prefixes (`"-"`, `"."`) in `NumberField` without `NaN`, allow editing `ID interno` with trailing underscores and committing on blur/submit/close, and deduplicate new repeater child IDs against all structure IDs (`collectAllIds`).
+
+#### Scenario: Configuring a Formula Field
+
+- **WHEN** the user edits a formula field in the mobile builder
+- **THEN** dependency chips are derived from the expression, only numeric fields are offered, and an inline evaluation preview of the expression is rendered using the structure's seeded default values
+
+#### Scenario: Proofreading a Formula Expression On Mobile
+
+- **WHEN** the user inserts a dependency chip into a formula expression
+- **THEN** the inspector shows a readout translating the referenced ids back to their field labels
+
+#### Scenario: Configuring Repeater Children, Numeric Bounds, and Field IDs
+
+- **WHEN** the user edits a repeater child `select` field, types `"-"` in `NumberField`, types `"str_mod"` in `ID interno`, or adds a new repeater child
+- **THEN** `SelectConfig` allows adding options, `NumberField` avoids `NaN` mid-typing, `ID interno` commits cleanly on blur without mid-keystroke slugification, and new child IDs avoid collisions across the entire structure

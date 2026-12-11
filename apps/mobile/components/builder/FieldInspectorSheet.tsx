@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, TextInput, Pressable } from 'react-native';
 import {
   Plus,
@@ -19,13 +19,19 @@ import {
   slugify,
   type DepCandidate,
 } from '@master-sheet/sheet-engine/structure-editor';
-import { FIELD_TYPE_CODES, fieldTypeMessageKey } from '@master-sheet/contracts';
+import {
+  FIELD_TYPE_CODES,
+  fieldTypeMessageKey,
+  parseNumericInput,
+  toStringValue,
+} from '@master-sheet/contracts';
 import { translate } from '../../lib/i18n/pt-BR';
 import type { FieldDefinition, FieldType } from '../../types/template';
 import { colors } from '@/lib/colors';
 
 interface FieldInspectorSheetProps {
   field: FieldDefinition | null;
+  allIds?: string[];
   candidates: DepCandidate[];
   labelById?: Record<string, string>;
   previewContext?: FormulaContext;
@@ -90,14 +96,27 @@ function NumberField({
   value?: number;
   onChange: (value?: number) => void;
 }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const propValue = toStringValue(value);
+
+  const handleChangeText = (text: string) => {
+    setDraft(text);
+    const result = parseNumericInput(text);
+    if (result.kind === 'empty') {
+      onChange(undefined);
+    } else if (result.kind === 'valid') {
+      onChange(result.value);
+    }
+  };
+
   return (
     <View className="flex-1">
       <SheetLabel>{label}</SheetLabel>
       <TextInput
-        value={value === undefined || value === null ? '' : String(value)}
-        onChangeText={(text) =>
-          onChange(text === '' ? undefined : Number(text))
-        }
+        value={draft ?? propValue}
+        onFocus={() => setDraft(propValue)}
+        onBlur={() => setDraft(null)}
+        onChangeText={handleChangeText}
         keyboardType="numeric"
         placeholderTextColor={colors.textMuted}
         className={defaultInput}
@@ -146,21 +165,20 @@ function TypeChips({
 
 export function FieldInspectorSheet({
   field,
+  allIds = [],
   candidates,
   labelById = {},
   previewContext = {},
   onChange,
   onClose,
 }: FieldInspectorSheetProps) {
-  const [childIndex, setChildIndex] = useState<number | null>(null);
-  const [newOption, setNewOption] = useState({ label: '', value: '' });
+  const [childTarget, setChildTarget] = useState<{
+    fieldId: string;
+    index: number;
+  } | null>(null);
   const [newChildType, setNewChildType] = useState<FieldType>('text');
-
-  useEffect(() => {
-    setChildIndex(null);
-    setNewOption({ label: '', value: '' });
-    setNewChildType('text');
-  }, [field?.id]);
+  const [idFocused, setIdFocused] = useState(false);
+  const [idDraft, setIdDraft] = useState('');
 
   const patch = (patchProps: Partial<FieldDefinition>) => {
     if (!field) return;
@@ -175,25 +193,42 @@ export function FieldInspectorSheet({
 
   if (!field) return null;
 
+  const childIndex =
+    childTarget?.fieldId === field.id ? childTarget.index : null;
   const children = field.type === 'repeater' ? field.itemSchema : [];
 
   const activeChild = childIndex !== null ? children[childIndex] : null;
+
+  const commitIdDraft = () => {
+    setIdFocused(false);
+    const trimmed = idDraft.trim();
+    if (trimmed && trimmed !== field.id) {
+      patch({ id: trimmed });
+    }
+  };
+
+  const handleClose = () => {
+    if (idFocused) {
+      commitIdDraft();
+    }
+    setChildTarget(null);
+    onClose();
+  };
 
   return (
     <BottomSheetModal
       visible
       showHandle
       animationType="slide"
-      onClose={onClose}
-      onCloseButtonPress={() => {
-        setChildIndex(null);
-        onClose();
-      }}
+      onClose={handleClose}
+      onCloseButtonPress={handleClose}
       headerLeft={
         <View className="flex-row items-center gap-2">
           {activeChild ? (
             <Pressable
-              onPress={() => setChildIndex(null)}
+              accessibilityRole="button"
+              accessibilityLabel="Voltar ao campo"
+              onPress={() => setChildTarget(null)}
               hitSlop={8}
               className="p-1 active:opacity-60"
             >
@@ -285,15 +320,24 @@ export function FieldInspectorSheet({
             <SheetLabel>ID interno</SheetLabel>
             <View className="flex-row items-stretch" style={{ gap: 8 }}>
               <TextInput
-                value={field.id}
-                onChangeText={(id) => patch({ id })}
+                value={idFocused ? idDraft : field.id}
+                onFocus={() => {
+                  setIdDraft(field.id);
+                  setIdFocused(true);
+                }}
+                onChangeText={setIdDraft}
+                onBlur={commitIdDraft}
+                onSubmitEditing={commitIdDraft}
                 placeholderTextColor={colors.textMuted}
                 autoCapitalize="none"
                 autoCorrect={false}
                 className={`${defaultInput} font-mono flex-1`}
               />
               <Pressable
-                onPress={() => patch({ id: slugify(field.label) })}
+                onPress={() => {
+                  setIdFocused(false);
+                  patch({ id: slugify(field.label) });
+                }}
                 hitSlop={8}
                 className="px-3 justify-center border border-border rounded-card active:bg-gold/10"
               >
@@ -318,15 +362,17 @@ export function FieldInspectorSheet({
               children={children}
               newChildType={newChildType}
               setNewChildType={setNewChildType}
-              onOpenChild={setChildIndex}
+              onOpenChild={(index) =>
+                setChildTarget({ fieldId: field.id, index })
+              }
               onAddChild={() => {
+                const takenIds = Array.from(
+                  new Set([...allIds, ...children.map((child) => child.id)]),
+                );
                 patch({
                   itemSchema: [
                     ...children,
-                    createField(
-                      newChildType,
-                      children.map((child) => child.id),
-                    ),
+                    createField(newChildType, takenIds),
                   ],
                 });
               }}
@@ -340,9 +386,8 @@ export function FieldInspectorSheet({
 
           {field.type === 'select' ? (
             <SelectConfig
+              key={field.id}
               options={field.options ?? []}
-              newOption={newOption}
-              setNewOption={setNewOption}
               patch={patch}
             />
           ) : null}
@@ -628,9 +673,8 @@ function ChildConfig({
     const options = field.options ?? [];
     return (
       <SelectConfig
+        key={field.id}
         options={options}
-        newOption={{ label: '', value: '' }}
-        setNewOption={() => undefined}
         patch={(patchProps) =>
           patch({ ...field, ...patchProps } as FieldDefinition)
         }
@@ -735,15 +779,13 @@ function ChildConfig({
 
 function SelectConfig({
   options,
-  newOption,
-  setNewOption,
   patch,
 }: {
   options: { label: string; value: string }[];
-  newOption: { label: string; value: string };
-  setNewOption: (option: { label: string; value: string }) => void;
   patch: (patchProps: Partial<FieldDefinition>) => void;
 }) {
+  const [newOption, setNewOption] = useState({ label: '', value: '' });
+
   return (
     <View>
       <SheetLabel>Opções</SheetLabel>
@@ -806,6 +848,8 @@ function SelectConfig({
             className={`${defaultInput} flex-1`}
           />
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Adicionar opção"
             onPress={() => {
               if (!newOption.label) return;
               patch({ options: [...options, newOption] });

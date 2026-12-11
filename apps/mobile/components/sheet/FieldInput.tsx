@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TextInput, Pressable } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { evaluateFormula } from '@master-sheet/sheet-engine/formula';
 import {
   toNumber,
@@ -9,7 +9,7 @@ import {
 import { NumberStepper } from './NumberStepper';
 import { DotTracker } from '@master-sheet/ui/dot-tracker';
 import { RepeaterList } from './RepeaterList';
-import { colors } from '@/lib/colors';
+import { SheetTextInput } from './SheetTextInput';
 
 interface FieldInputProps {
   field: FieldDefinition;
@@ -37,26 +37,24 @@ export function FieldInput({
       );
     case 'text':
       return (
-        <TextInput
+        <SheetTextInput
           value={toStringValue(value)}
           onChangeText={onChange}
           placeholder={field.placeholder}
-          placeholderTextColor={colors.textMuted}
           maxLength={field.maxLength}
-          className="bg-bg-panel border border-border rounded-card px-3 py-2.5 text-text-main font-body text-sm"
         />
       );
     case 'textarea':
       return (
-        <TextInput
+        <SheetTextInput
           value={toStringValue(value)}
           onChangeText={onChange}
           placeholder={field.placeholder}
-          placeholderTextColor={colors.textMuted}
+          maxLength={field.maxLength}
           multiline
           numberOfLines={3}
           textAlignVertical="top"
-          className="bg-bg-panel border border-border rounded-card px-3 py-2.5 text-text-main font-body text-sm min-h-[80px]"
+          className="min-h-[80px]"
         />
       );
     case 'dots':

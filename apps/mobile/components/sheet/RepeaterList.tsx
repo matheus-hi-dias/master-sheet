@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable, TextInput } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { Plus, Trash2 } from 'lucide-react-native';
 import { evaluateFormula } from '@master-sheet/sheet-engine/formula';
 import {
@@ -12,6 +12,7 @@ import {
 } from '@master-sheet/contracts';
 import { NumberStepper } from './NumberStepper';
 import { DotTracker } from '@master-sheet/ui/dot-tracker';
+import { SheetTextInput } from './SheetTextInput';
 import { colors } from '@/lib/colors';
 
 interface RepeaterListProps {
@@ -60,24 +61,23 @@ function ItemField({
       );
     case 'text':
       return (
-        <TextInput
+        <SheetTextInput
           value={toStringValue(value)}
           onChangeText={onValue}
           placeholder={field.placeholder}
-          placeholderTextColor={colors.textMuted}
-          className="bg-bg-panel border border-border rounded-card px-3 py-2.5 text-text-main font-body text-sm"
+          maxLength={field.maxLength}
         />
       );
     case 'textarea':
       return (
-        <TextInput
+        <SheetTextInput
           value={toStringValue(value)}
           onChangeText={onValue}
           placeholder={field.placeholder}
-          placeholderTextColor={colors.textMuted}
+          maxLength={field.maxLength}
           multiline
           numberOfLines={2}
-          className="bg-bg-panel border border-border rounded-card px-3 py-2.5 text-text-main font-body text-sm min-h-[60px]"
+          className="min-h-[60px]"
         />
       );
     case 'dots':

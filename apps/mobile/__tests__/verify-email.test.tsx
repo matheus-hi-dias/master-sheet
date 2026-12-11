@@ -31,6 +31,8 @@ describe('VerifyEmailScreen', () => {
     expect(
       await screen.findByText(/E-mail verificado com sucesso/i),
     ).toBeTruthy();
+    expect(screen.getByText('E-mail verificado')).toBeTruthy();
+    expect(screen.queryByText('Verificando...')).toBeNull();
     expect(mockVerifyEmail).toHaveBeenCalledWith({
       token: 'test-token',
     });
@@ -49,5 +51,7 @@ describe('VerifyEmailScreen', () => {
     render(<VerifyEmailScreen />);
 
     expect(await screen.findByText(/Token expirado/i)).toBeTruthy();
+    expect(screen.getByText('Falha na verificação')).toBeTruthy();
+    expect(screen.queryByText('Verificando...')).toBeNull();
   });
 });

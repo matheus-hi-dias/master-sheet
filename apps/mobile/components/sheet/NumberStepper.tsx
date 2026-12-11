@@ -18,6 +18,8 @@ export function NumberStepper({
   step = 1,
   onChange,
 }: NumberStepperProps) {
+  const safeStep = Math.abs(step) || 1;
+
   const clamped = (next: number) => {
     if (min !== undefined && next < min) return min;
     if (max !== undefined && next > max) return max;
@@ -25,25 +27,26 @@ export function NumberStepper({
   };
 
   const roundToStep = (next: number) => {
-    const factor = Math.abs(step) || 1;
-    return Math.round(next / factor) * factor;
+    const base = min ?? 0;
+    return Math.round((next - base) / safeStep) * safeStep + base;
   };
 
-  const current = clamped(
-    Math.round((value || 0) / (Math.abs(step) || 1)) * (Math.abs(step) || 1),
-  );
+  const current = clamped(roundToStep(Number.isFinite(value) ? value : 0));
 
   const handleDelta = (delta: number) => {
-    onChange(clamped(roundToStep((value || 0) + delta)));
+    onChange(clamped(roundToStep(current + delta)));
   };
 
-  const canDec = min === undefined || clamped((value || 0) - step) >= min;
-  const canInc = max === undefined || clamped((value || 0) + step) <= max;
+  const canDec = min === undefined || current > min;
+  const canInc = max === undefined || current < max;
 
   return (
     <View className="flex-row items-center justify-between bg-bg-panel border border-border rounded-card overflow-hidden">
       <Pressable
-        onPress={() => handleDelta(-step)}
+        accessibilityRole="button"
+        accessibilityLabel="Diminuir"
+        accessibilityState={{ disabled: !canDec }}
+        onPress={() => handleDelta(-safeStep)}
         disabled={!canDec}
         className="w-12 h-11 items-center justify-center active:bg-gold/10 disabled:opacity-30"
         hitSlop={4}
@@ -56,7 +59,10 @@ export function NumberStepper({
       </Text>
 
       <Pressable
-        onPress={() => handleDelta(step)}
+        accessibilityRole="button"
+        accessibilityLabel="Aumentar"
+        accessibilityState={{ disabled: !canInc }}
+        onPress={() => handleDelta(safeStep)}
         disabled={!canInc}
         className="w-12 h-11 items-center justify-center active:bg-gold/10 disabled:opacity-30"
         hitSlop={4}

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -58,13 +58,21 @@ export default function SheetViewScreen() {
   const queryClient = useQueryClient();
 
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
-  const [localData, setLocalData] = useState<Record<string, unknown>>({});
+  const [editedState, setEditedState] = useState<{
+    sheetId: string;
+    values: Record<string, unknown>;
+  }>({ sheetId: '', values: {} });
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>(
     'saved',
   );
   const [saveError, setSaveError] = useState<string | null>(null);
   const [rollOpen, setRollOpen] = useState(false);
   const [tagsModalOpen, setTagsModalOpen] = useState(false);
+
+  const pendingPatchRef = useRef<SheetData>({});
+  const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSheetIdRef = useRef<string | null>(null);
+  const localDataRef = useRef<Record<string, unknown>>({});
 
   const isMock = typeof id === 'string' && id.startsWith('mock-');
 
@@ -104,29 +112,52 @@ export default function SheetViewScreen() {
 
   const structure = sheet?.template?.structure;
   const tabs = useMemo(() => structure?.tabs ?? [], [structure]);
+  const sheetId = sheet?.id ?? '';
 
-  // Inicializa o estado local editável para optimistic UI
+  const baseDefaults = useMemo(() => {
+    if (!sheet?.data) return {};
+    return structure
+      ? structureDefaultValues(structure, sheet.data)
+      : sheet.data;
+  }, [sheet, structure]);
+
+  const localData = useMemo(
+    () => ({
+      ...baseDefaults,
+      ...(sheetId && editedState.sheetId === sheetId ? editedState.values : {}),
+    }),
+    [baseDefaults, editedState, sheetId],
+  );
+
   useEffect(() => {
-    if (sheet?.data) {
-      const defaults = structure
-        ? structureDefaultValues(structure, sheet.data)
-        : sheet.data;
-      setLocalData(defaults);
+    localDataRef.current = localData;
+  }, [localData]);
 
-      const firstTab = structure?.tabs?.[0];
-      if (firstTab && activeTabId === null) {
-        setActiveTabId(firstTab.id);
+  const resolvedActiveTabId = tabs.some((tab) => tab.id === activeTabId)
+    ? activeTabId
+    : (tabs[0]?.id ?? null);
+
+  useEffect(() => {
+    return () => {
+      if (pendingTimerRef.current) {
+        clearTimeout(pendingTimerRef.current);
+        pendingTimerRef.current = null;
       }
-    }
-    // A aba ativa é definida apenas quando o structure chega pela primeira vez.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sheet]);
-
-  useEffect(() => {
-    if (tabs.length > 0 && !tabs.some((tab) => tab.id === activeTabId)) {
-      setActiveTabId(tabs[0].id);
-    }
-  }, [tabs, activeTabId]);
+      const targetId = pendingSheetIdRef.current;
+      const pendingKeys = Object.keys(pendingPatchRef.current);
+      if (pendingKeys.length > 0 && targetId && !isMock) {
+        const patch = { ...pendingPatchRef.current };
+        pendingPatchRef.current = {};
+        void apiClient.sheets
+          .update(targetId, { data: patch })
+          .then((updated) => {
+            queryClient.setQueryData(['sheet', targetId], updated);
+            queryClient.invalidateQueries({ queryKey: ['mobile-sheets'] });
+          })
+          .catch(() => undefined);
+      }
+    };
+  }, [isMock, queryClient]);
 
   // Mutação para Auto-save com Optimistic UI
   const updateSheetMutation = useMutation({
@@ -155,20 +186,27 @@ export default function SheetViewScreen() {
       if (!isMock && updated && 'id' in updated) {
         queryClient.setQueryData(['sheet', id], updated);
       }
-      setSaveStatus('saved');
-      setSaveError(null);
+      queryClient.invalidateQueries({ queryKey: ['mobile-sheets'] });
+      const hasPending =
+        pendingTimerRef.current !== null ||
+        Object.keys(pendingPatchRef.current).length > 0;
+      if (!hasPending) {
+        setEditedState((prev) =>
+          prev.sheetId === sheetId ? { sheetId: '', values: {} } : prev,
+        );
+        setSaveStatus('saved');
+        setSaveError(null);
+      }
     },
     onError: (err, _partialData, context) => {
       setSaveStatus('error');
       setSaveError(
         formatApiError(err, 'Não foi possível salvar as últimas alterações.'),
       );
+      pendingPatchRef.current = {};
+      setEditedState({ sheetId: '', values: {} });
       if (context?.previousSheet) {
         queryClient.setQueryData(['sheet', id], context.previousSheet);
-        const restored = structure
-          ? structureDefaultValues(structure, context.previousSheet.data)
-          : context.previousSheet.data;
-        setLocalData(restored);
       }
     },
   });
@@ -195,13 +233,24 @@ export default function SheetViewScreen() {
   });
 
   const handleFieldChange = (key: string, value: unknown) => {
-    const updated = { ...localData, [key]: value };
-    setLocalData(updated);
+    const nextLocal = { ...localDataRef.current, [key]: value };
+    localDataRef.current = nextLocal;
+    setEditedState((prev) => ({
+      sheetId,
+      values: {
+        ...(prev.sheetId === sheetId ? prev.values : {}),
+        [key]: value,
+      },
+    }));
 
     if (structure) {
-      const validation = validateSheetData(structure, updated);
+      const validation = validateSheetData(structure, nextLocal);
 
       if (!validation.ok) {
+        if (pendingTimerRef.current) {
+          clearTimeout(pendingTimerRef.current);
+          pendingTimerRef.current = null;
+        }
         setSaveStatus('error');
         setSaveError(
           validation.issues
@@ -212,8 +261,23 @@ export default function SheetViewScreen() {
       }
     }
 
+    pendingPatchRef.current = { ...pendingPatchRef.current, [key]: value };
+    pendingSheetIdRef.current = String(id);
     setSaveError(null);
-    updateSheetMutation.mutate({ [key]: value });
+    setSaveStatus('saving');
+
+    if (pendingTimerRef.current) {
+      clearTimeout(pendingTimerRef.current);
+    }
+
+    pendingTimerRef.current = setTimeout(() => {
+      pendingTimerRef.current = null;
+      const patch = { ...pendingPatchRef.current };
+      pendingPatchRef.current = {};
+      if (Object.keys(patch).length > 0) {
+        updateSheetMutation.mutate(patch);
+      }
+    }, 500);
   };
 
   const diceAttributes = useMemo(
@@ -238,7 +302,12 @@ export default function SheetViewScreen() {
   const sheetName = sheet?.character || localName || 'Ficha do Aventureiro';
   const systemName = sheet?.template?.name || 'Sistema Dinâmico';
 
-  const activeTab = tabs.find((tab) => tab.id === activeTabId);
+  const sheetTagNames = useMemo(
+    () => (sheet?.tags ?? []).map((t) => t.name),
+    [sheet?.tags],
+  );
+
+  const activeTab = tabs.find((tab) => tab.id === resolvedActiveTabId);
 
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-bg-app">
@@ -342,7 +411,7 @@ export default function SheetViewScreen() {
                 contentContainerStyle={{ paddingHorizontal: 12 }}
               >
                 {tabs.map((tab) => {
-                  const isActive = tab.id === activeTabId;
+                  const isActive = tab.id === resolvedActiveTabId;
                   return (
                     <Pressable
                       key={tab.id}
@@ -450,7 +519,7 @@ export default function SheetViewScreen() {
 
         <SheetTagsModal
           visible={tagsModalOpen}
-          tags={(sheet?.tags ?? []).map((t) => t.name)}
+          tags={sheetTagNames}
           saving={updateTagsMutation.isPending}
           onClose={() => setTagsModalOpen(false)}
           onSave={(nextTags) => updateTagsMutation.mutate(nextTags)}

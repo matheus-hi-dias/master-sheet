@@ -1,7 +1,7 @@
 {
   "minTokens": 40,
   "minLines": 5,
-  "expectedCount": 26,
+  "expectedCount": 25,
   "clones": [
     {
       "id": "6c5fb4eb24fb",
@@ -50,14 +50,6 @@
       "lines": 13,
       "tokens": 42,
       "reason": "Prisma template create/update include and tag connectOrCreate projection in the same service."
-    },
-    {
-      "id": "ec8de94f58ed",
-      "firstFile": "apps/mobile/app/(tabs)/index.tsx",
-      "secondFile": "apps/mobile/app/(tabs)/templates.tsx",
-      "lines": 12,
-      "tokens": 64,
-      "reason": "React Native loading spinner JSX block across mobile tab screens."
     },
     {
       "id": "2f042d30c6e5",

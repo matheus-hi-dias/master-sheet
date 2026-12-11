@@ -8,7 +8,9 @@ import type {
 } from '@master-sheet/contracts';
 import {
   appendRepeaterItem,
+  parseNumericInput,
   removeRepeaterItem,
+  toStringValue,
   updateRepeaterItem,
 } from '@master-sheet/contracts';
 import { DotTracker } from '@master-sheet/ui/dot-tracker';
@@ -38,12 +40,6 @@ function evaluateInItem(
   }
 }
 
-function isIncompleteNumberPrefix(trimmed: string): boolean {
-  return (
-    trimmed === '' || trimmed === '-' || trimmed === '.' || trimmed === '-.'
-  );
-}
-
 function RepeaterNumberInput({
   value,
   min,
@@ -57,10 +53,8 @@ function RepeaterNumberInput({
   step?: number;
   onChange: (value: number) => void;
 }) {
-  const [focused, setFocused] = useState(false);
-  const [draftRaw, setDraftRaw] = useState('');
-  const propRaw = value === undefined || value === null ? '' : String(value);
-  const displayValue = focused ? draftRaw : propRaw;
+  const [draft, setDraft] = useState<string | null>(null);
+  const committed = toStringValue(value);
 
   return (
     <input
@@ -68,25 +62,15 @@ function RepeaterNumberInput({
       min={min}
       max={max}
       step={step}
-      value={displayValue}
-      onFocus={() => {
-        setDraftRaw(propRaw);
-        setFocused(true);
-      }}
-      onBlur={() => {
-        setFocused(false);
-      }}
+      value={draft ?? committed}
+      onFocus={() => setDraft(committed)}
+      onBlur={() => setDraft(null)}
       onChange={(e) => {
         const nextRaw = e.target.value;
-        setFocused(true);
-        setDraftRaw(nextRaw);
-        const trimmed = nextRaw.trim();
-        if (isIncompleteNumberPrefix(trimmed)) {
-          return;
-        }
-        const parsed = Number(trimmed);
-        if (Number.isFinite(parsed)) {
-          onChange(parsed);
+        setDraft(nextRaw);
+        const result = parseNumericInput(nextRaw);
+        if (result.kind === 'valid') {
+          onChange(result.value);
         }
       }}
       className={sheetInputClass}

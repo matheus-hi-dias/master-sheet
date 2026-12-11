@@ -1,3 +1,4 @@
+import { Children, type ReactNode } from 'react';
 import { Pressable, Text } from 'react-native';
 
 import { joinClasses } from '../shared/cn';
@@ -20,6 +21,31 @@ const displayBase =
 
 const displayText = 'text-[9px] text-gold uppercase tracking-wider font-bold';
 
+function renderTagChildren(
+  children: ReactNode,
+  textClassName: string,
+): ReactNode {
+  const nodes = Children.toArray(children);
+  if (nodes.length === 0) return null;
+
+  const allPrimitiveText = nodes.every(
+    (node) => typeof node === 'string' || typeof node === 'number',
+  );
+  if (allPrimitiveText) {
+    return <Text className={textClassName}>{children}</Text>;
+  }
+
+  return nodes.map((node, index) =>
+    typeof node === 'string' || typeof node === 'number' ? (
+      <Text key={`text-${index}`} className={textClassName}>
+        {node}
+      </Text>
+    ) : (
+      node
+    ),
+  );
+}
+
 export function Tag({
   active = false,
   variant = 'filter',
@@ -33,6 +59,12 @@ export function Tag({
 }: TagProps) {
   const isDisplay = variant === 'display';
   const isInteractive = !isDisplay && Boolean(onPress ?? onClick);
+  const textClassName = isDisplay
+    ? displayText
+    : joinClasses(
+        filterTextBase,
+        active ? filterTextActive : filterTextInactive,
+      );
 
   return (
     <Pressable
@@ -49,22 +81,7 @@ export function Tag({
         className,
       )}
     >
-      {typeof children === 'string' ? (
-        <Text
-          className={
-            isDisplay
-              ? displayText
-              : joinClasses(
-                  filterTextBase,
-                  active ? filterTextActive : filterTextInactive,
-                )
-          }
-        >
-          {children}
-        </Text>
-      ) : (
-        children
-      )}
+      {renderTagChildren(children, textClassName)}
     </Pressable>
   );
 }
