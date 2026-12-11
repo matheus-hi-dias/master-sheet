@@ -14,83 +14,43 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiClient } from '@/lib/apiClient';
-import { Dices, AlertTriangle, X } from 'lucide-react-native';
+import {
+  Dices,
+  AlertTriangle,
+  Plus,
+  Tag as TagIcon,
+  X,
+} from 'lucide-react-native';
 import type { TemplateStructure } from '@/types/template';
 import {
-  NUMERIC_FIELD_TYPES,
   issueMessageKey,
   structureDefaultValues,
-  toNumber,
+  type SheetData,
+  type SheetDetail,
+  type Tag as SheetTag,
 } from '@master-sheet/contracts';
+import { Tag } from '@master-sheet/ui/tag';
 import { formatApiError, translate } from '@/lib/i18n/pt-BR';
-import { evaluateFormula } from '@master-sheet/sheet-engine/formula';
+import {
+  collectRollableAttributes,
+  type RollableAttribute,
+} from '@master-sheet/sheet-engine/formula';
 import { validateSheetData } from '@master-sheet/sheet-engine/validation';
 import { DynamicSheetRenderer } from '@/components/sheet/DynamicSheetRenderer';
+import { SheetTagsModal } from '@/components/sheet/SheetTagsModal';
 import { colors } from '@/lib/colors';
 
-interface SheetData {
-  id: string;
-  name?: string;
-  data: Record<string, unknown>;
+type MobileSheetRecord = Pick<
+  SheetDetail,
+  'id' | 'character' | 'data' | 'computed'
+> & {
+  updatedAt?: string;
+  tags?: SheetTag[];
   template?: {
     name: string;
     structure?: TemplateStructure;
   };
-}
-
-interface DiceAttribute {
-  id: string;
-  label: string;
-  value: number;
-}
-
-function collectDiceAttributes(
-  structure: TemplateStructure | undefined,
-  values: Record<string, unknown>,
-): DiceAttribute[] {
-  if (!structure) return [];
-
-  const attributes: DiceAttribute[] = [];
-
-  for (const tab of structure.tabs) {
-    for (const section of tab.sections) {
-      for (const field of section.fields) {
-        if (field.type === 'repeater') continue;
-
-        if (field.type === 'formula') {
-          try {
-            const context: Record<string, number> = {};
-            for (const dep of field.dependencies) {
-              context[dep] = toNumber(values[dep]);
-            }
-            const result = evaluateFormula(field.expression, context);
-
-            if (result !== null) {
-              attributes.push({
-                id: field.id,
-                label: field.label,
-                value: result,
-              });
-            }
-          } catch {
-            // Formulas with unresolved dependencies are skipped.
-          }
-          continue;
-        }
-
-        if (NUMERIC_FIELD_TYPES.includes(field.type)) {
-          attributes.push({
-            id: field.id,
-            label: field.label,
-            value: toNumber(values[field.id]),
-          });
-        }
-      }
-    }
-  }
-
-  return attributes;
-}
+};
 
 export default function SheetViewScreen() {
   const { id, templateId } = useLocalSearchParams();
@@ -104,6 +64,7 @@ export default function SheetViewScreen() {
   );
   const [saveError, setSaveError] = useState<string | null>(null);
   const [rollOpen, setRollOpen] = useState(false);
+  const [tagsModalOpen, setTagsModalOpen] = useState(false);
 
   const isMock = typeof id === 'string' && id.startsWith('mock-');
 
@@ -112,7 +73,7 @@ export default function SheetViewScreen() {
     isLoading,
     isError,
     refetch,
-  } = useQuery<SheetData>({
+  } = useQuery<MobileSheetRecord>({
     queryKey: ['sheet', id],
     queryFn: async () => {
       if (isMock) {
@@ -131,12 +92,13 @@ export default function SheetViewScreen() {
 
         return {
           id: id as string,
-          name: 'Personagem em Treinamento',
+          character: 'Personagem em Treinamento',
           data: {},
+          computed: {},
           template: { name: tmplName, structure },
         };
       }
-      return apiClient.request<SheetData>(`/sheets/${id}`);
+      return apiClient.sheets.detail(String(id));
     },
   });
 
@@ -168,39 +130,67 @@ export default function SheetViewScreen() {
 
   // Mutação para Auto-save com Optimistic UI
   const updateSheetMutation = useMutation({
-    mutationFn: async (newData: Record<string, unknown>) => {
-      if (isMock) return newData;
-      return apiClient.request<Record<string, unknown>>(`/sheets/${id}`, {
-        method: 'PATCH',
-        body: { data: newData },
-      });
+    mutationFn: async (partialData: SheetData) => {
+      if (isMock) return partialData;
+      return apiClient.sheets.update(String(id), { data: partialData });
     },
-    onMutate: async (newData) => {
+    onMutate: async (partialData) => {
       setSaveStatus('saving');
       setSaveError(null);
       await queryClient.cancelQueries({ queryKey: ['sheet', id] });
-      const previousSheet = queryClient.getQueryData<SheetData>(['sheet', id]);
+      const previousSheet = queryClient.getQueryData<MobileSheetRecord>([
+        'sheet',
+        id,
+      ]);
 
       if (previousSheet) {
-        queryClient.setQueryData(['sheet', id], {
+        queryClient.setQueryData<MobileSheetRecord>(['sheet', id], {
           ...previousSheet,
-          data: newData,
+          data: { ...previousSheet.data, ...partialData },
         });
       }
       return { previousSheet };
     },
-    onSuccess: () => {
+    onSuccess: (updated) => {
+      if (!isMock && updated && 'id' in updated) {
+        queryClient.setQueryData(['sheet', id], updated);
+      }
       setSaveStatus('saved');
       setSaveError(null);
     },
-    onError: (err, _newData, context) => {
+    onError: (err, _partialData, context) => {
       setSaveStatus('error');
       setSaveError(
         formatApiError(err, 'Não foi possível salvar as últimas alterações.'),
       );
       if (context?.previousSheet) {
         queryClient.setQueryData(['sheet', id], context.previousSheet);
+        const restored = structure
+          ? structureDefaultValues(structure, context.previousSheet.data)
+          : context.previousSheet.data;
+        setLocalData(restored);
       }
+    },
+  });
+
+  const updateTagsMutation = useMutation({
+    mutationFn: async (nextTags: string[]) => {
+      if (isMock) return null;
+      return apiClient.sheets.update(String(id), { tags: nextTags });
+    },
+    onSuccess: (updated) => {
+      if (updated) {
+        queryClient.setQueryData(['sheet', id], updated);
+      }
+      queryClient.invalidateQueries({ queryKey: ['mobile-sheets'] });
+      queryClient.invalidateQueries({ queryKey: ['tags', 'sheet'] });
+      setTagsModalOpen(false);
+    },
+    onError: (err) => {
+      Alert.alert(
+        'Erro ao salvar tags',
+        formatApiError(err, 'Não foi possível atualizar as tags da ficha.'),
+      );
     },
   });
 
@@ -223,15 +213,15 @@ export default function SheetViewScreen() {
     }
 
     setSaveError(null);
-    updateSheetMutation.mutate(updated);
+    updateSheetMutation.mutate({ [key]: value });
   };
 
   const diceAttributes = useMemo(
-    () => collectDiceAttributes(structure, localData),
-    [structure, localData],
+    () => collectRollableAttributes(structure, localData, sheet?.computed),
+    [structure, localData, sheet?.computed],
   );
 
-  const handleRoll = (attribute: DiceAttribute) => {
+  const handleRoll = (attribute: RollableAttribute) => {
     setRollOpen(false);
     const d20 = Math.floor(Math.random() * 20) + 1;
     const total = d20 + attribute.value;
@@ -245,7 +235,7 @@ export default function SheetViewScreen() {
 
   const localName =
     typeof localData.name === 'string' ? localData.name : undefined;
-  const sheetName = sheet?.name || localName || 'Ficha do Aventureiro';
+  const sheetName = sheet?.character || localName || 'Ficha do Aventureiro';
   const systemName = sheet?.template?.name || 'Sistema Dinâmico';
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
@@ -292,6 +282,26 @@ export default function SheetViewScreen() {
             <Text className="text-[11px] text-danger">{saveError}</Text>
           </View>
         ) : null}
+
+        {!isMock && !isLoading && !isError && (
+          <View className="px-4 py-2 bg-bg-panel/60 border-b border-border flex-row items-center flex-wrap gap-2">
+            <TagIcon size={13} color={colors.gold} />
+            {(sheet?.tags ?? []).map((tag) => (
+              <Tag key={tag.id} variant="display" active>
+                {tag.name}
+              </Tag>
+            ))}
+            <Pressable
+              onPress={() => setTagsModalOpen(true)}
+              className="min-h-[44px] flex-row items-center px-3 rounded-full border border-border bg-bg-card active:border-gold"
+            >
+              <Plus size={12} color={colors.gold} />
+              <Text className="ml-1 text-[11px] font-bold text-gold">
+                + Tag
+              </Text>
+            </Pressable>
+          </View>
+        )}
 
         {isLoading ? (
           <View className="flex-1 items-center justify-center">
@@ -437,6 +447,14 @@ export default function SheetViewScreen() {
             </View>
           </View>
         </Modal>
+
+        <SheetTagsModal
+          visible={tagsModalOpen}
+          tags={(sheet?.tags ?? []).map((t) => t.name)}
+          saving={updateTagsMutation.isPending}
+          onClose={() => setTagsModalOpen(false)}
+          onSave={(nextTags) => updateTagsMutation.mutate(nextTags)}
+        />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

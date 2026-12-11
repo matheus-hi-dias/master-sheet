@@ -8,6 +8,7 @@ import { Login } from './features/auth/pages/Login';
 import EmailVerified from './features/auth/pages/EmailVerified';
 import EmailVerify from './features/auth/pages/EmailVerify';
 import { FichasPage } from './features/dashboard/pages/Dashboard';
+import { SheetEditorPage } from './features/sheets/pages/SheetEditorPage';
 import { TemplatesHub } from './features/templates/pages/TemplatesHub';
 import { TemplateBuilder } from './features/builder/pages/TemplateBuilder';
 import { DashboardLayout } from './components/layout/DashboardLayout';
@@ -118,6 +119,7 @@ function App() {
               }
             >
               <Route path="/fichas" element={<FichasPage />} />
+              <Route path="/sheets/:id" element={<SheetEditorPage />} />
               <Route path="/templates" element={<TemplatesHub />} />
               <Route path="/templates/builder" element={<TemplateBuilder />} />
               <Route

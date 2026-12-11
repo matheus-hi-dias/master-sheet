@@ -12,22 +12,35 @@ import {
   authRegisterResponseSchema,
   buildDefaultValues,
   buildItemDefaults,
+  canCommitTagInput,
+  canOfferCreateTag,
   clientPlatformSchema,
   collectFieldsFromList,
   collectTabFieldLabels,
+  commitCommaSeparatedTags,
+  createSheetPayloadSchema,
   fieldTypeMessageKey,
+  filterTagSuggestions,
   formatIssuePath,
   isApiErrorCode,
   isIssueCode,
   isPasswordRuleCode,
   issueMessageKey,
+  listSheetsQuerySchema,
+  listTagsQuerySchema,
   loginPayloadSchema,
+  normalizeTagName,
+  normalizeTags,
   passwordMessageKey,
+  removeLastTag,
+  sheetDetailSchema,
+  sheetSummarySchema,
   tabFieldCount,
   templateStructureSchema,
   toApiErrorCode,
   toNumber,
   toStringValue,
+  updateSheetPayloadSchema,
   totalFields,
   type FieldDefinition,
   type TemplateStructure,
@@ -426,4 +439,113 @@ test('auth wire schemas parse valid platform and payloads', () => {
     email_verification_required: true,
   });
   assert.equal(registerResp.email_verification_required, true);
+});
+
+test('sheet wire schemas parse create, update, list query, summary, and detail payloads', () => {
+  const templateId = '00000000-0000-4000-8000-000000000010';
+  const sheetId = '00000000-0000-4000-8000-000000000020';
+  const userId = '00000000-0000-4000-8000-000000000030';
+
+  const createPayload = createSheetPayloadSchema.parse({
+    templateId,
+    character: 'Aragorn',
+    data: { str: 16 },
+  });
+  assert.equal(createPayload.character, 'Aragorn');
+  assert.equal(
+    createSheetPayloadSchema.safeParse({ templateId, character: '' }).success,
+    false,
+  );
+
+  const updatePayload = updateSheetPayloadSchema.parse({
+    character: 'Strider',
+    data: { hp: 42 },
+  });
+  assert.equal(updatePayload.character, 'Strider');
+
+  const query = listSheetsQuerySchema.parse({
+    search: 'aragorn',
+    templateId,
+    page: 1,
+    limit: 20,
+  });
+  assert.equal(query.limit, 20);
+  assert.equal(listSheetsQuerySchema.safeParse({ limit: 101 }).success, false);
+
+  const summary = sheetSummarySchema.parse({
+    id: sheetId,
+    character: 'Aragorn',
+    data: { str: 16 },
+    userId,
+    templateId,
+    template: { id: templateId, name: 'D&D 5e', system: 'dnd5e' },
+    createdAt: '2026-11-29T00:00:00.000Z',
+    updatedAt: '2026-11-29T00:00:00.000Z',
+  });
+  assert.equal(summary.template?.name, 'D&D 5e');
+
+  const detail = sheetDetailSchema.parse({
+    ...summary,
+    computed: { str_mod: 3, broken: null },
+    template: {
+      id: templateId,
+      name: 'D&D 5e',
+      system: 'dnd5e',
+      version: 1,
+      structure: { system: 'dnd5e', version: 1, tabs: [] },
+    },
+  });
+  assert.equal(detail.computed.str_mod, 3);
+  assert.equal(detail.computed.broken, null);
+});
+
+test('tag normalization and listTagsQuerySchema enforce canonical dual-scope rules', () => {
+  assert.equal(normalizeTagName('  D&D 5e '), 'd&d 5e');
+  assert.deepEqual(normalizeTags([' D&D ', 'd&d', 'Fantasy  ', '   ']), [
+    'd&d',
+    'fantasy',
+  ]);
+
+  assert.deepEqual(
+    listTagsQuerySchema.parse({ scope: 'sheet', search: 'cam' }),
+    { scope: 'sheet', search: 'cam' },
+  );
+  assert.equal(
+    listTagsQuerySchema.safeParse({ scope: 'invalid' }).success,
+    false,
+  );
+
+  const suggestions = [
+    { id: '00000000-0000-4000-8000-000000000001', name: 'dnd5e' },
+    { id: '00000000-0000-4000-8000-000000000002', name: 'fantasy' },
+  ];
+  assert.deepEqual(filterTagSuggestions(suggestions, ['dnd5e']), [
+    suggestions[1],
+  ]);
+  assert.equal(canCommitTagInput('fantasy', suggestions, false), true);
+  assert.equal(canCommitTagInput('homebrew', suggestions, false), false);
+  assert.equal(canCommitTagInput('homebrew', suggestions, true), true);
+  assert.equal(
+    canOfferCreateTag('homebrew', ['dnd5e'], suggestions, true),
+    true,
+  );
+  assert.equal(canOfferCreateTag('dnd5e', ['dnd5e'], suggestions, true), false);
+  assert.equal(
+    canOfferCreateTag('fantasy', ['dnd5e'], suggestions, true),
+    false,
+  );
+  assert.deepEqual(removeLastTag(['dnd5e', 'fantasy']), ['dnd5e']);
+  assert.deepEqual(
+    commitCommaSeparatedTags(
+      '  Fantasy , Homebrew, draft',
+      ['dnd5e'],
+      suggestions,
+      true,
+    ),
+    {
+      nextTags: ['dnd5e', 'fantasy', 'homebrew'],
+      remainingInput: ' draft',
+      changed: true,
+    },
+  );
 });

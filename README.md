@@ -10,7 +10,7 @@ The repository follows Spec-Driven Development. Current contracts live in `opens
 | ---------------------------- | --------------------------------- | ------------------------------------------------------------------------------- |
 | `apps/api`                   | `@master-sheet/api`               | NestJS 11, Prisma 7, PostgreSQL, Passport-JWT, Jest 30                          |
 | `apps/web`                   | `@master-sheet/web`               | React 19, Vite 7, Tailwind CSS 4, React Query, React Hook Form + Zod, Jest 29   |
-| `apps/mobile`                | `@master-sheet/mobile`            | Expo 55, React Native 0.83, NativeWind, Expo Router, jest-expo / Jest 29        |
+| `apps/mobile`                | `@master-sheet/mobile`            | Expo 58, React Native 0.88, NativeWind, Expo Router, jest-expo / Jest 30        |
 | `packages/api-client`        | `@master-sheet/api-client`        | Shared typed HTTP transport, endpoint catalog, and error normalizer             |
 | `packages/contracts`         | `@master-sheet/contracts`         | Shared Zod schemas, domain types, envelopes, defaults and coercion helpers      |
 | `packages/sheet-engine`      | `@master-sheet/sheet-engine`      | Shared formula evaluator, dependency graph and template/sheet validation        |
@@ -23,7 +23,7 @@ All workspaces are private and use the `@master-sheet/*` scope.
 
 ## Prerequisites
 
-- Node.js ^20.19.0 or >=22.12.0 (Vite 7 requirement; enforced by `engine-strict=true`)
+- Node.js ^22.13.0 or >=24.3.0 (Expo 58 & Vite 7 requirement; enforced by `engine-strict=true`)
 - pnpm 9 (`corepack enable` picks up the version pinned in `package.json`)
 - Docker Desktop or another Docker runtime for the local PostgreSQL container
 

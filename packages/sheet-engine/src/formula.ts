@@ -1,4 +1,13 @@
-import { MAX_FORMULA_LENGTH, MAX_NESTING_DEPTH } from '@master-sheet/contracts';
+import {
+  MAX_FORMULA_LENGTH,
+  MAX_NESTING_DEPTH,
+  NUMERIC_FIELD_TYPES,
+  collectFields,
+  toNumber,
+  type SheetComputed,
+  type SheetData,
+  type TemplateStructure,
+} from '@master-sheet/contracts';
 
 export type FormulaValues = Record<string, unknown>;
 
@@ -538,4 +547,88 @@ export function renderExpressionWithLabels(
   return expression.replace(IDENTIFIER_GLOBAL_RE, (token) =>
     hasOwn(labelById, token) ? `⟨${labelById[token]}⟩` : token,
   );
+}
+
+export interface RollableAttribute {
+  id: string;
+  label: string;
+  value: number;
+}
+
+export function stripFormulaKeys(
+  data: SheetData,
+  structure: TemplateStructure,
+): SheetData {
+  const formulaIds = new Set(
+    collectFields(structure)
+      .filter((field) => field.type === 'formula')
+      .map((field) => field.id),
+  );
+  if (formulaIds.size === 0) {
+    return data;
+  }
+
+  const cleaned: SheetData = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (!formulaIds.has(key)) {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned;
+}
+
+export function computeStructureFormulas(
+  structure: TemplateStructure,
+  data: SheetData,
+): SheetComputed {
+  const computed: SheetComputed = {};
+
+  for (const field of collectFields(structure)) {
+    if (field.type !== 'formula') continue;
+    try {
+      const context: Record<string, number> = {};
+      for (const dep of field.dependencies) {
+        context[dep] = toNumber(data[dep]);
+      }
+      computed[field.id] = evaluateFormula(field.expression, context);
+    } catch {
+      computed[field.id] = null;
+    }
+  }
+
+  return computed;
+}
+
+export function collectRollableAttributes(
+  structure: TemplateStructure | undefined,
+  values: Record<string, unknown>,
+  computed?: Record<string, number | null>,
+): RollableAttribute[] {
+  if (!structure) return [];
+
+  const computedMap =
+    computed ?? computeStructureFormulas(structure, values as SheetData);
+  const attributes: RollableAttribute[] = [];
+
+  for (const field of collectFields(structure)) {
+    if (field.type === 'repeater') continue;
+
+    if (field.type === 'formula') {
+      const val = computedMap[field.id];
+      if (typeof val === 'number') {
+        attributes.push({ id: field.id, label: field.label, value: val });
+      }
+      continue;
+    }
+
+    if (NUMERIC_FIELD_TYPES.includes(field.type)) {
+      attributes.push({
+        id: field.id,
+        label: field.label,
+        value: toNumber(values[field.id]),
+      });
+    }
+  }
+
+  return attributes;
 }

@@ -11,12 +11,16 @@ interface DynamicFormMapperProps {
   structure: TemplateStructure;
   initialValues?: Record<string, unknown>;
   onChange?: (values: SheetFormValues) => void;
+  fieldErrors?: Record<string, string>;
+  onQuickRoll?: (fieldId: string) => void;
 }
 
 export function DynamicFormMapper({
   structure,
   initialValues,
   onChange,
+  fieldErrors,
+  onQuickRoll,
 }: DynamicFormMapperProps) {
   const defaultValues = useMemo(
     () => structureDefaultValues(structure, initialValues),
@@ -93,6 +97,8 @@ export function DynamicFormMapper({
                   key={field.id}
                   field={field}
                   form={formRef.current}
+                  error={fieldErrors?.[field.id]}
+                  onQuickRoll={onQuickRoll}
                 />
               ))}
             </div>

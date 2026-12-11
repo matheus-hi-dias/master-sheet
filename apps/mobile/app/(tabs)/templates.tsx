@@ -5,7 +5,6 @@ import {
   FlatList,
   Pressable,
   ActivityIndicator,
-  ScrollView,
   Alert,
   RefreshControl,
   TextInput,
@@ -21,27 +20,16 @@ import {
   ChevronRight,
   Pencil,
   Plus,
+  Filter,
 } from 'lucide-react-native';
 import { apiClient } from '../../lib/apiClient';
-import { SHEETS_ENABLED } from '../../services/featureFlags';
-import {
-  DEFAULT_SYSTEMS,
-  SYSTEM_LABELS,
-  totalFields,
-} from '@master-sheet/contracts';
+import { SYSTEM_LABELS, totalFields } from '@master-sheet/contracts';
 import type { TemplateSummary } from '../../types/template';
+import { useTagFilter } from '../../hooks/useTagFilter';
+import { TemplateFilterMenu } from '../../components/TemplateFilterMenu';
 import { TemplatePreviewBottomSheet } from '../../components/TemplatePreviewBottomSheet';
 import { Tag } from '@master-sheet/ui/tag';
 import { colors } from '@/lib/colors';
-
-const SYSTEM_CHIPS: { key: string; label: string; value: string }[] = [
-  { key: 'all', label: 'Todos', value: '' },
-  ...DEFAULT_SYSTEMS.map((system) => ({
-    key: system,
-    label: SYSTEM_LABELS[system] ?? system,
-    value: system,
-  })),
-];
 
 const BUILDER_HREF: Href = '/builder';
 const BUILDER_EDIT_HREF = (templateId: string): Href =>
@@ -62,11 +50,15 @@ export default function TemplatesScreen() {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [activeSystem, setActiveSystem] = useState('');
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [scope, setScope] = useState<'public' | 'mine'>('public');
   const [previewTemplate, setPreviewTemplate] =
     useState<TemplateSummary | null>(null);
 
   const debouncedSearch = useDebouncedValue(search);
+  const tagFilter = useTagFilter('template');
+  const activeFilterCount =
+    (activeSystem ? 1 : 0) + tagFilter.selectedTags.length;
 
   const {
     data,
@@ -80,7 +72,12 @@ export default function TemplatesScreen() {
   } = useInfiniteQuery({
     queryKey: [
       'mobile-templates',
-      { search: debouncedSearch, system: activeSystem, scope },
+      {
+        search: debouncedSearch,
+        system: activeSystem,
+        scope,
+        ...tagFilter.filterParams,
+      },
     ],
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
@@ -88,6 +85,7 @@ export default function TemplatesScreen() {
         search: debouncedSearch || undefined,
         system: activeSystem || undefined,
         scope,
+        ...tagFilter.filterParams,
         page: pageParam,
         limit: 12,
       }),
@@ -99,21 +97,10 @@ export default function TemplatesScreen() {
 
   const createSheetMutation = useMutation({
     mutationFn: async (tmpl: TemplateSummary) => {
-      if (!SHEETS_ENABLED) {
-        throw new Error('Sheet creation is not available yet');
-      }
-
-      return apiClient.request<{
-        id: string;
-        templateId?: string;
-        template?: { id: string };
-      }>('/sheets', {
-        method: 'POST',
-        body: {
-          templateId: tmpl.id,
-          name: `Ficha de ${tmpl.name}`,
-          data: {},
-        },
+      return apiClient.sheets.create({
+        templateId: tmpl.id,
+        character: `Ficha de ${tmpl.name}`,
+        data: {},
       });
     },
     onSuccess: (data) => {
@@ -125,9 +112,7 @@ export default function TemplatesScreen() {
           {
             text: 'Abrir Ficha',
             onPress: () =>
-              router.push(
-                `/sheets/${data.id}?templateId=${data.templateId || data.template?.id}`,
-              ),
+              router.push(`/sheets/${data.id}?templateId=${data.templateId}`),
           },
         ],
       );
@@ -246,7 +231,10 @@ export default function TemplatesScreen() {
               return (
                 <Pressable
                   key={option.key}
-                  onPress={() => setScope(option.key)}
+                  onPress={() => {
+                    setScope(option.key);
+                    tagFilter.resetFilters();
+                  }}
                   className={`flex-1 py-2 rounded-lg items-center ${
                     active ? 'bg-gold' : ''
                   }`}
@@ -276,49 +264,43 @@ export default function TemplatesScreen() {
           ) : null}
         </View>
 
-        {/* Busca */}
-        <View className="mt-4 flex-row items-center bg-bg-card border border-border rounded-card px-3">
-          <Search size={16} color={colors.textMuted} />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Buscar modelos..."
-            placeholderTextColor={colors.textMuted}
-            returnKeyType="search"
-            className="flex-1 py-2.5 pl-2 text-text-main font-body text-sm"
-          />
-        </View>
-
-        {/* Filtro por sistema */}
-        <View className="mt-3 -mx-4">
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
+        {/* Busca + botão de filtros */}
+        <View className="mt-4 flex-row items-center gap-2">
+          <View className="flex-1 flex-row items-center bg-bg-card border border-border rounded-card px-3">
+            <Search size={16} color={colors.textMuted} />
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Buscar modelos..."
+              placeholderTextColor={colors.textMuted}
+              returnKeyType="search"
+              className="flex-1 py-2.5 pl-2 text-text-main font-body text-sm"
+            />
+          </View>
+          <Pressable
+            onPress={() => setFilterMenuOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Abrir filtros"
+            accessibilityState={{ expanded: filterMenuOpen }}
+            testID="open-filters-button"
+            className={`relative min-h-[44px] min-w-[44px] px-3 rounded-card border items-center justify-center active:opacity-70 ${
+              activeFilterCount > 0
+                ? 'bg-gold/15 border-gold'
+                : 'bg-bg-card border-border'
+            }`}
           >
-            {SYSTEM_CHIPS.map((chip) => {
-              const isActive = activeSystem === chip.value;
-              return (
-                <Pressable
-                  key={chip.key}
-                  onPress={() => setActiveSystem(chip.value)}
-                  className={`px-3 py-1.5 rounded-full border ${
-                    isActive
-                      ? 'bg-gold border-gold'
-                      : 'bg-bg-card border-border'
-                  }`}
-                >
-                  <Text
-                    className={`text-[11px] font-bold uppercase tracking-wider ${
-                      isActive ? 'text-on-gold' : 'text-text-muted'
-                    }`}
-                  >
-                    {chip.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+            <Filter
+              size={18}
+              color={activeFilterCount > 0 ? colors.gold : colors.textMuted}
+            />
+            {activeFilterCount > 0 ? (
+              <View className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-gold items-center justify-center">
+                <Text className="text-[10px] font-bold text-on-gold">
+                  {activeFilterCount}
+                </Text>
+              </View>
+            ) : null}
+          </Pressable>
         </View>
       </View>
 
@@ -350,7 +332,9 @@ export default function TemplatesScreen() {
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
-              onRefresh={refetch}
+              onRefresh={() => {
+                void refetch();
+              }}
               tintColor={colors.gold}
               colors={[colors.gold]}
             />
@@ -364,7 +348,7 @@ export default function TemplatesScreen() {
               <View className="py-4 items-center">
                 <ActivityIndicator size="small" color={colors.gold} />
               </View>
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={
             scope === 'mine' ? (
@@ -402,7 +386,7 @@ export default function TemplatesScreen() {
                   Nenhum sistema encontrado
                 </Text>
                 <Text className="text-xs text-text-muted text-center max-w-xs">
-                  Tente ajustar a busca ou selecionar outro sistema acima.
+                  Tente ajustar a busca ou os filtros aplicados.
                 </Text>
               </View>
             )
@@ -410,11 +394,29 @@ export default function TemplatesScreen() {
         />
       )}
 
+      <TemplateFilterMenu
+        visible={filterMenuOpen}
+        selectedSystem={activeSystem}
+        selectedTags={tagFilter.selectedTags}
+        tagMode={tagFilter.tagMode}
+        availableTags={tagFilter.availableTags}
+        onClose={() => setFilterMenuOpen(false)}
+        onApply={({ system, tags, tagMode }) => {
+          setActiveSystem(system);
+          tagFilter.applyFilters(tags, tagMode);
+          setFilterMenuOpen(false);
+        }}
+        onClear={() => {
+          setActiveSystem('');
+          tagFilter.resetFilters();
+          setFilterMenuOpen(false);
+        }}
+      />
+
       <TemplatePreviewBottomSheet
         template={previewTemplate}
         visible={previewTemplate !== null}
         creating={createSheetMutation.isPending}
-        sheetsEnabled={SHEETS_ENABLED}
         onClose={() => setPreviewTemplate(null)}
         onCreate={(template) => createSheetMutation.mutate(template)}
       />

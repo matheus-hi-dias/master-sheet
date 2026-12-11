@@ -1,33 +1,98 @@
 import { useNavigate } from 'react-router-dom';
-import { Button } from '@master-sheet/ui/button';
-import { PageHeader } from '../../../components/ui/PageHeader';
-
 import { FileText } from 'lucide-react';
+import { Button } from '@master-sheet/ui/button';
+import { AsyncListState } from '../../../components/ui/AsyncListState';
+import { PageHeader } from '../../../components/ui/PageHeader';
+import { PaginationControls } from '../../../components/ui/PaginationControls';
+import { SearchInput } from '../../../components/ui/SearchInput';
+import { TagFilterControls } from '../../../components/ui/TagFilterControls';
+import { useListFilters } from '../../../hooks/useListFilters';
+import { SheetCard } from '../components/SheetCard';
+import { useDashboardSheets } from '../hooks/useDashboardSheets';
 
 export function FichasPage() {
   const navigate = useNavigate();
+  const { search, setSearch, debouncedSearch, page, setPage, tagFilter } =
+    useListFilters();
+  const { listQuery, duplicateMutation, deleteMutation, handleDelete } =
+    useDashboardSheets(
+      debouncedSearch,
+      page,
+      tagFilter.selectedTags,
+      tagFilter.tagMode,
+    );
+
+  const { data, isLoading, isError } = listQuery;
+  const sheets = data?.data ?? [];
+  const meta = data?.meta;
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8 animate-fade-in">
       <PageHeader
         title="Fichas"
-        subtitle="Bem-vindo(a) de volta, Aventureiro! Suas fichas recentes estão aqui."
-      />
-
-      <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-border rounded-card bg-bg-panel/50">
-        <FileText size={48} className="text-gold/50 mb-4 animate-pulse" />
-        <h3 className="font-display font-bold text-lg text-text-main mb-1">
-          Nenhuma ficha criada ainda
-        </h3>
-        <p className="text-sm text-text-muted mb-4">
-          Comece explorando os templates disponíveis para criar a sua primeira
-          ficha.
-        </p>
-
+        subtitle="Bem-vindo(a) de volta, Aventureiro! Gerencie e edite seus personagens."
+      >
         <Button variant="gold" onClick={() => navigate('/templates')}>
-          Explorar Galeria de Templates
+          Novo Personagem
         </Button>
+      </PageHeader>
+
+      <div className="flex flex-col md:flex-row gap-3 mb-6 items-start md:items-center">
+        <SearchInput
+          value={search}
+          placeholder="Buscar ficha por nome..."
+          onChange={setSearch}
+        />
+
+        <TagFilterControls scope="sheet" filter={tagFilter} locale="pt" />
       </div>
+
+      <AsyncListState
+        isLoading={isLoading}
+        isError={isError}
+        isEmpty={sheets.length === 0}
+        errorTitle="Erro ao carregar fichas"
+        errorSubtitle="Tente novamente em instantes."
+        emptyIcon={
+          <FileText size={48} className="text-gold/50 mb-4 animate-pulse" />
+        }
+        emptyTitle="Nenhuma ficha encontrada"
+        emptySubtitle={
+          debouncedSearch || tagFilter.selectedTags.length > 0
+            ? 'Nenhuma ficha corresponde à sua busca.'
+            : 'Comece explorando os templates disponíveis para criar a sua primeira ficha.'
+        }
+        emptyAction={
+          <Button variant="gold" onClick={() => navigate('/templates')}>
+            Explorar Galeria de Templates
+          </Button>
+        }
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {sheets.map((sheet) => (
+            <SheetCard
+              key={sheet.id}
+              sheet={sheet}
+              isDuplicating={duplicateMutation.isPending}
+              isDeleting={deleteMutation.isPending}
+              onOpen={(sheetId) => navigate(`/sheets/${sheetId}`)}
+              onDuplicate={(target) => duplicateMutation.mutate(target)}
+              onDelete={handleDelete}
+            />
+          ))}
+        </div>
+
+        {meta && (
+          <PaginationControls
+            page={page}
+            totalPages={meta.totalPages}
+            summary={`Página ${meta.page} de ${meta.totalPages}`}
+            previousLabel="Anterior"
+            nextLabel="Próxima"
+            onPageChange={setPage}
+          />
+        )}
+      </AsyncListState>
     </div>
   );
 }

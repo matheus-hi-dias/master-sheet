@@ -307,3 +307,17 @@ test('rejects incomplete 1-item markdown bullet lists unless marked as subset, w
     rmSync(rootProse, { recursive: true, force: true });
   }
 });
+
+test('rejects docs/superpowers directory to enforce OpenSpec as the sole spec/plan store', () => {
+  const root = createFixtureRepo();
+  try {
+    mkdirSync(join(root, 'docs', 'superpowers', 'plans'), { recursive: true });
+    const result = verifyInstructionsRoot(root);
+    assert.ok(
+      result.errors.some((e) => e.includes('docs/superpowers/')),
+      `Expected docs/superpowers/ error, got: ${JSON.stringify(result.errors)}`,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

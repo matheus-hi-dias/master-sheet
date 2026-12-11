@@ -9,36 +9,30 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import type { SheetSummary } from '@master-sheet/contracts';
+import { TagFilterBar } from '../../components/TagFilterBar';
+import { useTagFilter } from '../../hooks/useTagFilter';
 import { apiClient } from '../../lib/apiClient';
-import { SHEETS_ENABLED } from '../../services/featureFlags';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FileText, Dices, AlertTriangle } from 'lucide-react-native';
 import { colors } from '@/lib/colors';
 
-interface SheetItem {
-  id: string;
-  name?: string;
-  data?: Record<string, unknown>;
-  template?: {
-    name: string;
-  };
-  updatedAt?: string;
-}
-
 export default function SheetsScreen() {
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
+  const tagFilter = useTagFilter('sheet');
 
   const {
-    data: sheets = [],
+    data: sheetsResponse,
     isLoading,
     isError,
     refetch,
-  } = useQuery<SheetItem[]>({
-    queryKey: ['mobile-sheets'],
-    enabled: SHEETS_ENABLED,
-    queryFn: () => apiClient.request<SheetItem[]>('/sheets'),
+  } = useQuery({
+    queryKey: ['mobile-sheets', tagFilter.filterParams],
+    queryFn: () => apiClient.sheets.list(tagFilter.filterParams),
   });
+
+  const sheets = sheetsResponse?.data ?? [];
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -46,9 +40,9 @@ export default function SheetsScreen() {
     setRefreshing(false);
   }, [refetch]);
 
-  const renderItem = ({ item }: { item: SheetItem }) => {
+  const renderItem = ({ item }: { item: SheetSummary }) => {
     const sheetName =
-      item.name ||
+      item.character ||
       (typeof item.data?.name === 'string'
         ? item.data.name
         : 'Aventureiro Sem Nome');
@@ -66,6 +60,11 @@ export default function SheetsScreen() {
           <Text className="text-xs text-text-muted font-body uppercase tracking-widest">
             {systemName}
           </Text>
+          {item.updatedAt && (
+            <Text className="text-[10px] text-text-muted mt-0.5">
+              Atualizado em {new Date(item.updatedAt).toLocaleDateString()}
+            </Text>
+          )}
         </View>
         <View className="w-10 h-10 rounded-full bg-bg-panel items-center justify-center border border-border">
           <Dices size={20} color={colors.gold} />
@@ -83,6 +82,7 @@ export default function SheetsScreen() {
         <Text className="text-[10px] text-text-muted uppercase tracking-[0.1em] mt-0.5">
           Seus personagens ativos
         </Text>
+        <TagFilterBar filter={tagFilter} />
       </View>
 
       {isLoading ? (

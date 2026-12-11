@@ -1,6 +1,6 @@
 {
   "name": "@master-sheet/contracts",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Single source of truth for Master-Sheet domain types and runtime schemas.",
   "main": "./dist/index.js",

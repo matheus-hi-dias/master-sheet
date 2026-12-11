@@ -15,7 +15,7 @@ Where users find predefined "rules and sheet skeletons" (e.g. D&D 5e, Call of Ct
 
 ## Mobile (React Native + Expo)
 
-**Composition:** Infinite paginated list (`onEndReached`). Horizontal filter chip carousel in the header.
+**Composition:** Infinite paginated list (`onEndReached`). Header search bar with a funnel filter button on the right opening a filter sheet with collapsible "Sistemas" and "Tags" submenus and "Limpar filtros" / "Aplicar filtros" footer actions.
 
 **Behavior:**
 

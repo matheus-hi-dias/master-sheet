@@ -1,20 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, TextInput, Pressable } from 'react-native';
 import {
-  Modal,
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  ScrollView,
-} from 'react-native';
-import {
-  X,
   Plus,
   Sparkles,
   Trash2,
   TriangleAlert,
   ChevronLeft,
 } from 'lucide-react-native';
+import { BottomSheetModal } from '../BottomSheetModal';
 import {
   evaluateFormula,
   extractIdentifiers,
@@ -187,258 +180,240 @@ export function FieldInspectorSheet({
   const activeChild = childIndex !== null ? children[childIndex] : null;
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View className="flex-1 justify-end bg-black/60">
-        <Pressable className="absolute inset-0" onPress={onClose} />
-
-        <View className="bg-bg-panel border-t border-border rounded-t-3xl max-h-[85%]">
-          <View className="items-center py-2.5">
-            <View className="w-10 h-1 rounded-full bg-border" />
-          </View>
-
-          <View className="flex-row items-center justify-between px-5 pb-2">
-            <View className="flex-row items-center gap-2">
-              {activeChild ? (
-                <Pressable
-                  onPress={() => setChildIndex(null)}
-                  hitSlop={8}
-                  className="p-1 active:opacity-60"
-                >
-                  <ChevronLeft size={20} color={colors.textMuted} />
-                </Pressable>
-              ) : null}
-              <Text className="font-display font-bold text-base text-text-main">
-                {activeChild
-                  ? `Campo interno #${(childIndex ?? 0) + 1}`
-                  : 'Configurar campo'}
-              </Text>
-            </View>
+    <BottomSheetModal
+      visible
+      showHandle
+      animationType="slide"
+      onClose={onClose}
+      onCloseButtonPress={() => {
+        setChildIndex(null);
+        onClose();
+      }}
+      headerLeft={
+        <View className="flex-row items-center gap-2">
+          {activeChild ? (
             <Pressable
-              onPress={() => {
-                setChildIndex(null);
-                onClose();
-              }}
-              className="p-1.5 active:opacity-60"
+              onPress={() => setChildIndex(null)}
               hitSlop={8}
+              className="p-1 active:opacity-60"
             >
-              <X size={20} color={colors.textMuted} />
+              <ChevronLeft size={20} color={colors.textMuted} />
             </Pressable>
+          ) : null}
+          <Text className="font-display font-bold text-base text-text-main">
+            {activeChild
+              ? `Campo interno #${(childIndex ?? 0) + 1}`
+              : 'Configurar campo'}
+          </Text>
+        </View>
+      }
+      scrollContentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 }}
+      keyboardShouldPersistTaps="handled"
+    >
+      {activeChild ? (
+        <View className="gap-3">
+          <TextField
+            label="Rótulo"
+            value={activeChild.label}
+            onChange={(label) =>
+              patch({
+                itemSchema: children.map((child, index) =>
+                  index === childIndex ? { ...child, label } : child,
+                ),
+              })
+            }
+          />
+          <View>
+            <SheetLabel>Tipo</SheetLabel>
+            <TypeChips
+              value={activeChild.type}
+              options={NON_REPEATER_TYPES}
+              onSelect={(type) =>
+                patch({
+                  itemSchema: children.map((child, index) =>
+                    index === childIndex
+                      ? {
+                          ...createField(type),
+                          id: child.id,
+                          label: child.label,
+                        }
+                      : child,
+                  ),
+                })
+              }
+            />
+          </View>
+          <ChildConfig
+            field={activeChild}
+            patch={(next) =>
+              patch({
+                itemSchema: children.map((child, index) =>
+                  index === childIndex ? next : child,
+                ),
+              })
+            }
+          />
+        </View>
+      ) : (
+        <View className="gap-3">
+          <View>
+            <SheetLabel>Rótulo</SheetLabel>
+            <TextInput
+              value={field.label}
+              onChangeText={(label) => patch({ label })}
+              placeholderTextColor={colors.textMuted}
+              className={defaultInput}
+            />
           </View>
 
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 }}
-            keyboardShouldPersistTaps="handled"
-          >
-            {activeChild ? (
-              <View className="gap-3">
-                <TextField
-                  label="Rótulo"
-                  value={activeChild.label}
-                  onChange={(label) =>
-                    patch({
-                      itemSchema: children.map((child, index) =>
-                        index === childIndex ? { ...child, label } : child,
-                      ),
-                    })
-                  }
-                />
-                <View>
-                  <SheetLabel>Tipo</SheetLabel>
-                  <TypeChips
-                    value={activeChild.type}
-                    options={NON_REPEATER_TYPES}
-                    onSelect={(type) =>
-                      patch({
-                        itemSchema: children.map((child, index) =>
-                          index === childIndex
-                            ? {
-                                ...createField(type),
-                                id: child.id,
-                                label: child.label,
-                              }
-                            : child,
-                        ),
-                      })
-                    }
-                  />
-                </View>
-                <ChildConfig
-                  field={activeChild}
-                  patch={(next) =>
-                    patch({
-                      itemSchema: children.map((child, index) =>
-                        index === childIndex ? next : child,
-                      ),
-                    })
-                  }
+          <View>
+            <SheetLabel>Tipo</SheetLabel>
+            <TypeChips
+              value={field.type}
+              options={NON_REPEATER_TYPES}
+              onSelect={(type) =>
+                onChange({
+                  ...createField(type),
+                  id: field.id,
+                  label: field.label,
+                } as FieldDefinition)
+              }
+            />
+          </View>
+
+          <View>
+            <SheetLabel>ID interno</SheetLabel>
+            <View className="flex-row items-stretch" style={{ gap: 8 }}>
+              <TextInput
+                value={field.id}
+                onChangeText={(id) => patch({ id })}
+                placeholderTextColor={colors.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                className={`${defaultInput} font-mono flex-1`}
+              />
+              <Pressable
+                onPress={() => patch({ id: slugify(field.label) })}
+                hitSlop={8}
+                className="px-3 justify-center border border-border rounded-card active:bg-gold/10"
+              >
+                <Sparkles size={15} color={colors.gold} />
+              </Pressable>
+            </View>
+          </View>
+
+          {field.type === 'formula' && formulaDiagnostics ? (
+            <FormulaConfig
+              field={field}
+              candidates={candidates}
+              labelById={labelById}
+              previewContext={previewContext}
+              diagnostics={formulaDiagnostics}
+              patch={patch}
+            />
+          ) : null}
+
+          {field.type === 'repeater' ? (
+            <RepeaterConfig
+              children={children}
+              newChildType={newChildType}
+              setNewChildType={setNewChildType}
+              onOpenChild={setChildIndex}
+              onAddChild={() => {
+                patch({
+                  itemSchema: [
+                    ...children,
+                    createField(
+                      newChildType,
+                      children.map((child) => child.id),
+                    ),
+                  ],
+                });
+              }}
+              onRemoveChild={(childId) =>
+                patch({
+                  itemSchema: children.filter((child) => child.id !== childId),
+                })
+              }
+            />
+          ) : null}
+
+          {field.type === 'select' ? (
+            <SelectConfig
+              options={field.options ?? []}
+              newOption={newOption}
+              setNewOption={setNewOption}
+              patch={patch}
+            />
+          ) : null}
+
+          {field.type === 'number' ? (
+            <View className="flex-row" style={{ gap: 8 }}>
+              <NumberField
+                label="Mínimo"
+                value={field.min}
+                onChange={(min) => patch({ min })}
+              />
+              <NumberField
+                label="Máximo"
+                value={field.max}
+                onChange={(max) => patch({ max })}
+              />
+              <NumberField
+                label="Passo"
+                value={field.step}
+                onChange={(step) => patch({ step })}
+              />
+            </View>
+          ) : null}
+
+          {field.type === 'text' || field.type === 'textarea' ? (
+            <>
+              <TextField
+                label="Placeholder"
+                value={field.placeholder ?? ''}
+                onChange={(placeholder) => patch({ placeholder })}
+              />
+              <NumberField
+                label="Max. caracteres"
+                value={field.maxLength}
+                onChange={(maxLength) => patch({ maxLength })}
+              />
+            </>
+          ) : null}
+
+          {field.type === 'dots' ? (
+            <NumberField
+              label="Max. pontos"
+              value={field.maxDots}
+              onChange={(maxDots) => patch({ maxDots })}
+            />
+          ) : null}
+
+          {field.type === 'checkbox' ? (
+            <Pressable
+              onPress={() => patch({ defaultValue: !field.defaultValue })}
+              className="flex-row items-center justify-between py-2"
+            >
+              <Text className="text-[11px] font-bold uppercase tracking-[0.14em] text-text-muted">
+                Marcado por padrão
+              </Text>
+              <View
+                className={`w-11 h-6 rounded-full px-0.5 justify-center ${
+                  field.defaultValue ? 'bg-gold' : 'bg-border'
+                }`}
+              >
+                <View
+                  className={`w-5 h-5 rounded-full bg-bg-app ${
+                    field.defaultValue ? 'self-end' : 'self-start'
+                  }`}
                 />
               </View>
-            ) : (
-              <View className="gap-3">
-                <View>
-                  <SheetLabel>Rótulo</SheetLabel>
-                  <TextInput
-                    value={field.label}
-                    onChangeText={(label) => patch({ label })}
-                    placeholderTextColor={colors.textMuted}
-                    className={defaultInput}
-                  />
-                </View>
-
-                <View>
-                  <SheetLabel>Tipo</SheetLabel>
-                  <TypeChips
-                    value={field.type}
-                    options={NON_REPEATER_TYPES}
-                    onSelect={(type) =>
-                      onChange({
-                        ...createField(type),
-                        id: field.id,
-                        label: field.label,
-                      } as FieldDefinition)
-                    }
-                  />
-                </View>
-
-                <View>
-                  <SheetLabel>ID interno</SheetLabel>
-                  <View className="flex-row items-stretch" style={{ gap: 8 }}>
-                    <TextInput
-                      value={field.id}
-                      onChangeText={(id) => patch({ id })}
-                      placeholderTextColor={colors.textMuted}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      className={`${defaultInput} font-mono flex-1`}
-                    />
-                    <Pressable
-                      onPress={() => patch({ id: slugify(field.label) })}
-                      hitSlop={8}
-                      className="px-3 justify-center border border-border rounded-card active:bg-gold/10"
-                    >
-                      <Sparkles size={15} color={colors.gold} />
-                    </Pressable>
-                  </View>
-                </View>
-
-                {field.type === 'formula' && formulaDiagnostics ? (
-                  <FormulaConfig
-                    field={field}
-                    candidates={candidates}
-                    labelById={labelById}
-                    previewContext={previewContext}
-                    diagnostics={formulaDiagnostics}
-                    patch={patch}
-                  />
-                ) : null}
-
-                {field.type === 'repeater' ? (
-                  <RepeaterConfig
-                    children={children}
-                    newChildType={newChildType}
-                    setNewChildType={setNewChildType}
-                    onOpenChild={setChildIndex}
-                    onAddChild={() => {
-                      patch({
-                        itemSchema: [
-                          ...children,
-                          createField(
-                            newChildType,
-                            children.map((child) => child.id),
-                          ),
-                        ],
-                      });
-                    }}
-                    onRemoveChild={(childId) =>
-                      patch({
-                        itemSchema: children.filter(
-                          (child) => child.id !== childId,
-                        ),
-                      })
-                    }
-                  />
-                ) : null}
-
-                {field.type === 'select' ? (
-                  <SelectConfig
-                    options={field.options ?? []}
-                    newOption={newOption}
-                    setNewOption={setNewOption}
-                    patch={patch}
-                  />
-                ) : null}
-
-                {field.type === 'number' ? (
-                  <View className="flex-row" style={{ gap: 8 }}>
-                    <NumberField
-                      label="Mínimo"
-                      value={field.min}
-                      onChange={(min) => patch({ min })}
-                    />
-                    <NumberField
-                      label="Máximo"
-                      value={field.max}
-                      onChange={(max) => patch({ max })}
-                    />
-                    <NumberField
-                      label="Passo"
-                      value={field.step}
-                      onChange={(step) => patch({ step })}
-                    />
-                  </View>
-                ) : null}
-
-                {field.type === 'text' || field.type === 'textarea' ? (
-                  <>
-                    <TextField
-                      label="Placeholder"
-                      value={field.placeholder ?? ''}
-                      onChange={(placeholder) => patch({ placeholder })}
-                    />
-                    <NumberField
-                      label="Max. caracteres"
-                      value={field.maxLength}
-                      onChange={(maxLength) => patch({ maxLength })}
-                    />
-                  </>
-                ) : null}
-
-                {field.type === 'dots' ? (
-                  <NumberField
-                    label="Max. pontos"
-                    value={field.maxDots}
-                    onChange={(maxDots) => patch({ maxDots })}
-                  />
-                ) : null}
-
-                {field.type === 'checkbox' ? (
-                  <Pressable
-                    onPress={() => patch({ defaultValue: !field.defaultValue })}
-                    className="flex-row items-center justify-between py-2"
-                  >
-                    <Text className="text-[11px] font-bold uppercase tracking-[0.14em] text-text-muted">
-                      Marcado por padrão
-                    </Text>
-                    <View
-                      className={`w-11 h-6 rounded-full px-0.5 justify-center ${
-                        field.defaultValue ? 'bg-gold' : 'bg-border'
-                      }`}
-                    >
-                      <View
-                        className={`w-5 h-5 rounded-full bg-bg-app ${
-                          field.defaultValue ? 'self-end' : 'self-start'
-                        }`}
-                      />
-                    </View>
-                  </Pressable>
-                ) : null}
-              </View>
-            )}
-          </ScrollView>
+            </Pressable>
+          ) : null}
         </View>
-      </View>
-    </Modal>
+      )}
+    </BottomSheetModal>
   );
 }
 

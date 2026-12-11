@@ -180,3 +180,61 @@ test('auth catalog covers login, register, refresh, logout, resendVerification, 
   }
   assert.equal(requests[6].headers?.Authorization, 'Bearer bearer-token');
 });
+
+test('sheets catalog covers list, detail, create, update, and remove', async () => {
+  const { client, requests } = createRecordingClient();
+  const tplId = '00000000-0000-4000-8000-000000000010';
+
+  await client.sheets.list();
+  await client.sheets.list({
+    search: 'aragorn',
+    templateId: tplId,
+    page: 2,
+    limit: 10,
+  });
+  await client.sheets.detail('sheet-1');
+  await client.sheets.create({
+    templateId: tplId,
+    character: 'Aragorn',
+    data: { str: 16 },
+  });
+  await client.sheets.update('sheet-1', { data: { hp: 35 } });
+  await client.sheets.remove('sheet-1');
+
+  assert.deepEqual(
+    requests.map((entry) => `${entry.method} ${entry.url}`),
+    [
+      'GET http://localhost:3000/sheets?page=1&limit=20',
+      `GET http://localhost:3000/sheets?search=aragorn&templateId=${tplId}&page=2&limit=10`,
+      'GET http://localhost:3000/sheets/sheet-1',
+      'POST http://localhost:3000/sheets',
+      'PATCH http://localhost:3000/sheets/sheet-1',
+      'DELETE http://localhost:3000/sheets/sheet-1',
+    ],
+  );
+});
+
+test('tags catalog and tagMode filters encode scope, search, tags, and tagMode', async () => {
+  const { client, requests } = createRecordingClient();
+
+  await client.tags.list({ scope: 'sheet', search: 'cam' });
+  await client.tags.list({ scope: 'template' });
+  await client.templates.list({
+    tags: ['dnd', 'homebrew'],
+    tagMode: 'and',
+  });
+  await client.sheets.list({
+    tags: ['campaign', 'active'],
+    tagMode: 'and',
+  });
+
+  assert.deepEqual(
+    requests.map((entry) => `${entry.method} ${entry.url}`),
+    [
+      'GET http://localhost:3000/tags?scope=sheet&search=cam',
+      'GET http://localhost:3000/tags?scope=template',
+      'GET http://localhost:3000/templates?tags=dnd%2Chomebrew&tagMode=and&scope=public&page=1&limit=12',
+      'GET http://localhost:3000/sheets?tags=campaign%2Cactive&tagMode=and&page=1&limit=20',
+    ],
+  );
+});

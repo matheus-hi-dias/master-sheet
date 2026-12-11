@@ -6,7 +6,7 @@ context: |
 
     - apps/api: NestJS 11 REST API, Prisma 7 + PostgreSQL, Passport-JWT auth, bcrypt, @nestjs/throttler, class-validator/transformer, Joi env validation.
     - apps/web: React 19 + Vite 7 SPA, Tailwind CSS 4, React Query, React Hook Form + Zod, Zustand, React Router 7, lucide-react, sonner.
-    - apps/mobile: React Native + Expo 55, NativeWind, Expo Router, React Query, expo-secure-store.
+    - apps/mobile: React Native + Expo 58, NativeWind, Expo Router, React Query, expo-secure-store.
     - Shared packages: platform-neutral domain contracts (schemas, inferred types, field metadata, defaults, coercion), the formula and structure engine, design tokens and shared UI primitives, and the shared lint/TypeScript configuration live under packages/. The authoritative workspace and package map is `README.md § Workspace conventions`; read it instead of enumerating packages from memory.
 
   Core concept: a Template defines a dynamic JSON structure (tabs/sections/fields/formulas) that a Sheet instantiates, storing real values in JSON. Tags have dual scope (global Template tags vs private Sheet tags). All primary keys are UUID v4. pnpm is the only package manager; Conventional Commits are required.

@@ -6,6 +6,7 @@ import {
   totalFields,
 } from '@master-sheet/contracts';
 import type { BuilderDraft } from '../../hooks/useBuilder';
+import { TagPickerInput } from '../TagPickerInput';
 import { colors } from '@/lib/colors';
 
 const inputClass =
@@ -96,26 +97,18 @@ export function MetaEditor({
       </View>
 
       <View>
-        <FieldLabel>Tags (separadas por vírgula)</FieldLabel>
-        <TextInput
-          value={draft.tags.join(', ')}
-          onChangeText={(value) =>
-            updateMeta(
-              'tags',
-              value
-                .split(',')
-                .map((tag) => tag.trim())
-                .filter(Boolean),
-            )
-          }
+        <FieldLabel>Tags</FieldLabel>
+        <TagPickerInput
+          scope="template"
+          value={draft.tags}
+          onChange={(next) => updateMeta('tags', next)}
           placeholder="ex.: d&d, fantasia, grupo"
-          placeholderTextColor={colors.textMuted}
-          autoCapitalize="none"
-          className={inputClass}
         />
       </View>
 
       <Pressable
+        accessibilityRole="switch"
+        accessibilityState={{ checked: draft.isPublic }}
         onPress={() => updateMeta('isPublic', !draft.isPublic)}
         className="flex-row items-center justify-between py-1.5"
       >

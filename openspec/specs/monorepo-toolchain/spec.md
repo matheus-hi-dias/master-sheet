@@ -129,16 +129,16 @@ The repository SHALL define Prettier configuration at the root and SHALL apply i
 
 ### Requirement: Enforced Runtime Range
 
-The root manifest SHALL declare a Node.js engine range compatible with the frontend toolchain, and the root `.npmrc` SHALL enforce it during installation.
+The root manifest SHALL declare a Node.js engine range compatible with the frontend and mobile toolchain (`^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0`), CI SHALL provision a matching LTS runtime (Node 22+), and the root `.npmrc` SHALL enforce it during installation.
 
 #### Scenario: Unsupported Node version fails installation
 
-- **WHEN** `pnpm install` runs on a Node.js version outside `^20.19.0 || >=22.12.0`
+- **WHEN** `pnpm install` runs on a Node.js version outside `^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0`
 - **THEN** installation fails before dependencies are installed
 
 ### Requirement: Agent Instruction Layer Is Authoritative
 
-The repository SHALL have exactly one authoritative description of the workspace package map, and it SHALL be `README.md § Workspace conventions`. Agent-facing documents — the root `AGENTS.md`, each application `AGENTS.md`, and the `context` block of `openspec/config.yaml` — SHALL reference that description instead of restating it, or, where a document must name a package, SHALL name the same set that exists on disk. Every individual package mention in these documents and in `README.md` SHALL name a workspace that exists, and the consistency check SHALL fail rather than pass when it finds nothing to check.
+The repository SHALL have exactly one authoritative description of the workspace package map, and it SHALL be `README.md § Workspace conventions`. Agent-facing documents — the root `AGENTS.md`, each application `AGENTS.md`, and the `context` block of `openspec/config.yaml` — SHALL reference that description instead of restating it, or, where a document must name a package, SHALL name the same set that exists on disk. Every individual package mention in these documents and in `README.md` SHALL name a workspace that exists, the repository SHALL reject any parallel `docs/superpowers/` artifact directory, and the consistency check SHALL fail rather than pass when it finds nothing to check.
 
 #### Scenario: Agent context does not contradict the filesystem
 
@@ -154,6 +154,11 @@ The repository SHALL have exactly one authoritative description of the workspace
 
 - **WHEN** an instruction document or `README.md` mentions `packages/<name>` or `@master-sheet/<name>` inline, in a table, or on a single line, and no such workspace exists
 - **THEN** `pnpm verify:instructions` fails and names the file and the unknown package
+
+#### Scenario: Parallel Superpowers artifact directory is rejected
+
+- **WHEN** a `docs/superpowers/` directory exists in the repository
+- **THEN** `pnpm verify:instructions` fails and directs contributors to keep roadmaps in `docs/roadmap.md` and specs/plans in OpenSpec
 
 #### Scenario: Vacuous pass is impossible
 
