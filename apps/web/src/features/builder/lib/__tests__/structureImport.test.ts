@@ -1,6 +1,6 @@
 import type { TemplateStructure } from '@master-sheet/contracts';
+import { parseTemplateStructure } from '@master-sheet/sheet-engine/structure-editor';
 import { validateTemplateStructure } from '@master-sheet/sheet-engine/validation';
-import { parseTemplateStructure } from '../structureImport';
 
 function validStructure(): TemplateStructure {
   return {

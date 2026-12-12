@@ -1,7 +1,7 @@
 {
   "minTokens": 40,
   "minLines": 5,
-  "expectedCount": 24,
+  "expectedCount": 23,
   "clones": [
     {
       "id": "2ea1b146c78c",
@@ -154,14 +154,6 @@
       "lines": 22,
       "tokens": 43,
       "reason": "Import block from @master-sheet/sheet-engine/structure-editor in platform-tailored builder state hooks."
-    },
-    {
-      "id": "2688aa5e13f9",
-      "firstFile": "apps/mobile/hooks/useBuilder.ts",
-      "secondFile": "apps/web/src/features/builder/hooks/useBuilder.ts",
-      "lines": 18,
-      "tokens": 41,
-      "reason": "Builder hook return object surface; hook state/selection models intentionally differ between web and mobile."
     },
     {
       "id": "641ab3705de5",

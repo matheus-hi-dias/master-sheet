@@ -18,7 +18,13 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, Eye, Save, TriangleAlert } from 'lucide-react-native';
+import {
+  ChevronLeft,
+  Code2,
+  Eye,
+  Save,
+  TriangleAlert,
+} from 'lucide-react-native';
 import { useBuilder, type BuilderDraft } from '../hooks/useBuilder';
 import {
   collectAllIds,
@@ -31,13 +37,16 @@ import {
   fieldTypeMessageKey,
   structureDefaultValues,
   toNumber,
+  type TemplateStructure,
 } from '@master-sheet/contracts';
 import { formatApiError, translate } from '../lib/i18n/pt-BR';
 import { apiClient } from '../lib/apiClient';
 import type { TemplateSummary } from '../types/template';
 import { MetaEditor } from '../components/builder/MetaEditor';
 import { BuilderRow, AddRow } from '../components/builder/BuilderRow';
+import { DraggableBuilderList } from '../components/builder/DraggableBuilderList';
 import { FieldInspectorSheet } from '../components/builder/FieldInspectorSheet';
+import { MobileJsonModal } from '../components/builder/MobileJsonModal';
 import { PreviewModal } from '../components/builder/PreviewModal';
 import { Toast, type ToastState } from '../components/builder/Toast';
 import { colors } from '@/lib/colors';
@@ -76,6 +85,8 @@ export default function BuilderScreen() {
   const [level, setLevel] = useState<Level>({ kind: 'tabs' });
   const [inspector, setInspector] = useState<InspectorTarget | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [jsonModalOpen, setJsonModalOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -164,6 +175,14 @@ export default function BuilderScreen() {
       : level.kind === 'sections'
         ? (tab?.label ?? 'Abas')
         : (section?.title ?? 'Seções');
+
+  const handleImportJson = (nextStructure: TemplateStructure) => {
+    builder.importStructure(nextStructure);
+    setLevel({ kind: 'tabs' });
+    setInspector(null);
+    setJsonModalOpen(false);
+    showToast({ type: 'ok', text: 'Estrutura JSON importada com sucesso!' });
+  };
 
   const handleSave = async () => {
     const trimmedName = builder.draft.name.trim();
@@ -284,6 +303,17 @@ export default function BuilderScreen() {
 
           <View className="flex-row items-center gap-2">
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Importar ou exportar JSON"
+              onPress={() => setJsonModalOpen(true)}
+              hitSlop={6}
+              className="p-2 border border-border rounded-card active:bg-gold/10"
+            >
+              <Code2 size={18} color={colors.gold} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Pré-visualizar"
               onPress={() => setPreviewOpen(true)}
               hitSlop={6}
               className="p-2 border border-border rounded-card active:bg-gold/10"
@@ -330,12 +360,14 @@ export default function BuilderScreen() {
       >
         <ScrollView
           className="flex-1"
+          scrollEnabled={!isDragging}
           contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
           keyboardShouldPersistTaps="handled"
         >
           {level.kind === 'tabs' ? (
             <TabsLevel
               builder={builder}
+              onDragStateChange={setIsDragging}
               onDrill={(tabId) => setLevel({ kind: 'sections', tabId })}
             />
           ) : null}
@@ -344,6 +376,7 @@ export default function BuilderScreen() {
             <SectionsLevel
               builder={builder}
               tab={tab}
+              onDragStateChange={setIsDragging}
               onDrill={(sectionId) =>
                 setLevel({ kind: 'fields', tabId: tab.id, sectionId })
               }
@@ -355,6 +388,7 @@ export default function BuilderScreen() {
               builder={builder}
               tabId={tab.id}
               section={section}
+              onDragStateChange={setIsDragging}
               onOpenInspector={(fieldId) =>
                 setInspector({ tabId: tab.id, sectionId: section.id, fieldId })
               }
@@ -392,6 +426,13 @@ export default function BuilderScreen() {
         onClose={() => setPreviewOpen(false)}
       />
 
+      <MobileJsonModal
+        visible={jsonModalOpen}
+        structure={builder.draft.structure}
+        onClose={() => setJsonModalOpen(false)}
+        onImport={handleImportJson}
+      />
+
       <Toast toast={toast} onHide={() => setToast(null)} />
     </SafeAreaView>
   );
@@ -399,9 +440,11 @@ export default function BuilderScreen() {
 
 function TabsLevel({
   builder,
+  onDragStateChange,
   onDrill,
 }: {
   builder: ReturnType<typeof useBuilder>;
+  onDragStateChange: (dragging: boolean) => void;
   onDrill: (tabId: string) => void;
 }) {
   const { draft } = builder;
@@ -413,19 +456,24 @@ function TabsLevel({
       <Text className="text-[10px] font-bold uppercase tracking-[0.14em] text-text-muted mb-2">
         Abas
       </Text>
-      <View style={{ gap: 8 }}>
-        {draft.structure.tabs.map((tab, index) => (
+      <DraggableBuilderList
+        items={draft.structure.tabs}
+        keyExtractor={(tab) => tab.id}
+        testIdPrefix="tab-drag"
+        onDragStateChange={onDragStateChange}
+        onReorder={builder.handleReorderTabs}
+        renderItem={(tab, { isFirst, isLast, dragHandle }) => (
           <BuilderRow
-            key={tab.id}
             onPress={() => onDrill(tab.id)}
+            dragHandle={dragHandle}
             subtitle={`${tab.sections.length} ${
               tab.sections.length === 1 ? 'seção' : 'seções'
             }`}
             onUp={() => builder.handleMoveTab(tab.id, -1)}
             onDown={() => builder.handleMoveTab(tab.id, 1)}
             onDelete={() => builder.handleRemoveTab(tab.id)}
-            isFirst={index === 0}
-            isLast={index === draft.structure.tabs.length - 1}
+            isFirst={isFirst}
+            isLast={isLast}
             label={
               <TextInput
                 value={tab.label}
@@ -436,8 +484,8 @@ function TabsLevel({
               />
             }
           />
-        ))}
-      </View>
+        )}
+      />
 
       <View className="mt-3">
         <AddRow label="Adicionar aba" onPress={() => builder.handleAddTab()} />
@@ -449,10 +497,12 @@ function TabsLevel({
 function SectionsLevel({
   builder,
   tab,
+  onDragStateChange,
   onDrill,
 }: {
   builder: ReturnType<typeof useBuilder>;
   tab: ReturnType<typeof useBuilder>['draft']['structure']['tabs'][number];
+  onDragStateChange: (dragging: boolean) => void;
   onDrill: (sectionId: string) => void;
 }) {
   return (
@@ -460,19 +510,26 @@ function SectionsLevel({
       <Text className="text-[10px] font-bold uppercase tracking-[0.14em] text-text-muted mb-2">
         Seções de «{tab.label}»
       </Text>
-      <View style={{ gap: 8 }}>
-        {tab.sections.map((section, index) => (
+      <DraggableBuilderList
+        items={tab.sections}
+        keyExtractor={(section) => section.id}
+        testIdPrefix="section-drag"
+        onDragStateChange={onDragStateChange}
+        onReorder={(from, to) =>
+          builder.handleReorderSections(tab.id, from, to)
+        }
+        renderItem={(section, { isFirst, isLast, dragHandle }) => (
           <BuilderRow
-            key={section.id}
             onPress={() => onDrill(section.id)}
+            dragHandle={dragHandle}
             subtitle={`${section.fields.length} ${
               section.fields.length === 1 ? 'campo' : 'campos'
             } · ${section.columns ?? 1} col.`}
             onUp={() => builder.handleMoveSection(tab.id, section.id, -1)}
             onDown={() => builder.handleMoveSection(tab.id, section.id, 1)}
             onDelete={() => builder.handleRemoveSection(tab.id, section.id)}
-            isFirst={index === 0}
-            isLast={index === tab.sections.length - 1}
+            isFirst={isFirst}
+            isLast={isLast}
             label={
               <TextInput
                 value={section.title}
@@ -485,8 +542,8 @@ function SectionsLevel({
               />
             }
           />
-        ))}
-      </View>
+        )}
+      />
 
       <View className="mt-3">
         <AddRow
@@ -502,6 +559,7 @@ function FieldsLevel({
   builder,
   tabId,
   section,
+  onDragStateChange,
   onOpenInspector,
 }: {
   builder: ReturnType<typeof useBuilder>;
@@ -509,6 +567,7 @@ function FieldsLevel({
   section: ReturnType<
     typeof useBuilder
   >['draft']['structure']['tabs'][number]['sections'][number];
+  onDragStateChange: (dragging: boolean) => void;
   onOpenInspector: (fieldId: string) => void;
 }) {
   const columns = Math.min(Math.max(section.columns ?? 1, 1), 4);
@@ -551,11 +610,18 @@ function FieldsLevel({
         </View>
       </View>
 
-      <View style={{ gap: 8 }}>
-        {section.fields.map((field, index) => (
+      <DraggableBuilderList
+        items={section.fields}
+        keyExtractor={(field) => field.id}
+        testIdPrefix="field-drag"
+        onDragStateChange={onDragStateChange}
+        onReorder={(from, to) =>
+          builder.handleReorderFields(tabId, section.id, from, to)
+        }
+        renderItem={(field, { isFirst, isLast, dragHandle }) => (
           <BuilderRow
-            key={field.id}
             onPress={() => onOpenInspector(field.id)}
+            dragHandle={dragHandle}
             subtitle={translate(fieldTypeMessageKey(field.type))}
             onUp={() =>
               builder.handleMoveField(tabId, section.id, field.id, -1)
@@ -566,8 +632,8 @@ function FieldsLevel({
             onDelete={() =>
               builder.handleRemoveField(tabId, section.id, field.id)
             }
-            isFirst={index === 0}
-            isLast={index === section.fields.length - 1}
+            isFirst={isFirst}
+            isLast={isLast}
             label={
               <Text
                 className="text-text-main font-body text-sm"
@@ -577,8 +643,8 @@ function FieldsLevel({
               </Text>
             }
           />
-        ))}
-      </View>
+        )}
+      />
 
       <Text className="text-[10px] font-bold uppercase tracking-[0.14em] text-text-muted mb-2 mt-4">
         Adicionar campo

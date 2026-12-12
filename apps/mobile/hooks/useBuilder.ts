@@ -30,6 +30,11 @@ import {
   validateStructure,
 } from '@master-sheet/sheet-engine/structure-editor';
 import { issueMessageKey } from '@master-sheet/contracts';
+import {
+  reorderFields,
+  reorderSections,
+  reorderTabs,
+} from '@master-sheet/sheet-engine/structure-editor';
 import { translate } from '../lib/i18n/pt-BR';
 
 export interface BuilderDraft {
@@ -231,6 +236,37 @@ export function useBuilder(initial?: BuilderDraft | null) {
     [draft.structure, setStructure],
   );
 
+  const handleReorderTabs = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      setStructure(reorderTabs(draft.structure, fromIndex, toIndex));
+    },
+    [draft.structure, setStructure],
+  );
+
+  const handleReorderSections = useCallback(
+    (tabId: string, fromIndex: number, toIndex: number) => {
+      setStructure(reorderSections(draft.structure, tabId, fromIndex, toIndex));
+    },
+    [draft.structure, setStructure],
+  );
+
+  const handleReorderFields = useCallback(
+    (tabId: string, sectionId: string, fromIndex: number, toIndex: number) => {
+      setStructure(
+        reorderFields(draft.structure, tabId, sectionId, fromIndex, toIndex),
+      );
+    },
+    [draft.structure, setStructure],
+  );
+
+  const importStructure = useCallback((structure: TemplateStructure) => {
+    setDraft((prev) => ({
+      ...prev,
+      system: structure.system,
+      structure,
+    }));
+  }, []);
+
   const errors = useMemo(
     () =>
       validateStructure(draft.structure).map((issue) =>
@@ -256,6 +292,10 @@ export function useBuilder(initial?: BuilderDraft | null) {
     handleReplaceField,
     handleRemoveField,
     handleMoveField,
+    handleReorderTabs,
+    handleReorderSections,
+    handleReorderFields,
+    importStructure,
   };
 }
 

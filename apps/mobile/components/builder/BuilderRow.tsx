@@ -17,6 +17,7 @@ import { colors } from '@/lib/colors';
 interface BuilderRowProps {
   label: React.ReactNode;
   subtitle?: string;
+  dragHandle?: React.ReactNode;
   onPress?: () => void;
   onUp?: () => void;
   onDown?: () => void;
@@ -29,6 +30,7 @@ interface BuilderRowProps {
 export function BuilderRow({
   label,
   subtitle,
+  dragHandle,
   onPress,
   onUp,
   onDown,
@@ -44,6 +46,7 @@ export function BuilderRow({
       }`}
       style={[style, { minHeight: 56 }]}
     >
+      {dragHandle}
       <Pressable
         onPress={onPress}
         disabled={!onPress}
@@ -61,6 +64,8 @@ export function BuilderRow({
         {onPress ? <ChevronRight size={16} color={colors.textMuted} /> : null}
         {onUp ? (
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Mover para cima"
             onPress={onUp}
             disabled={isFirst}
             hitSlop={6}
@@ -71,6 +76,8 @@ export function BuilderRow({
         ) : null}
         {onDown ? (
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Mover para baixo"
             onPress={onDown}
             disabled={isLast}
             hitSlop={6}
