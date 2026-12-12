@@ -30,19 +30,31 @@ const FIELD_DEFAULT_LABELS: Record<FieldType, string> = {
   repeater: 'Repeater',
 };
 
+function trimUnderscores(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value.charCodeAt(start) === 95) {
+    start += 1;
+  }
+  while (end > start && value.charCodeAt(end - 1) === 95) {
+    end -= 1;
+  }
+  return value.slice(start, end);
+}
+
 export function slugify(value: string): string {
-  const stripped = value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/_{2,}/g, '_')
-    .replace(/^_+|_+$/g, '');
+  const stripped = trimUnderscores(
+    value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_'),
+  );
 
   if (!stripped) return 'field';
 
   const prefixed = /^[a-z]/.test(stripped) ? stripped : `f_${stripped}`;
-  return prefixed.slice(0, 40).replace(/_+$/g, '');
+  return trimUnderscores(prefixed.slice(0, 40));
 }
 
 export function uniqueId(base: string, taken: Iterable<string>): string {
