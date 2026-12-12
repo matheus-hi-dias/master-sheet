@@ -1,0 +1,50 @@
+{
+  "expectedCount": 9,
+  "entries": [
+    {
+      "symbol": "apiClient",
+      "apps": ["mobile", "web"],
+      "reason": "Per-application singleton constructed with that platform's TokenProvider and environment base URL."
+    },
+    {
+      "symbol": "Builder",
+      "apps": ["mobile", "web"],
+      "reason": "App-local return type of the platform-specific useBuilder hook."
+    },
+    {
+      "symbol": "BuilderDraft",
+      "apps": ["mobile", "web"],
+      "reason": "App-local draft state shape tailored to each platform's builder UI (comma string tags on web vs tag array on mobile)."
+    },
+    {
+      "symbol": "FieldInput",
+      "apps": ["mobile", "web"],
+      "reason": "Platform-native form field renderer component (DOM/React Hook Form on web vs React Native on mobile)."
+    },
+    {
+      "symbol": "formatApiError",
+      "apps": ["mobile", "web"],
+      "reason": "App-local error formatter created via createApiErrorFormatter bound to that app's ptBR translate function."
+    },
+    {
+      "symbol": "Input",
+      "apps": ["mobile", "web"],
+      "reason": "Platform-specific text input wrapper component (HTML input on web vs TextInput on mobile)."
+    },
+    {
+      "symbol": "ptBR",
+      "apps": ["mobile", "web"],
+      "reason": "App-local pt-BR message catalog mapping shared MessageKey codes from @master-sheet/contracts."
+    },
+    {
+      "symbol": "translate",
+      "apps": ["mobile", "web"],
+      "reason": "App-local catalog lookup helper bound to that app's ptBR dictionary."
+    },
+    {
+      "symbol": "useBuilder",
+      "apps": ["mobile", "web"],
+      "reason": "App-local builder state hook whose editing flow and selection model differ between web and mobile."
+    }
+  ]
+}

@@ -1,4 +1,8 @@
-import { config } from "@repo/eslint-config/react-internal";
+import { config } from '@master-sheet/eslint-config/base';
 
-/** @type {import("eslint").Linter.Config} */
-export default config;
+export default [
+  ...config,
+  {
+    ignores: ['dist/**'],
+  },
+];

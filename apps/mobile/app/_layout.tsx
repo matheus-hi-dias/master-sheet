@@ -1,31 +1,30 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { fontAssets } from '@master-sheet/design-tokens/fonts';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import 'react-native-reanimated';
+import { useColorScheme } from 'nativewind'; // Use o hook do nativewind para o tema
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { shouldRetryApiRequest } from '@master-sheet/api-client';
+import { AuthProvider } from '../context/AuthContext';
+import { MobileOfflineSyncBridge } from '../components/MobileSyncStatusBanner';
+import '../global.css';
 
-import { useColorScheme } from '@/components/useColorScheme';
-
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from 'expo-router';
-
-export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
-  initialRouteName: '(tabs)',
-};
-
-// Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
-export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
-  });
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: (failureCount, error) =>
+        shouldRetryApiRequest(failureCount, error),
+    },
+  },
+});
 
-  // Expo Router uses Error Boundaries to catch errors in the navigation tree.
+export default function RootLayout() {
+  const [loaded, error] = useFonts(fontAssets);
+
   useEffect(() => {
     if (error) throw error;
   }, [error]);
@@ -36,22 +35,40 @@ export default function RootLayout() {
     }
   }, [loaded]);
 
-  if (!loaded) {
-    return null;
-  }
+  if (!loaded) return null;
 
   return <RootLayoutNav />;
 }
 
 function RootLayoutNav() {
-  const colorScheme = useColorScheme();
+  const { colorScheme } = useColorScheme();
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-      </Stack>
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <MobileOfflineSyncBridge />
+          {/* O ThemeProvider ajuda a manter as cores nativas do sistema em sincronia */}
+          <ThemeProvider
+            value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}
+          >
+            <Stack screenOptions={{ headerShown: false }}>
+              {/* Tela de Login definida como inicial ou independente */}
+              <Stack.Screen name="login" options={{ animation: 'fade' }} />
+
+              {/* O grupo de abas principal do app */}
+              <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
+
+              <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+
+              <Stack.Screen
+                name="builder"
+                options={{ animation: 'slide_from_right' }}
+              />
+            </Stack>
+          </ThemeProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }

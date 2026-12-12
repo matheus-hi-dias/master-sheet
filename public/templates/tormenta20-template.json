@@ -1,0 +1,787 @@
+{
+  "system": "tormenta20",
+  "version": 1,
+  "tabs": [
+    {
+      "id": "principal",
+      "label": "Principal",
+      "icon": "user",
+      "sections": [
+        {
+          "id": "identidade_t20",
+          "title": "Identidade",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "char_class",
+              "label": "Classe",
+              "type": "text",
+              "placeholder": "Ex.: Guerreiro, Arcanista, Clérigo",
+              "maxLength": 100
+            },
+            {
+              "id": "level",
+              "label": "Nível",
+              "type": "number",
+              "min": 1,
+              "max": 20,
+              "step": 1,
+              "defaultValue": 1
+            },
+            {
+              "id": "half_level",
+              "label": "Metade do Nível",
+              "type": "formula",
+              "expression": "floor(level / 2)",
+              "dependencies": ["level"]
+            },
+            {
+              "id": "race",
+              "label": "Raça",
+              "type": "text",
+              "placeholder": "Ex.: Humano, Lefou, Qareen, Minotauro",
+              "maxLength": 100
+            },
+            {
+              "id": "origin",
+              "label": "Origem",
+              "type": "text",
+              "placeholder": "Ex.: Soldado, Estudioso, Taverneiro",
+              "maxLength": 100
+            },
+            {
+              "id": "deity",
+              "label": "Divindade",
+              "type": "text",
+              "placeholder": "Ex.: Valkaria, Khalmyr, Wynna",
+              "maxLength": 100
+            },
+            {
+              "id": "size",
+              "label": "Tamanho",
+              "type": "select",
+              "options": [
+                { "label": "Minúsculo", "value": "minusculo" },
+                { "label": "Pequeno", "value": "pequeno" },
+                { "label": "Médio", "value": "medio" },
+                { "label": "Grande", "value": "grande" },
+                { "label": "Enorme", "value": "enorme" },
+                { "label": "Colossal", "value": "colossal" }
+              ]
+            },
+            {
+              "id": "xp",
+              "label": "Pontos de Experiência (XP)",
+              "type": "number",
+              "min": 0,
+              "max": 999999,
+              "step": 100,
+              "defaultValue": 0
+            }
+          ]
+        },
+        {
+          "id": "atributos_t20",
+          "title": "Atributos (Jogo do Ano)",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "for",
+              "label": "Força (FOR)",
+              "type": "number",
+              "min": -5,
+              "max": 20,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "des",
+              "label": "Destreza (DES)",
+              "type": "number",
+              "min": -5,
+              "max": 20,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "con",
+              "label": "Constituição (CON)",
+              "type": "number",
+              "min": -5,
+              "max": 20,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "int",
+              "label": "Inteligência (INT)",
+              "type": "number",
+              "min": -5,
+              "max": 20,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "sab",
+              "label": "Sabedoria (SAB)",
+              "type": "number",
+              "min": -5,
+              "max": 20,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "car",
+              "label": "Carisma (CAR)",
+              "type": "number",
+              "min": -5,
+              "max": 20,
+              "step": 1,
+              "defaultValue": 0
+            }
+          ]
+        },
+        {
+          "id": "combate_t20",
+          "title": "Combate & Recursos",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "pv_max",
+              "label": "PV Máximos",
+              "type": "number",
+              "min": 1,
+              "max": 9999,
+              "step": 1,
+              "defaultValue": 16
+            },
+            {
+              "id": "pv_current",
+              "label": "PV Atuais",
+              "type": "number",
+              "min": -100,
+              "max": 9999,
+              "step": 1,
+              "defaultValue": 16
+            },
+            {
+              "id": "pm_max",
+              "label": "PM Máximos",
+              "type": "number",
+              "min": 0,
+              "max": 9999,
+              "step": 1,
+              "defaultValue": 4
+            },
+            {
+              "id": "pm_current",
+              "label": "PM Atuais",
+              "type": "number",
+              "min": 0,
+              "max": 9999,
+              "step": 1,
+              "defaultValue": 4
+            },
+            {
+              "id": "armor_bonus",
+              "label": "Bônus Armadura",
+              "type": "number",
+              "min": 0,
+              "max": 30,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "shield_bonus",
+              "label": "Bônus Escudo",
+              "type": "number",
+              "min": 0,
+              "max": 20,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "defense_other",
+              "label": "Outros (Defesa)",
+              "type": "number",
+              "min": -10,
+              "max": 30,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "defense_total",
+              "label": "Defesa Total",
+              "type": "formula",
+              "expression": "10 + des + armor_bonus + shield_bonus + defense_other",
+              "dependencies": [
+                "des",
+                "armor_bonus",
+                "shield_bonus",
+                "defense_other"
+              ]
+            },
+            {
+              "id": "speed",
+              "label": "Deslocamento (m)",
+              "type": "number",
+              "min": 0,
+              "max": 60,
+              "step": 1.5,
+              "defaultValue": 9
+            },
+            {
+              "id": "armor_penalty",
+              "label": "Penalidade de Armadura",
+              "type": "number",
+              "min": -20,
+              "max": 0,
+              "step": 1,
+              "defaultValue": 0
+            }
+          ]
+        },
+        {
+          "id": "ataques_t20",
+          "title": "Ataques",
+          "columns": 1,
+          "fields": [
+            {
+              "id": "attacks",
+              "label": "Armas e Ataques",
+              "type": "repeater",
+              "itemSchema": [
+                {
+                  "id": "atk_name",
+                  "label": "Arma / Ataque",
+                  "type": "text",
+                  "placeholder": "Ex.: Espada Longa"
+                },
+                {
+                  "id": "atk_test",
+                  "label": "Teste de Ataque",
+                  "type": "number",
+                  "min": -10,
+                  "max": 99,
+                  "step": 1,
+                  "defaultValue": 0
+                },
+                {
+                  "id": "atk_damage",
+                  "label": "Dano",
+                  "type": "text",
+                  "placeholder": "Ex.: 1d8+4"
+                },
+                {
+                  "id": "atk_crit",
+                  "label": "Crítico",
+                  "type": "text",
+                  "placeholder": "Ex.: 19/x2"
+                },
+                {
+                  "id": "atk_type",
+                  "label": "Tipo / Alcance",
+                  "type": "text",
+                  "placeholder": "Ex.: Corte / Curto"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pericias",
+      "label": "Perícias",
+      "icon": "sparkles",
+      "sections": [
+        {
+          "id": "pericias_combate_t20",
+          "title": "Perícias de Combate & Resistência",
+          "columns": 2,
+          "fields": [
+            {
+              "id": "fight_trained",
+              "label": "Luta (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "fight_total",
+              "label": "Luta (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + for + fight_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "for", "fight_trained"]
+            },
+            {
+              "id": "aim_trained",
+              "label": "Pontaria (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "aim_total",
+              "label": "Pontaria (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + des + aim_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "des", "aim_trained"]
+            },
+            {
+              "id": "fortitude_trained",
+              "label": "Fortitude (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "fortitude_total",
+              "label": "Fortitude (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + con + fortitude_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "con", "fortitude_trained"]
+            },
+            {
+              "id": "reflexes_trained",
+              "label": "Reflexos (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "reflexes_total",
+              "label": "Reflexos (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + des + reflexes_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "des", "reflexes_trained"]
+            },
+            {
+              "id": "will_trained",
+              "label": "Vontade (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "will_total",
+              "label": "Vontade (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + sab + will_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "sab", "will_trained"]
+            },
+            {
+              "id": "initiative_trained",
+              "label": "Iniciativa (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "initiative_total",
+              "label": "Iniciativa (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + des + initiative_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "des", "initiative_trained"]
+            }
+          ]
+        },
+        {
+          "id": "pericias_gerais_t20",
+          "title": "Perícias Físicas & Mentais",
+          "columns": 2,
+          "fields": [
+            {
+              "id": "acrobatics_trained",
+              "label": "Acrobacia (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "acrobatics_total",
+              "label": "Acrobacia (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + des + acrobatics_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "des", "acrobatics_trained"]
+            },
+            {
+              "id": "athletics_trained",
+              "label": "Atletismo (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "athletics_total",
+              "label": "Atletismo (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + for + athletics_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "for", "athletics_trained"]
+            },
+            {
+              "id": "stealth_trained",
+              "label": "Furtividade (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "stealth_total",
+              "label": "Furtividade (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + des + stealth_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "des", "stealth_trained"]
+            },
+            {
+              "id": "investigation_trained",
+              "label": "Investigação (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "investigation_total",
+              "label": "Investigação (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + int + investigation_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "int", "investigation_trained"]
+            },
+            {
+              "id": "mysticism_trained",
+              "label": "Misticismo (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "mysticism_total",
+              "label": "Misticismo (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + int + mysticism_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "int", "mysticism_trained"]
+            },
+            {
+              "id": "perception_trained",
+              "label": "Percepção (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "perception_total",
+              "label": "Percepção (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + sab + perception_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "sab", "perception_trained"]
+            },
+            {
+              "id": "healing_trained",
+              "label": "Cura (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "healing_total",
+              "label": "Cura (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + sab + healing_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "sab", "healing_trained"]
+            },
+            {
+              "id": "religion_trained",
+              "label": "Religião (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "religion_total",
+              "label": "Religião (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + sab + religion_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "sab", "religion_trained"]
+            },
+            {
+              "id": "survival_trained",
+              "label": "Sobrevivência (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "survival_total",
+              "label": "Sobrevivência (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + sab + survival_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "sab", "survival_trained"]
+            }
+          ]
+        },
+        {
+          "id": "pericias_sociais_t20",
+          "title": "Perícias Sociais",
+          "columns": 2,
+          "fields": [
+            {
+              "id": "diplomacy_trained",
+              "label": "Diplomacia (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "diplomacy_total",
+              "label": "Diplomacia (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + car + diplomacy_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "car", "diplomacy_trained"]
+            },
+            {
+              "id": "deception_trained",
+              "label": "Enganação (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "deception_total",
+              "label": "Enganação (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + car + deception_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "car", "deception_trained"]
+            },
+            {
+              "id": "intimidation_trained",
+              "label": "Intimidação (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "intimidation_total",
+              "label": "Intimidação (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + car + intimidation_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "car", "intimidation_trained"]
+            },
+            {
+              "id": "insight_trained",
+              "label": "Intuição (Treinada)",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "insight_total",
+              "label": "Intuição (Total)",
+              "type": "formula",
+              "expression": "floor(level / 2) + sab + insight_trained * (2 + floor((level + 1) / 8) * 2)",
+              "dependencies": ["level", "sab", "insight_trained"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "poderes_magias",
+      "label": "Poderes & Magias",
+      "icon": "wand",
+      "sections": [
+        {
+          "id": "habilidades_classe_t20",
+          "title": "Habilidades & Poderes",
+          "columns": 1,
+          "fields": [
+            {
+              "id": "abilities",
+              "label": "Poderes de Raça, Classe, Origem e Gerais",
+              "type": "repeater",
+              "itemSchema": [
+                {
+                  "id": "ab_name",
+                  "label": "Nome",
+                  "type": "text",
+                  "placeholder": "Ex.: Ataque Especial, Magia Acelerada"
+                },
+                {
+                  "id": "ab_source",
+                  "label": "Fonte",
+                  "type": "select",
+                  "options": [
+                    { "label": "Classe", "value": "classe" },
+                    { "label": "Raça", "value": "raca" },
+                    { "label": "Origem", "value": "origem" },
+                    { "label": "Divindade", "value": "divindade" },
+                    { "label": "Geral", "value": "geral" }
+                  ]
+                },
+                {
+                  "id": "ab_cost_pm",
+                  "label": "Custo (PM)",
+                  "type": "number",
+                  "min": 0,
+                  "max": 30,
+                  "step": 1,
+                  "defaultValue": 0
+                },
+                {
+                  "id": "ab_desc",
+                  "label": "Descrição",
+                  "type": "textarea",
+                  "placeholder": "Pré-requisitos, ação e efeito...",
+                  "maxLength": 1000
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "magias_t20",
+          "title": "Magias",
+          "columns": 2,
+          "fields": [
+            {
+              "id": "spell_attr_mod",
+              "label": "Atributo-Chave de Magias",
+              "type": "number",
+              "min": -5,
+              "max": 20,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "spell_cd_misc",
+              "label": "Bônus Diversos na CD",
+              "type": "number",
+              "min": -10,
+              "max": 30,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "spell_cd",
+              "label": "CD para Resistir a Magias",
+              "type": "formula",
+              "expression": "10 + floor(level / 2) + spell_attr_mod + spell_cd_misc",
+              "dependencies": ["level", "spell_attr_mod", "spell_cd_misc"]
+            },
+            {
+              "id": "spells",
+              "label": "Grimório",
+              "type": "repeater",
+              "itemSchema": [
+                {
+                  "id": "sp_name",
+                  "label": "Magia",
+                  "type": "text",
+                  "placeholder": "Ex.: Bola de Fogo, Curar Ferimentos"
+                },
+                {
+                  "id": "sp_circle",
+                  "label": "Círculo",
+                  "type": "select",
+                  "options": [
+                    { "label": "1º Círculo", "value": "1" },
+                    { "label": "2º Círculo", "value": "2" },
+                    { "label": "3º Círculo", "value": "3" },
+                    { "label": "4º Círculo", "value": "4" },
+                    { "label": "5º Círculo", "value": "5" }
+                  ]
+                },
+                {
+                  "id": "sp_school",
+                  "label": "Escola",
+                  "type": "text",
+                  "placeholder": "Ex.: Evocação / Arcana"
+                },
+                {
+                  "id": "sp_notes",
+                  "label": "Aprimoramentos & Efeitos",
+                  "type": "textarea",
+                  "placeholder": "Alcance, execução, duração e aprimoramentos em PM...",
+                  "maxLength": 1000
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equipamento",
+      "label": "Equipamento",
+      "icon": "backpack",
+      "sections": [
+        {
+          "id": "dinheiro_carga_t20",
+          "title": "Tibares & Carga",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "coin_tc",
+              "label": "Tibares de Cobre (TC)",
+              "type": "number",
+              "min": 0,
+              "max": 999999,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "coin_tp",
+              "label": "Tibares de Prata (T$)",
+              "type": "number",
+              "min": 0,
+              "max": 999999,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "coin_to",
+              "label": "Tibares de Ouro (TO)",
+              "type": "number",
+              "min": 0,
+              "max": 999999,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "load_max",
+              "label": "Espaços Máximos de Carga",
+              "type": "formula",
+              "expression": "10 + max(0, for) * 2",
+              "dependencies": ["for"]
+            }
+          ]
+        },
+        {
+          "id": "inventario_t20",
+          "title": "Inventário & História",
+          "columns": 1,
+          "fields": [
+            {
+              "id": "inventory",
+              "label": "Itens Carregados",
+              "type": "repeater",
+              "itemSchema": [
+                {
+                  "id": "item_name",
+                  "label": "Item",
+                  "type": "text",
+                  "placeholder": "Ex.: Poção de Cura"
+                },
+                {
+                  "id": "item_qty",
+                  "label": "Qtd",
+                  "type": "number",
+                  "min": 0,
+                  "max": 9999,
+                  "step": 1,
+                  "defaultValue": 1
+                },
+                {
+                  "id": "item_slots",
+                  "label": "Espaços",
+                  "type": "number",
+                  "min": 0,
+                  "max": 100,
+                  "step": 0.5,
+                  "defaultValue": 1
+                }
+              ]
+            },
+            {
+              "id": "backstory",
+              "label": "Anotações & Biografia",
+              "type": "textarea",
+              "placeholder": "Origem em Arton, obrigações de devoção, aliados...",
+              "maxLength": 4000
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

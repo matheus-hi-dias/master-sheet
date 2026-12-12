@@ -1,9 +1,11 @@
 {
-  "extends": "@repo/typescript-config/react-library.json",
+  "extends": "@master-sheet/typescript-config/base.json",
   "compilerOptions": {
-    "outDir": "dist",
-    "strictNullChecks": true
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true
   },
-  "include": ["src"],
-  "exclude": ["node_modules", "dist"]
+  "include": ["src", "test/**/*.ts"]
 }

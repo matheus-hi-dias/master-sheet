@@ -1,0 +1,1278 @@
+{
+  "system": "dnd5e",
+  "version": 1,
+  "tabs": [
+    {
+      "id": "principal",
+      "label": "Principal",
+      "icon": "user",
+      "sections": [
+        {
+          "id": "identidade",
+          "title": "Identidade",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "char_class",
+              "label": "Classe",
+              "type": "text",
+              "placeholder": "Ex.: Guerreiro, Mago, Ladino",
+              "maxLength": 100
+            },
+            {
+              "id": "subclass",
+              "label": "Subclasse",
+              "type": "text",
+              "placeholder": "Ex.: Campeão, Evocação",
+              "maxLength": 100
+            },
+            {
+              "id": "level",
+              "label": "Nível",
+              "type": "number",
+              "min": 1,
+              "max": 20,
+              "step": 1,
+              "defaultValue": 1
+            },
+            {
+              "id": "race",
+              "label": "Raça / Espécie",
+              "type": "text",
+              "placeholder": "Ex.: Humano, Elfo, Anão",
+              "maxLength": 100
+            },
+            {
+              "id": "background",
+              "label": "Antecedente",
+              "type": "text",
+              "placeholder": "Ex.: Soldado, Acólito, Sábio",
+              "maxLength": 100
+            },
+            {
+              "id": "alignment",
+              "label": "Alinhamento",
+              "type": "select",
+              "options": [
+                { "label": "Leal e Bom", "value": "lg" },
+                { "label": "Neutro e Bom", "value": "ng" },
+                { "label": "Caótico e Bom", "value": "cg" },
+                { "label": "Leal e Neutro", "value": "ln" },
+                { "label": "Neutro", "value": "tn" },
+                { "label": "Caótico e Neutro", "value": "cn" },
+                { "label": "Leal e Mau", "value": "le" },
+                { "label": "Neutro e Mau", "value": "ne" },
+                { "label": "Caótico e Mau", "value": "ce" }
+              ]
+            },
+            {
+              "id": "xp",
+              "label": "Pontos de Experiência (XP)",
+              "type": "number",
+              "min": 0,
+              "max": 999999,
+              "step": 100,
+              "defaultValue": 0
+            },
+            {
+              "id": "prof_bonus",
+              "label": "Bônus de Proficiência",
+              "type": "formula",
+              "expression": "floor((level - 1) / 4) + 2",
+              "dependencies": ["level"]
+            },
+            {
+              "id": "inspiration",
+              "label": "Inspiração",
+              "type": "checkbox",
+              "defaultValue": false
+            }
+          ]
+        },
+        {
+          "id": "atributos",
+          "title": "Atributos",
+          "columns": 2,
+          "fields": [
+            {
+              "id": "str",
+              "label": "Força (FOR)",
+              "type": "number",
+              "min": 1,
+              "max": 30,
+              "step": 1,
+              "defaultValue": 10
+            },
+            {
+              "id": "mod_str",
+              "label": "Mod. Força",
+              "type": "formula",
+              "expression": "floor((str - 10) / 2)",
+              "dependencies": ["str"]
+            },
+            {
+              "id": "dex",
+              "label": "Destreza (DES)",
+              "type": "number",
+              "min": 1,
+              "max": 30,
+              "step": 1,
+              "defaultValue": 10
+            },
+            {
+              "id": "mod_dex",
+              "label": "Mod. Destreza",
+              "type": "formula",
+              "expression": "floor((dex - 10) / 2)",
+              "dependencies": ["dex"]
+            },
+            {
+              "id": "con",
+              "label": "Constituição (CON)",
+              "type": "number",
+              "min": 1,
+              "max": 30,
+              "step": 1,
+              "defaultValue": 10
+            },
+            {
+              "id": "mod_con",
+              "label": "Mod. Constituição",
+              "type": "formula",
+              "expression": "floor((con - 10) / 2)",
+              "dependencies": ["con"]
+            },
+            {
+              "id": "int",
+              "label": "Inteligência (INT)",
+              "type": "number",
+              "min": 1,
+              "max": 30,
+              "step": 1,
+              "defaultValue": 10
+            },
+            {
+              "id": "mod_int",
+              "label": "Mod. Inteligência",
+              "type": "formula",
+              "expression": "floor((int - 10) / 2)",
+              "dependencies": ["int"]
+            },
+            {
+              "id": "wis",
+              "label": "Sabedoria (SAB)",
+              "type": "number",
+              "min": 1,
+              "max": 30,
+              "step": 1,
+              "defaultValue": 10
+            },
+            {
+              "id": "mod_wis",
+              "label": "Mod. Sabedoria",
+              "type": "formula",
+              "expression": "floor((wis - 10) / 2)",
+              "dependencies": ["wis"]
+            },
+            {
+              "id": "cha",
+              "label": "Carisma (CAR)",
+              "type": "number",
+              "min": 1,
+              "max": 30,
+              "step": 1,
+              "defaultValue": 10
+            },
+            {
+              "id": "mod_cha",
+              "label": "Mod. Carisma",
+              "type": "formula",
+              "expression": "floor((cha - 10) / 2)",
+              "dependencies": ["cha"]
+            }
+          ]
+        },
+        {
+          "id": "salvaguardas",
+          "title": "Testes de Resistência",
+          "columns": 2,
+          "fields": [
+            {
+              "id": "save_str_prof",
+              "label": "Prof. Força",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "save_str",
+              "label": "Resistência de Força",
+              "type": "formula",
+              "expression": "floor((str - 10) / 2) + save_str_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["str", "save_str_prof", "level"]
+            },
+            {
+              "id": "save_dex_prof",
+              "label": "Prof. Destreza",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "save_dex",
+              "label": "Resistência de Destreza",
+              "type": "formula",
+              "expression": "floor((dex - 10) / 2) + save_dex_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["dex", "save_dex_prof", "level"]
+            },
+            {
+              "id": "save_con_prof",
+              "label": "Prof. Constituição",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "save_con",
+              "label": "Resistência de Constituição",
+              "type": "formula",
+              "expression": "floor((con - 10) / 2) + save_con_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["con", "save_con_prof", "level"]
+            },
+            {
+              "id": "save_int_prof",
+              "label": "Prof. Inteligência",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "save_int",
+              "label": "Resistência de Inteligência",
+              "type": "formula",
+              "expression": "floor((int - 10) / 2) + save_int_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["int", "save_int_prof", "level"]
+            },
+            {
+              "id": "save_wis_prof",
+              "label": "Prof. Sabedoria",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "save_wis",
+              "label": "Resistência de Sabedoria",
+              "type": "formula",
+              "expression": "floor((wis - 10) / 2) + save_wis_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["wis", "save_wis_prof", "level"]
+            },
+            {
+              "id": "save_cha_prof",
+              "label": "Prof. Carisma",
+              "type": "checkbox",
+              "defaultValue": false
+            },
+            {
+              "id": "save_cha",
+              "label": "Resistência de Carisma",
+              "type": "formula",
+              "expression": "floor((cha - 10) / 2) + save_cha_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["cha", "save_cha_prof", "level"]
+            }
+          ]
+        },
+        {
+          "id": "sentidos",
+          "title": "Sentidos Passivos",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "passive_perception",
+              "label": "Percepção Passiva",
+              "type": "formula",
+              "expression": "10 + floor((wis - 10) / 2) + skill_perception_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["wis", "skill_perception_prof", "level"]
+            },
+            {
+              "id": "passive_investigation",
+              "label": "Investigação Passiva",
+              "type": "formula",
+              "expression": "10 + floor((int - 10) / 2) + skill_investigation_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["int", "skill_investigation_prof", "level"]
+            },
+            {
+              "id": "passive_insight",
+              "label": "Intuição Passiva",
+              "type": "formula",
+              "expression": "10 + floor((wis - 10) / 2) + skill_insight_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["wis", "skill_insight_prof", "level"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pericias",
+      "label": "Perícias",
+      "icon": "sparkles",
+      "sections": [
+        {
+          "id": "lista_pericias",
+          "title": "Perícias (1 ponto = Proficiente · 2 pontos = Especialização)",
+          "columns": 2,
+          "fields": [
+            {
+              "id": "skill_acrobatics_prof",
+              "label": "Prof. Acrobacia (DES)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_acrobatics",
+              "label": "Acrobacia (DES)",
+              "type": "formula",
+              "expression": "floor((dex - 10) / 2) + skill_acrobatics_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["dex", "skill_acrobatics_prof", "level"]
+            },
+            {
+              "id": "skill_animal_handling_prof",
+              "label": "Prof. Adestrar Animais (SAB)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_animal_handling",
+              "label": "Adestrar Animais (SAB)",
+              "type": "formula",
+              "expression": "floor((wis - 10) / 2) + skill_animal_handling_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["wis", "skill_animal_handling_prof", "level"]
+            },
+            {
+              "id": "skill_arcana_prof",
+              "label": "Prof. Arcanismo (INT)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_arcana",
+              "label": "Arcanismo (INT)",
+              "type": "formula",
+              "expression": "floor((int - 10) / 2) + skill_arcana_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["int", "skill_arcana_prof", "level"]
+            },
+            {
+              "id": "skill_athletics_prof",
+              "label": "Prof. Atletismo (FOR)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_athletics",
+              "label": "Atletismo (FOR)",
+              "type": "formula",
+              "expression": "floor((str - 10) / 2) + skill_athletics_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["str", "skill_athletics_prof", "level"]
+            },
+            {
+              "id": "skill_performance_prof",
+              "label": "Prof. Atuação (CAR)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_performance",
+              "label": "Atuação (CAR)",
+              "type": "formula",
+              "expression": "floor((cha - 10) / 2) + skill_performance_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["cha", "skill_performance_prof", "level"]
+            },
+            {
+              "id": "skill_deception_prof",
+              "label": "Prof. Enganação (CAR)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_deception",
+              "label": "Enganação (CAR)",
+              "type": "formula",
+              "expression": "floor((cha - 10) / 2) + skill_deception_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["cha", "skill_deception_prof", "level"]
+            },
+            {
+              "id": "skill_stealth_prof",
+              "label": "Prof. Furtividade (DES)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_stealth",
+              "label": "Furtividade (DES)",
+              "type": "formula",
+              "expression": "floor((dex - 10) / 2) + skill_stealth_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["dex", "skill_stealth_prof", "level"]
+            },
+            {
+              "id": "skill_history_prof",
+              "label": "Prof. História (INT)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_history",
+              "label": "História (INT)",
+              "type": "formula",
+              "expression": "floor((int - 10) / 2) + skill_history_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["int", "skill_history_prof", "level"]
+            },
+            {
+              "id": "skill_intimidation_prof",
+              "label": "Prof. Intimidação (CAR)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_intimidation",
+              "label": "Intimidação (CAR)",
+              "type": "formula",
+              "expression": "floor((cha - 10) / 2) + skill_intimidation_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["cha", "skill_intimidation_prof", "level"]
+            },
+            {
+              "id": "skill_insight_prof",
+              "label": "Prof. Intuição (SAB)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_insight",
+              "label": "Intuição (SAB)",
+              "type": "formula",
+              "expression": "floor((wis - 10) / 2) + skill_insight_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["wis", "skill_insight_prof", "level"]
+            },
+            {
+              "id": "skill_investigation_prof",
+              "label": "Prof. Investigação (INT)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_investigation",
+              "label": "Investigação (INT)",
+              "type": "formula",
+              "expression": "floor((int - 10) / 2) + skill_investigation_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["int", "skill_investigation_prof", "level"]
+            },
+            {
+              "id": "skill_medicine_prof",
+              "label": "Prof. Medicina (SAB)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_medicine",
+              "label": "Medicina (SAB)",
+              "type": "formula",
+              "expression": "floor((wis - 10) / 2) + skill_medicine_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["wis", "skill_medicine_prof", "level"]
+            },
+            {
+              "id": "skill_nature_prof",
+              "label": "Prof. Natureza (INT)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_nature",
+              "label": "Natureza (INT)",
+              "type": "formula",
+              "expression": "floor((int - 10) / 2) + skill_nature_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["int", "skill_nature_prof", "level"]
+            },
+            {
+              "id": "skill_perception_prof",
+              "label": "Prof. Percepção (SAB)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_perception",
+              "label": "Percepção (SAB)",
+              "type": "formula",
+              "expression": "floor((wis - 10) / 2) + skill_perception_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["wis", "skill_perception_prof", "level"]
+            },
+            {
+              "id": "skill_persuasion_prof",
+              "label": "Prof. Persuasão (CAR)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_persuasion",
+              "label": "Persuasão (CAR)",
+              "type": "formula",
+              "expression": "floor((cha - 10) / 2) + skill_persuasion_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["cha", "skill_persuasion_prof", "level"]
+            },
+            {
+              "id": "skill_sleight_of_hand_prof",
+              "label": "Prof. Prestidigitação (DES)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_sleight_of_hand",
+              "label": "Prestidigitação (DES)",
+              "type": "formula",
+              "expression": "floor((dex - 10) / 2) + skill_sleight_of_hand_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["dex", "skill_sleight_of_hand_prof", "level"]
+            },
+            {
+              "id": "skill_religion_prof",
+              "label": "Prof. Religião (INT)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_religion",
+              "label": "Religião (INT)",
+              "type": "formula",
+              "expression": "floor((int - 10) / 2) + skill_religion_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["int", "skill_religion_prof", "level"]
+            },
+            {
+              "id": "skill_survival_prof",
+              "label": "Prof. Sobrevivência (SAB)",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "skill_survival",
+              "label": "Sobrevivência (SAB)",
+              "type": "formula",
+              "expression": "floor((wis - 10) / 2) + skill_survival_prof * (floor((level - 1) / 4) + 2)",
+              "dependencies": ["wis", "skill_survival_prof", "level"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "combate",
+      "label": "Combate",
+      "icon": "swords",
+      "sections": [
+        {
+          "id": "defesa_movimento",
+          "title": "Defesa e Mobilidade",
+          "columns": 4,
+          "fields": [
+            {
+              "id": "ac",
+              "label": "Classe de Armadura (CA)",
+              "type": "number",
+              "min": 0,
+              "max": 40,
+              "step": 1,
+              "defaultValue": 10
+            },
+            {
+              "id": "init_misc",
+              "label": "Bônus Extra de Iniciativa",
+              "type": "number",
+              "min": -10,
+              "max": 20,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "initiative",
+              "label": "Iniciativa",
+              "type": "formula",
+              "expression": "floor((dex - 10) / 2) + init_misc",
+              "dependencies": ["dex", "init_misc"]
+            },
+            {
+              "id": "speed",
+              "label": "Deslocamento (m)",
+              "type": "number",
+              "min": 0,
+              "max": 120,
+              "step": 1.5,
+              "defaultValue": 9
+            }
+          ]
+        },
+        {
+          "id": "vitalidade",
+          "title": "Pontos de Vida e Dados de Vida",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "hp_max",
+              "label": "PV Máximos",
+              "type": "number",
+              "min": 0,
+              "max": 999,
+              "step": 1,
+              "defaultValue": 10
+            },
+            {
+              "id": "hp_current",
+              "label": "PV Atuais",
+              "type": "number",
+              "min": 0,
+              "max": 999,
+              "step": 1,
+              "defaultValue": 10
+            },
+            {
+              "id": "hp_temp",
+              "label": "PV Temporários",
+              "type": "number",
+              "min": 0,
+              "max": 999,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "hit_die_type",
+              "label": "Dado de Vida",
+              "type": "select",
+              "options": [
+                { "label": "d6", "value": "d6" },
+                { "label": "d8", "value": "d8" },
+                { "label": "d10", "value": "d10" },
+                { "label": "d12", "value": "d12" }
+              ]
+            },
+            {
+              "id": "hit_dice_current",
+              "label": "Dados de Vida Restantes",
+              "type": "number",
+              "min": 0,
+              "max": 20,
+              "step": 1,
+              "defaultValue": 1
+            },
+            {
+              "id": "exhaustion",
+              "label": "Exaustão",
+              "type": "dots",
+              "maxDots": 6,
+              "defaultValue": 0
+            }
+          ]
+        },
+        {
+          "id": "testes_morte",
+          "title": "Testes contra a Morte",
+          "columns": 2,
+          "fields": [
+            {
+              "id": "death_saves_success",
+              "label": "Sucessos",
+              "type": "dots",
+              "maxDots": 3,
+              "defaultValue": 0
+            },
+            {
+              "id": "death_saves_failure",
+              "label": "Falhas",
+              "type": "dots",
+              "maxDots": 3,
+              "defaultValue": 0
+            }
+          ]
+        },
+        {
+          "id": "ataques",
+          "title": "Ataques e Conjurações de Combate",
+          "columns": 1,
+          "fields": [
+            {
+              "id": "attacks",
+              "label": "Ataques",
+              "type": "repeater",
+              "itemSchema": [
+                {
+                  "id": "atk_name",
+                  "label": "Nome do Ataque / Arma",
+                  "type": "text",
+                  "placeholder": "Ex.: Espada Longa, Arco Longo",
+                  "maxLength": 120
+                },
+                {
+                  "id": "atk_bonus",
+                  "label": "Bônus de Ataque",
+                  "type": "number",
+                  "min": -10,
+                  "max": 30,
+                  "step": 1,
+                  "defaultValue": 0
+                },
+                {
+                  "id": "atk_damage",
+                  "label": "Dano e Tipo",
+                  "type": "text",
+                  "placeholder": "Ex.: 1d8 + 3 Cortante",
+                  "maxLength": 120
+                },
+                {
+                  "id": "atk_notes",
+                  "label": "Observações",
+                  "type": "text",
+                  "placeholder": "Ex.: Versátil (1d10), Alcance 45/180m",
+                  "maxLength": 200
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "recursos_combate",
+          "title": "Recursos de Classe",
+          "columns": 1,
+          "fields": [
+            {
+              "id": "class_resources",
+              "label": "Recursos",
+              "type": "repeater",
+              "itemSchema": [
+                {
+                  "id": "res_name",
+                  "label": "Nome do Recurso",
+                  "type": "text",
+                  "placeholder": "Ex.: Fúria, Surto de Ação, Ki",
+                  "maxLength": 120
+                },
+                {
+                  "id": "res_uses",
+                  "label": "Usos Disponíveis",
+                  "type": "dots",
+                  "maxDots": 10,
+                  "defaultValue": 0
+                },
+                {
+                  "id": "res_recharge",
+                  "label": "Recuperação",
+                  "type": "select",
+                  "options": [
+                    { "label": "Descanso Curto", "value": "short_rest" },
+                    { "label": "Descanso Longo", "value": "long_rest" },
+                    { "label": "Outro", "value": "other" }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "magias",
+      "label": "Magias",
+      "icon": "wand",
+      "sections": [
+        {
+          "id": "conjuracao",
+          "title": "Atributos de Conjuração",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "spell_class",
+              "label": "Classe Conjuradora",
+              "type": "text",
+              "placeholder": "Ex.: Mago, Clérigo, Bardo",
+              "maxLength": 80
+            },
+            {
+              "id": "spell_ability",
+              "label": "Atributo-Chave",
+              "type": "select",
+              "options": [
+                { "label": "Nenhum", "value": "none" },
+                { "label": "Inteligência (INT)", "value": "int" },
+                { "label": "Sabedoria (SAB)", "value": "wis" },
+                { "label": "Carisma (CAR)", "value": "cha" }
+              ]
+            },
+            {
+              "id": "spell_ability_mod",
+              "label": "Modificador de Conjuração",
+              "type": "number",
+              "min": -5,
+              "max": 10,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "spell_bonus_misc",
+              "label": "Bônus Extra (Itens / Talentos)",
+              "type": "number",
+              "min": -5,
+              "max": 10,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "spell_save_dc",
+              "label": "CD de Resistência",
+              "type": "formula",
+              "expression": "8 + floor((level - 1) / 4) + 2 + spell_ability_mod + spell_bonus_misc",
+              "dependencies": ["level", "spell_ability_mod", "spell_bonus_misc"]
+            },
+            {
+              "id": "spell_attack_bonus",
+              "label": "Bônus de Ataque Mágico",
+              "type": "formula",
+              "expression": "floor((level - 1) / 4) + 2 + spell_ability_mod + spell_bonus_misc",
+              "dependencies": ["level", "spell_ability_mod", "spell_bonus_misc"]
+            }
+          ]
+        },
+        {
+          "id": "espacos_magia",
+          "title": "Espaços de Magia Disponíveis",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "slots_1",
+              "label": "1º Círculo",
+              "type": "dots",
+              "maxDots": 4,
+              "defaultValue": 0
+            },
+            {
+              "id": "slots_2",
+              "label": "2º Círculo",
+              "type": "dots",
+              "maxDots": 3,
+              "defaultValue": 0
+            },
+            {
+              "id": "slots_3",
+              "label": "3º Círculo",
+              "type": "dots",
+              "maxDots": 3,
+              "defaultValue": 0
+            },
+            {
+              "id": "slots_4",
+              "label": "4º Círculo",
+              "type": "dots",
+              "maxDots": 3,
+              "defaultValue": 0
+            },
+            {
+              "id": "slots_5",
+              "label": "5º Círculo",
+              "type": "dots",
+              "maxDots": 3,
+              "defaultValue": 0
+            },
+            {
+              "id": "slots_6",
+              "label": "6º Círculo",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "slots_7",
+              "label": "7º Círculo",
+              "type": "dots",
+              "maxDots": 2,
+              "defaultValue": 0
+            },
+            {
+              "id": "slots_8",
+              "label": "8º Círculo",
+              "type": "dots",
+              "maxDots": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "slots_9",
+              "label": "9º Círculo",
+              "type": "dots",
+              "maxDots": 1,
+              "defaultValue": 0
+            }
+          ]
+        },
+        {
+          "id": "grimorio",
+          "title": "Grimório / Magias Conhecidas",
+          "columns": 1,
+          "fields": [
+            {
+              "id": "spells",
+              "label": "Magias",
+              "type": "repeater",
+              "itemSchema": [
+                {
+                  "id": "spell_name",
+                  "label": "Nome da Magia",
+                  "type": "text",
+                  "placeholder": "Ex.: Bola de Fogo, Escudo Arcano",
+                  "maxLength": 120
+                },
+                {
+                  "id": "spell_circle",
+                  "label": "Círculo",
+                  "type": "select",
+                  "options": [
+                    { "label": "Truque (0)", "value": "0" },
+                    { "label": "1º Círculo", "value": "1" },
+                    { "label": "2º Círculo", "value": "2" },
+                    { "label": "3º Círculo", "value": "3" },
+                    { "label": "4º Círculo", "value": "4" },
+                    { "label": "5º Círculo", "value": "5" },
+                    { "label": "6º Círculo", "value": "6" },
+                    { "label": "7º Círculo", "value": "7" },
+                    { "label": "8º Círculo", "value": "8" },
+                    { "label": "9º Círculo", "value": "9" }
+                  ]
+                },
+                {
+                  "id": "spell_prepared",
+                  "label": "Preparada",
+                  "type": "checkbox",
+                  "defaultValue": false
+                },
+                {
+                  "id": "spell_casting_time",
+                  "label": "Tempo de Conjuração",
+                  "type": "text",
+                  "placeholder": "Ex.: 1 ação, 1 reação",
+                  "maxLength": 80
+                },
+                {
+                  "id": "spell_range",
+                  "label": "Alcance / Duração",
+                  "type": "text",
+                  "placeholder": "Ex.: 18m · Concentração, 1 min",
+                  "maxLength": 100
+                },
+                {
+                  "id": "spell_description",
+                  "label": "Efeito / Descrição",
+                  "type": "textarea",
+                  "placeholder": "Componentes, dano, testes de resistência e efeitos...",
+                  "maxLength": 2000
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "inventario",
+      "label": "Inventário",
+      "icon": "backpack",
+      "sections": [
+        {
+          "id": "moedas",
+          "title": "Tesouro e Moedas",
+          "columns": 3,
+          "fields": [
+            {
+              "id": "coin_cp",
+              "label": "Peças de Cobre (PC)",
+              "type": "number",
+              "min": 0,
+              "max": 999999,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "coin_sp",
+              "label": "Peças de Prata (PP)",
+              "type": "number",
+              "min": 0,
+              "max": 999999,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "coin_ep",
+              "label": "Peças de Electro (PE)",
+              "type": "number",
+              "min": 0,
+              "max": 999999,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "coin_gp",
+              "label": "Peças de Ouro (PO)",
+              "type": "number",
+              "min": 0,
+              "max": 999999,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "coin_pp",
+              "label": "Peças de Platina (PL)",
+              "type": "number",
+              "min": 0,
+              "max": 999999,
+              "step": 1,
+              "defaultValue": 0
+            },
+            {
+              "id": "total_gold",
+              "label": "Total em Ouro (PO)",
+              "type": "formula",
+              "expression": "round((coin_cp * 0.01 + coin_sp * 0.1 + coin_ep * 0.5 + coin_gp + coin_pp * 10) * 100) / 100",
+              "dependencies": [
+                "coin_cp",
+                "coin_sp",
+                "coin_ep",
+                "coin_gp",
+                "coin_pp"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "carga",
+          "title": "Capacidade de Carga",
+          "columns": 2,
+          "fields": [
+            {
+              "id": "carry_capacity_kg",
+              "label": "Carga Máxima (kg)",
+              "type": "formula",
+              "expression": "str * 7.5",
+              "dependencies": ["str"]
+            },
+            {
+              "id": "push_drag_lift_kg",
+              "label": "Empurrar / Arrastar / Erguer (kg)",
+              "type": "formula",
+              "expression": "str * 15",
+              "dependencies": ["str"]
+            }
+          ]
+        },
+        {
+          "id": "equipamentos",
+          "title": "Equipamentos e Itens",
+          "columns": 1,
+          "fields": [
+            {
+              "id": "inventory",
+              "label": "Itens",
+              "type": "repeater",
+              "itemSchema": [
+                {
+                  "id": "item_name",
+                  "label": "Nome do Item",
+                  "type": "text",
+                  "placeholder": "Ex.: Poção de Cura, Mochila",
+                  "maxLength": 120
+                },
+                {
+                  "id": "item_qty",
+                  "label": "Quantidade",
+                  "type": "number",
+                  "min": 0,
+                  "max": 9999,
+                  "step": 1,
+                  "defaultValue": 1
+                },
+                {
+                  "id": "item_weight",
+                  "label": "Peso Unitário (kg)",
+                  "type": "number",
+                  "min": 0,
+                  "max": 999,
+                  "step": 0.5,
+                  "defaultValue": 0
+                },
+                {
+                  "id": "item_total_weight",
+                  "label": "Peso Total (kg)",
+                  "type": "formula",
+                  "expression": "round(item_qty * item_weight * 100) / 100",
+                  "dependencies": ["item_qty", "item_weight"]
+                },
+                {
+                  "id": "item_equipped",
+                  "label": "Equipado",
+                  "type": "checkbox",
+                  "defaultValue": false
+                },
+                {
+                  "id": "item_notes",
+                  "label": "Observações",
+                  "type": "text",
+                  "placeholder": "Propriedades, sintonização ou cargas",
+                  "maxLength": 200
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "caracteristicas",
+      "label": "Características",
+      "icon": "scroll",
+      "sections": [
+        {
+          "id": "personalidade",
+          "title": "Personalidade",
+          "columns": 2,
+          "fields": [
+            {
+              "id": "personality_traits",
+              "label": "Traços de Personalidade",
+              "type": "textarea",
+              "placeholder": "Como o personagem age e se expressa...",
+              "maxLength": 2000
+            },
+            {
+              "id": "ideals",
+              "label": "Ideais",
+              "type": "textarea",
+              "placeholder": "Princípios que guiam suas escolhas...",
+              "maxLength": 2000
+            },
+            {
+              "id": "bonds",
+              "label": "Vínculos",
+              "type": "textarea",
+              "placeholder": "Pessoas, lugares ou juramentos importantes...",
+              "maxLength": 2000
+            },
+            {
+              "id": "flaws",
+              "label": "Defeitos",
+              "type": "textarea",
+              "placeholder": "Fraquezas, medos ou vícios...",
+              "maxLength": 2000
+            }
+          ]
+        },
+        {
+          "id": "talentos_habilidades",
+          "title": "Características e Talentos",
+          "columns": 1,
+          "fields": [
+            {
+              "id": "features",
+              "label": "Habilidades e Talentos",
+              "type": "repeater",
+              "itemSchema": [
+                {
+                  "id": "feat_name",
+                  "label": "Nome",
+                  "type": "text",
+                  "placeholder": "Ex.: Visão no Escuro, Ataque Furtivo",
+                  "maxLength": 120
+                },
+                {
+                  "id": "feat_source",
+                  "label": "Origem",
+                  "type": "select",
+                  "options": [
+                    { "label": "Classe", "value": "class" },
+                    { "label": "Raça / Espécie", "value": "race" },
+                    { "label": "Antecedente", "value": "background" },
+                    { "label": "Talento", "value": "feat" },
+                    { "label": "Outro", "value": "other" }
+                  ]
+                },
+                {
+                  "id": "feat_description",
+                  "label": "Descrição",
+                  "type": "textarea",
+                  "placeholder": "Regras, usos e efeitos...",
+                  "maxLength": 2000
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "proficiencias_idiomas",
+          "title": "Proficiências e Idiomas",
+          "columns": 2,
+          "fields": [
+            {
+              "id": "other_proficiencies",
+              "label": "Armaduras, Armas e Ferramentas",
+              "type": "textarea",
+              "placeholder": "Ex.: Armaduras leves e médias, escudos, ferramentas de ladrão...",
+              "maxLength": 2000
+            },
+            {
+              "id": "languages",
+              "label": "Idiomas",
+              "type": "textarea",
+              "placeholder": "Ex.: Comum, Élfico, Anão, Dracônico",
+              "maxLength": 1000
+            }
+          ]
+        },
+        {
+          "id": "biografia",
+          "title": "Aparência e História",
+          "columns": 2,
+          "fields": [
+            {
+              "id": "age",
+              "label": "Idade",
+              "type": "text",
+              "placeholder": "Ex.: 28 anos",
+              "maxLength": 60
+            },
+            {
+              "id": "height_weight",
+              "label": "Altura e Peso",
+              "type": "text",
+              "placeholder": "Ex.: 1,78m · 75kg",
+              "maxLength": 80
+            },
+            {
+              "id": "appearance",
+              "label": "Aparência",
+              "type": "textarea",
+              "placeholder": "Olhos, cabelos, cicatrizes, vestimentas...",
+              "maxLength": 2000
+            },
+            {
+              "id": "backstory",
+              "label": "História do Personagem",
+              "type": "textarea",
+              "placeholder": "Origem, motivações e eventos marcantes...",
+              "maxLength": 5000
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
