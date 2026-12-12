@@ -14,6 +14,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiClient } from '@/lib/apiClient';
+import { mobileOfflineQueue } from '@/lib/offlineQueue';
+import type { EnqueueSheetUpdateResult } from '@master-sheet/api-client';
 import {
   Dices,
   AlertTriangle,
@@ -36,6 +38,7 @@ import {
   type RollableAttribute,
 } from '@master-sheet/sheet-engine/formula';
 import { validateSheetData } from '@master-sheet/sheet-engine/validation';
+import { MobileSyncStatusBanner } from '@/components/MobileSyncStatusBanner';
 import { DynamicSheetRenderer } from '@/components/sheet/DynamicSheetRenderer';
 import { SheetTagsModal } from '@/components/sheet/SheetTagsModal';
 import { colors } from '@/lib/colors';
@@ -62,9 +65,9 @@ export default function SheetViewScreen() {
     sheetId: string;
     values: Record<string, unknown>;
   }>({ sheetId: '', values: {} });
-  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>(
-    'saved',
-  );
+  const [saveStatus, setSaveStatus] = useState<
+    'saved' | 'saving' | 'queued' | 'error'
+  >('saved');
   const [saveError, setSaveError] = useState<string | null>(null);
   const [rollOpen, setRollOpen] = useState(false);
   const [tagsModalOpen, setTagsModalOpen] = useState(false);
@@ -148,45 +151,27 @@ export default function SheetViewScreen() {
       if (pendingKeys.length > 0 && targetId && !isMock) {
         const patch = { ...pendingPatchRef.current };
         pendingPatchRef.current = {};
-        void apiClient.sheets
-          .update(targetId, { data: patch })
-          .then((updated) => {
-            queryClient.setQueryData(['sheet', targetId], updated);
-            queryClient.invalidateQueries({ queryKey: ['mobile-sheets'] });
+        void mobileOfflineQueue
+          .enqueueSheetUpdate(targetId, { data: patch })
+          .then((outcome) => {
+            if (outcome.status === 'synced') {
+              queryClient.setQueryData(['sheet', targetId], outcome.sheet);
+              void queryClient.invalidateQueries({
+                queryKey: ['mobile-sheets'],
+              });
+            }
           })
           .catch(() => undefined);
       }
     };
   }, [isMock, queryClient]);
 
-  // Mutação para Auto-save com Optimistic UI
-  const updateSheetMutation = useMutation({
-    mutationFn: async (partialData: SheetData) => {
-      if (isMock) return partialData;
-      return apiClient.sheets.update(String(id), { data: partialData });
-    },
-    onMutate: async (partialData) => {
-      setSaveStatus('saving');
-      setSaveError(null);
-      await queryClient.cancelQueries({ queryKey: ['sheet', id] });
-      const previousSheet = queryClient.getQueryData<MobileSheetRecord>([
-        'sheet',
-        id,
-      ]);
-
-      if (previousSheet) {
-        queryClient.setQueryData<MobileSheetRecord>(['sheet', id], {
-          ...previousSheet,
-          data: { ...previousSheet.data, ...partialData },
-        });
-      }
-      return { previousSheet };
-    },
-    onSuccess: (updated) => {
-      if (!isMock && updated && 'id' in updated) {
+  const applySyncedSheet = React.useCallback(
+    (updated?: MobileSheetRecord) => {
+      if (updated) {
         queryClient.setQueryData(['sheet', id], updated);
       }
-      queryClient.invalidateQueries({ queryKey: ['mobile-sheets'] });
+      void queryClient.invalidateQueries({ queryKey: ['mobile-sheets'] });
       const hasPending =
         pendingTimerRef.current !== null ||
         Object.keys(pendingPatchRef.current).length > 0;
@@ -197,6 +182,86 @@ export default function SheetViewScreen() {
         setSaveStatus('saved');
         setSaveError(null);
       }
+    },
+    [id, queryClient, sheetId],
+  );
+
+  const snapshotAndPatchCache = React.useCallback(
+    async (
+      patcher: (prev: MobileSheetRecord) => MobileSheetRecord,
+    ): Promise<{ previousSheet: MobileSheetRecord | undefined }> => {
+      await queryClient.cancelQueries({ queryKey: ['sheet', id] });
+      const previousSheet = queryClient.getQueryData<MobileSheetRecord>([
+        'sheet',
+        id,
+      ]);
+      if (previousSheet) {
+        queryClient.setQueryData<MobileSheetRecord>(
+          ['sheet', id],
+          patcher(previousSheet),
+        );
+      }
+      return { previousSheet };
+    },
+    [id, queryClient],
+  );
+
+  useEffect(() => {
+    if (!sheetId || isMock) return;
+    const offReconciled = mobileOfflineQueue.onReconciled(
+      ({ mutation, result }) => {
+        if (mutation.resourceId !== sheetId) return;
+        applySyncedSheet(result);
+      },
+    );
+    const offRejected = mobileOfflineQueue.onRejected(({ mutation, error }) => {
+      if (mutation.resourceId !== sheetId) return;
+      pendingPatchRef.current = {};
+      setEditedState({ sheetId: '', values: {} });
+      setSaveStatus('error');
+      setSaveError(
+        formatApiError(error, 'Não foi possível salvar as últimas alterações.'),
+      );
+      void queryClient.invalidateQueries({ queryKey: ['sheet', id] });
+    });
+    return () => {
+      offReconciled();
+      offRejected();
+    };
+  }, [applySyncedSheet, id, isMock, queryClient, sheetId]);
+
+  // Mutação para Auto-save com Optimistic UI e fila offline
+  const updateSheetMutation = useMutation({
+    mutationFn: async (
+      partialData: SheetData,
+    ): Promise<EnqueueSheetUpdateResult | null> => {
+      if (isMock) return null;
+      return mobileOfflineQueue.enqueueSheetUpdate(String(id), {
+        data: partialData,
+      });
+    },
+    onMutate: async (partialData) => {
+      setSaveStatus('saving');
+      setSaveError(null);
+      return snapshotAndPatchCache((previous) => ({
+        ...previous,
+        data: { ...previous.data, ...partialData },
+      }));
+    },
+    onSuccess: (outcome) => {
+      if (!isMock && outcome?.status === 'queued') {
+        const hasPending =
+          pendingTimerRef.current !== null ||
+          Object.keys(pendingPatchRef.current).length > 0;
+        if (!hasPending) {
+          setSaveStatus('queued');
+          setSaveError(null);
+        }
+        return;
+      }
+      applySyncedSheet(
+        outcome?.status === 'synced' ? outcome.sheet : undefined,
+      );
     },
     onError: (err, _partialData, context) => {
       setSaveStatus('error');
@@ -212,19 +277,37 @@ export default function SheetViewScreen() {
   });
 
   const updateTagsMutation = useMutation({
-    mutationFn: async (nextTags: string[]) => {
+    mutationFn: async (
+      nextTags: string[],
+    ): Promise<EnqueueSheetUpdateResult | null> => {
       if (isMock) return null;
-      return apiClient.sheets.update(String(id), { tags: nextTags });
+      return mobileOfflineQueue.enqueueSheetUpdate(String(id), {
+        tags: nextTags,
+      });
     },
-    onSuccess: (updated) => {
-      if (updated) {
-        queryClient.setQueryData(['sheet', id], updated);
+    onMutate: async (nextTags) => {
+      if (isMock) return { previousSheet: undefined };
+      return snapshotAndPatchCache((previous) => ({
+        ...previous,
+        tags: nextTags.map((name, idx) => ({
+          id: `pending-${idx}-${name}`,
+          name,
+        })),
+      }));
+    },
+    onSuccess: (outcome) => {
+      if (outcome?.status === 'synced') {
+        applySyncedSheet(outcome.sheet);
+        void queryClient.invalidateQueries({ queryKey: ['tags', 'sheet'] });
+      } else if (outcome?.status === 'queued') {
+        setSaveStatus('queued');
       }
-      queryClient.invalidateQueries({ queryKey: ['mobile-sheets'] });
-      queryClient.invalidateQueries({ queryKey: ['tags', 'sheet'] });
       setTagsModalOpen(false);
     },
-    onError: (err) => {
+    onError: (err, _nextTags, context) => {
+      if (context?.previousSheet) {
+        queryClient.setQueryData(['sheet', id], context.previousSheet);
+      }
       Alert.alert(
         'Erro ao salvar tags',
         formatApiError(err, 'Não foi possível atualizar as tags da ficha.'),
@@ -333,18 +416,26 @@ export default function SheetViewScreen() {
             </Text>
           </View>
 
-          <View className="w-12 items-end">
+          <View className="flex-row items-center justify-end min-w-[48px] gap-1.5">
             <View
+              testID="mobile-save-dot"
               className={`w-2 h-2 rounded-full ${
-                saveStatus === 'saving'
-                  ? 'bg-warning animate-pulse'
+                saveStatus === 'saving' || saveStatus === 'queued'
+                  ? 'bg-warning'
                   : saveStatus === 'error'
                     ? 'bg-danger'
                     : 'bg-success'
               }`}
             />
+            {saveStatus === 'queued' ? (
+              <Text className="text-[10px] font-bold uppercase tracking-wider text-warning">
+                Na fila
+              </Text>
+            ) : null}
           </View>
         </View>
+
+        <MobileSyncStatusBanner />
 
         {saveError ? (
           <View className="mx-4 mt-3 px-3 py-2 rounded-card border border-danger/50 bg-danger/5">

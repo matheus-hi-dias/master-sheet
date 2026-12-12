@@ -34,6 +34,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 import { apiClient } from '@/lib/apiClient';
+import { mobileOfflineQueue } from '@/lib/offlineQueue';
 import SheetViewScreen from '@/app/sheets/[id]';
 import { FieldInput } from '@/components/sheet/FieldInput';
 import { NumberStepper } from '@/components/sheet/NumberStepper';
@@ -94,14 +95,16 @@ function renderSheetScreen() {
 }
 
 describe('Mobile sheet editor components & autosave', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await mobileOfflineQueue.clear();
     (apiClient.sheets.detail as jest.Mock).mockResolvedValue(sheetFixture);
     (apiClient.sheets.update as jest.Mock).mockResolvedValue(sheetFixture);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     cleanup();
+    await mobileOfflineQueue.clear();
     activeQueryClient?.clear();
     activeQueryClient = null;
     jest.clearAllTimers();

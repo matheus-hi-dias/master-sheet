@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 
 jest.mock('sonner', () => ({
@@ -19,6 +25,7 @@ jest.mock('../../../../lib/apiClient', () => ({
 
 import { toast } from 'sonner';
 import { apiClient } from '../../../../lib/apiClient';
+import { webOfflineQueue } from '../../../../lib/offlineQueue';
 import { SheetEditorPage } from '../SheetEditorPage';
 
 const detailFixture = {
@@ -85,9 +92,15 @@ function renderEditor() {
 }
 
 describe('SheetEditorPage', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await webOfflineQueue.clear();
     (apiClient.sheets.detail as jest.Mock).mockResolvedValue(detailFixture);
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await webOfflineQueue.clear();
   });
 
   it('loads the sheet, debounces autosave edits, and opens Quick Roll overlay', async () => {

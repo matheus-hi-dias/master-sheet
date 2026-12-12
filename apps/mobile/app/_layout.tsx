@@ -7,6 +7,7 @@ import { useColorScheme } from 'nativewind'; // Use o hook do nativewind para o 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { shouldRetryApiRequest } from '@master-sheet/api-client';
 import { AuthProvider } from '../context/AuthContext';
+import { MobileOfflineSyncBridge } from '../components/MobileSyncStatusBanner';
 import '../global.css';
 
 SplashScreen.preventAutoHideAsync();
@@ -44,6 +45,7 @@ function RootLayoutNav() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
+        <MobileOfflineSyncBridge />
         {/* O ThemeProvider ajuda a manter as cores nativas do sistema em sincronia */}
         <ThemeProvider
           value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}
