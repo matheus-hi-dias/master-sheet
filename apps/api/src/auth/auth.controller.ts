@@ -43,33 +43,42 @@ export class AuthController {
     return platform === 'mobile' ? 'mobile' : 'web';
   }
 
-  private sanitizeRedirectUrl(redirectUrl?: string): string {
-    const configuredBase =
-      this.config.get<string>('EMAIL_VERIFY_REDIRECT_BASE') ||
-      this.config.get<string>('FRONTEND_URL') ||
-      this.config.get<string>('APP_URL') ||
-      'http://localhost:3000';
+  private encodePathSegments(pathname: string): string[] {
+    return pathname
+      .split('/')
+      .filter(
+        (segment) => segment.length > 0 && segment !== '.' && segment !== '..',
+      )
+      .map((segment) => encodeURIComponent(segment));
+  }
 
-    if (!redirectUrl) {
-      return configuredBase;
-    }
+  private sanitizeRedirectPath(
+    allowedUrl: URL,
+    redirectUrl?: string,
+  ): string[] {
+    const defaultSegments = this.encodePathSegments(allowedUrl.pathname);
 
-    if (redirectUrl.startsWith('/') && !redirectUrl.startsWith('//')) {
-      return `${configuredBase.replace(/\/$/, '')}${redirectUrl}`;
+    if (
+      !redirectUrl ||
+      redirectUrl.includes('\\') ||
+      redirectUrl.startsWith('//')
+    ) {
+      return defaultSegments;
     }
 
     try {
-      const targetUrl = new URL(redirectUrl);
-      const allowedUrl = new URL(configuredBase);
-
-      if (targetUrl.origin === allowedUrl.origin) {
-        return redirectUrl;
+      const candidate = new URL(redirectUrl, allowedUrl.origin);
+      if (
+        candidate.origin !== allowedUrl.origin ||
+        (candidate.protocol !== 'http:' && candidate.protocol !== 'https:')
+      ) {
+        return defaultSegments;
       }
-    } catch {
-      // Invalid URL format
-    }
 
-    return configuredBase;
+      return this.encodePathSegments(candidate.pathname);
+    } catch {
+      return defaultSegments;
+    }
   }
 
   private buildRequestMeta(request: Request) {
@@ -213,17 +222,24 @@ export class AuthController {
     @Query('redirect') redirect?: string,
   ) {
     const wantsJson = request.accepts(['json', 'html']) === 'json';
-    const redirectBase = this.sanitizeRedirectUrl(redirect);
-    const target = redirectBase.endsWith('/email-verified')
-      ? redirectBase
-      : `${redirectBase.replace(/\/$/, '')}/email-verified`;
+    const configuredBase =
+      this.config.get<string>('EMAIL_VERIFY_REDIRECT_BASE') ||
+      this.config.get<string>('FRONTEND_URL') ||
+      this.config.get<string>('APP_URL') ||
+      'http://localhost:3000';
+    const allowedUrl = new URL(configuredBase);
+    const segments = this.sanitizeRedirectPath(allowedUrl, redirect);
+    if (segments[segments.length - 1] !== 'email-verified') {
+      segments.push('email-verified');
+    }
+    const safePath = segments.join('/');
 
     const respond = (status: 'success' | 'expired' | 'invalid') => {
       if (wantsJson) {
         return res.status(200).json({ status });
       }
 
-      return res.redirect(`${target}?status=${status}`);
+      return res.redirect(`${allowedUrl.origin}/${safePath}?status=${status}`);
     };
 
     if (!token) {

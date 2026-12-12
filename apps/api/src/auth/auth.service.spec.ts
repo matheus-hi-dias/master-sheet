@@ -9,17 +9,13 @@ jest.mock('bcrypt', () => ({
 }));
 
 import { Test, TestingModule } from '@nestjs/testing';
-import { AuthService } from './auth.service';
+import { AuthService, hashOpaqueToken } from './auth.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { MailService } from '../mail/mail.service';
 import * as bcrypt from 'bcrypt';
-import { createHash } from 'crypto';
 import { UnauthorizedException } from '@nestjs/common';
-
-const sha256 = (value: string) =>
-  createHash('sha256').update(value).digest('hex');
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -186,7 +182,7 @@ describe('AuthService', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           userId: baseUser.id,
-          tokenHash: sha256(
+          tokenHash: hashOpaqueToken(
             registerResult.payload.verification_token as string,
           ),
         }),
@@ -203,7 +199,9 @@ describe('AuthService', () => {
     });
     expect(prismaMock.emailVerificationToken.delete).toHaveBeenCalledWith({
       where: {
-        tokenHash: sha256(registerResult.payload.verification_token as string),
+        tokenHash: hashOpaqueToken(
+          registerResult.payload.verification_token as string,
+        ),
       },
     });
   });
@@ -285,7 +283,7 @@ describe('AuthService', () => {
     await service.logout({ refreshToken: 'refresh-token-2' }, 'web');
 
     expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
-      where: { tokenHash: sha256('refresh-token-2') },
+      where: { tokenHash: hashOpaqueToken('refresh-token-2') },
       data: expect.objectContaining({ revoked: true }),
     });
   });
@@ -354,7 +352,7 @@ describe('AuthService', () => {
     });
     expect(prismaMock.passwordResetToken.updateMany).toHaveBeenCalledWith({
       where: {
-        tokenHash: sha256(requestResult.reset_token as string),
+        tokenHash: hashOpaqueToken(requestResult.reset_token as string),
         used: false,
       },
       data: { used: true },

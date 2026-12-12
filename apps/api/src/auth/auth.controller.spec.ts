@@ -137,6 +137,41 @@ describe('AuthController', () => {
         'http://localhost:3000/welcome/email-verified?status=success',
       );
     });
+
+    it('falls back to base URL on protocol-relative or backslash redirects', async () => {
+      authServiceMock.verifyEmail.mockResolvedValue({});
+      const req = { accepts: jest.fn().mockReturnValue('html') } as any;
+      const res = { redirect: jest.fn() } as any;
+
+      await controller.verifyEmailGet(req, 'valid-token', res, '//evil.com');
+      await controller.verifyEmailGet(req, 'valid-token', res, '/\\evil.com');
+
+      expect(res.redirect).toHaveBeenNthCalledWith(
+        1,
+        'http://localhost:3000/email-verified?status=success',
+      );
+      expect(res.redirect).toHaveBeenNthCalledWith(
+        2,
+        'http://localhost:3000/email-verified?status=success',
+      );
+    });
+
+    it('avoids duplicating trailing email-verified path segment', async () => {
+      authServiceMock.verifyEmail.mockResolvedValue({});
+      const req = { accepts: jest.fn().mockReturnValue('html') } as any;
+      const res = { redirect: jest.fn() } as any;
+
+      await controller.verifyEmailGet(
+        req,
+        'valid-token',
+        res,
+        '/auth/email-verified',
+      );
+
+      expect(res.redirect).toHaveBeenCalledWith(
+        'http://localhost:3000/auth/email-verified?status=success',
+      );
+    });
   });
 
   describe('logout', () => {

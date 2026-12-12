@@ -235,6 +235,12 @@ test('slugify falls back to "field" for unusable labels', () => {
   assert.equal(slugify('@#$'), 'field');
 });
 
+test('slugify handles repeated underscores without backtracking and trims after truncation', () => {
+  assert.equal(slugify(`${'_'.repeat(10000)}a`), 'a');
+  assert.equal(slugify('___foo___bar___'), 'foo_bar');
+  assert.equal(slugify(`${'a'.repeat(39)}_tail`), 'a'.repeat(39));
+});
+
 // ---------------------------------------------------------------------------
 // uniqueId
 // ---------------------------------------------------------------------------

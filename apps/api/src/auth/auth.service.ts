@@ -11,7 +11,7 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { createHash, randomBytes, randomUUID } from 'crypto';
+import { randomBytes, randomUUID, scryptSync } from 'crypto';
 import type {
   AuthSession,
   AuthUserSummary,
@@ -69,6 +69,12 @@ type ServiceResult = {
 
 type PrismaRefreshDb = Pick<PrismaService, 'refreshToken'>;
 
+const OPAQUE_TOKEN_HASH_SALT = 'master-sheet:opaque-token:v1';
+
+export function hashOpaqueToken(token: string): string {
+  return scryptSync(token, OPAQUE_TOKEN_HASH_SALT, 32).toString('hex');
+}
+
 @Injectable()
 export class AuthService {
   private readonly refreshCookieName = 'master-sheet-refresh-token';
@@ -101,7 +107,7 @@ export class AuthService {
   }
 
   private hashToken(token: string) {
-    return createHash('sha256').update(token).digest('hex');
+    return hashOpaqueToken(token);
   }
 
   private parseCookie(header: string | undefined, cookieName: string) {
