@@ -10,8 +10,8 @@ Execute the queue sequentially using [`.agent/workflows/opsx-roadmap-runner.md`]
 
 - **Branching, PR & Release Flow:**
   - Never commit or push directly to `develop` or `main`. Every item runs on a dedicated `<type>/<kebab-case-slug>` branch (`fix/`, `feat/`, `ref/`, `chore/`, `docs/`) created from the latest `develop`.
-  - Each finished item opens a Pull Request to `develop`. Merging into `develop` is authorized **only** after both local agent checks and all GitHub Actions CI checks (`.github/workflows/ci.yml`) pass.
-  - Production releases from `develop` to `main` happen via a dedicated release Pull Request (`develop` -> `main`) — either **per module** (when a single module such as Model Builder accumulates enough cohesive new code/value) or as a **multi-module batch** (grouping smaller changes across modules) — and must pass all GitHub CI checks before merging.
+  - Each finished item opens a Pull Request explicitly targeting `develop` (`--base develop` / `base: "develop"`, since `main` is the repository default branch). Merging into `develop` is authorized **only** after both local agent checks and all GitHub Actions CI checks (`.github/workflows/ci.yml`) pass.
+  - Production releases from `develop` to `main` happen via a dedicated release Pull Request (`develop` -> `main`) — either **per module** (when a single module such as Model Builder accumulates enough cohesive new code/value) or as a **multi-module batch** (grouping smaller changes across modules) — and must pass all GitHub CI checks before merging with a **merge commit** (preserving shared history and keeping `develop`).
 - **Status Legend:**
   - `done` — Implemented, verified against `pnpm verify:invariants` + tests + `openspec validate --strict`, synced into `openspec/specs/`, and archived under `openspec/changes/archive/`.
   - `in-progress` — Active OpenSpec change currently being applied.

@@ -78,6 +78,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Enforce develop base for non-release PRs
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [[ "$HEAD_REF" != "develop" && "$HEAD_REF" != release-please--* ]]; then
+            echo "::error::Non-release PRs must explicitly target 'develop' (--base develop). Branch '$HEAD_REF' cannot target 'main' directly."
+            exit 1
+          fi
+
       - name: Checkout code
         uses: actions/checkout@v4
 
