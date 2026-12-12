@@ -3,10 +3,9 @@ import { Check, Copy, Download, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@master-sheet/ui/button';
 import { useEscapeKey } from '../../../hooks/useEscapeKey';
 import { cn } from '../../../lib/utils';
-import { parseTemplateStructure } from '../lib/structureImport';
+import { parseTemplateStructure } from '@master-sheet/sheet-engine/structure-editor';
 import {
-  formatIssuePath,
-  issueMessageKey,
+  formatValidationIssues,
   type TemplateStructure,
 } from '@master-sheet/contracts';
 import { translate } from '../../../lib/i18n/pt-BR';
@@ -37,13 +36,7 @@ export function JsonModal({
   const handleImport = () => {
     const result = parseTemplateStructure(text);
     if (!result.ok) {
-      setErrors(
-        result.issues.map((issue) => {
-          const path = formatIssuePath(issue.path);
-          const message = translate(issueMessageKey(issue.code));
-          return path ? `${path}: ${message}` : message;
-        }),
-      );
+      setErrors(formatValidationIssues(result.issues, translate));
       return;
     }
     onImport(result.value);

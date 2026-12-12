@@ -1,4 +1,8 @@
-import type { IssueCode } from './issues';
+import {
+  formatIssuePath,
+  type IssueCode,
+  type ValidationIssue,
+} from './issues';
 import type { PasswordRuleCode } from './password';
 import type { FieldType } from './template';
 
@@ -20,4 +24,15 @@ export function passwordMessageKey(code: PasswordRuleCode): PasswordMessageKey {
 
 export function issueMessageKey(code: IssueCode): IssueMessageKey {
   return `issue.${code}`;
+}
+
+export function formatValidationIssues(
+  issues: ReadonlyArray<ValidationIssue>,
+  translate: (key: string) => string,
+): string[] {
+  return issues.map((item) => {
+    const path = formatIssuePath(item.path);
+    const message = translate(issueMessageKey(item.code));
+    return path ? `${path}: ${message}` : message;
+  });
 }

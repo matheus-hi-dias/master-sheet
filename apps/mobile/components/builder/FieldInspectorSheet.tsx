@@ -222,6 +222,7 @@ export function FieldInspectorSheet({
       animationType="slide"
       onClose={handleClose}
       onCloseButtonPress={handleClose}
+      closeAccessibilityLabel="Fechar inspetor"
       headerLeft={
         <View className="flex-row items-center gap-2">
           {activeChild ? (

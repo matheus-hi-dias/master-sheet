@@ -5,6 +5,7 @@ import {
   collectFields,
   collectFieldsFromList,
   collectTopLevelFields,
+  issue,
   type FieldDefinition,
   type FieldType,
   type SectionDefinition,
@@ -138,6 +139,26 @@ function moveItemById<T extends { id: string }>(
   return clone;
 }
 
+export function reorderArray<T>(
+  items: T[],
+  fromIndex: number,
+  toIndex: number,
+): T[] {
+  if (
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= items.length ||
+    toIndex >= items.length ||
+    fromIndex === toIndex
+  ) {
+    return items;
+  }
+  const clone = [...items];
+  const [moved] = clone.splice(fromIndex, 1);
+  clone.splice(toIndex, 0, moved);
+  return clone;
+}
+
 function updateTab(
   structure: TemplateStructure,
   tabId: string,
@@ -194,6 +215,16 @@ export function moveTab(
   return updateTabs(structure, (tabs) => moveItemById(tabs, tabId, direction));
 }
 
+export function reorderTabs(
+  structure: TemplateStructure,
+  fromIndex: number,
+  toIndex: number,
+): TemplateStructure {
+  return updateTabs(structure, (tabs) =>
+    reorderArray(tabs, fromIndex, toIndex),
+  );
+}
+
 export function addSection(
   structure: TemplateStructure,
   tabId: string,
@@ -237,6 +268,18 @@ export function moveSection(
   return updateTab(structure, tabId, (tab) => ({
     ...tab,
     sections: moveItemById(tab.sections, sectionId, direction),
+  }));
+}
+
+export function reorderSections(
+  structure: TemplateStructure,
+  tabId: string,
+  fromIndex: number,
+  toIndex: number,
+): TemplateStructure {
+  return updateTab(structure, tabId, (tab) => ({
+    ...tab,
+    sections: reorderArray(tab.sections, fromIndex, toIndex),
   }));
 }
 
@@ -289,6 +332,19 @@ export function moveField(
   return updateSection(structure, tabId, sectionId, (section) => ({
     ...section,
     fields: moveItemById(section.fields, fieldId, direction),
+  }));
+}
+
+export function reorderFields(
+  structure: TemplateStructure,
+  tabId: string,
+  sectionId: string,
+  fromIndex: number,
+  toIndex: number,
+): TemplateStructure {
+  return updateSection(structure, tabId, sectionId, (section) => ({
+    ...section,
+    fields: reorderArray(section.fields, fromIndex, toIndex),
   }));
 }
 
@@ -411,4 +467,32 @@ export function buildFieldIndex(
     }
   }
   return index;
+}
+
+export type TemplateStructureParseResult =
+  | { ok: true; value: TemplateStructure }
+  | { ok: false; issues: ValidationIssue[] };
+
+/**
+ * Parses a raw JSON string into a `TemplateStructure`, delegating all
+ * structural validation to the shared engine so Web and Mobile accept
+ * exactly what the API accepts.
+ */
+export function parseTemplateStructure(
+  raw: string,
+): TemplateStructureParseResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return {
+      ok: false,
+      issues: [issue('INVALID_VALUE', [], 'Invalid JSON payload')],
+    };
+  }
+
+  const result = validateTemplateStructure(parsed);
+  return result.ok
+    ? { ok: true, value: result.data }
+    : { ok: false, issues: result.issues };
 }

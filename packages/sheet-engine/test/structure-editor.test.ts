@@ -16,11 +16,15 @@ import {
   moveField,
   moveSection,
   moveTab,
+  parseTemplateStructure,
   patchSection,
   removeField,
   removeSection,
   removeTab,
   renameTab,
+  reorderFields,
+  reorderSections,
+  reorderTabs,
   replaceField,
   rewireFieldId,
   slugify,
@@ -573,4 +577,94 @@ test('buildFieldIndex does not index repeater item schema fields', () => {
   assert.ok(index.has('attacks'));
   assert.ok(!index.has('bonus'));
   assert.ok(!index.has('total'));
+});
+
+// ---------------------------------------------------------------------------
+// Index-based reorder (reorderTabs / reorderSections / reorderFields)
+// ---------------------------------------------------------------------------
+
+test('reorderTabs moves tabs between indices and ignores invalid/no-op indices', () => {
+  const base = singleTabStructure();
+  const multi: TemplateStructure = {
+    ...base,
+    tabs: [
+      base.tabs[0],
+      { id: 't_2', label: 'Second', sections: [] },
+      { id: 't_3', label: 'Third', sections: [] },
+    ],
+  };
+
+  const forward = reorderTabs(multi, 0, 2);
+  assert.deepEqual(
+    forward.tabs.map((t) => t.id),
+    ['t_2', 't_3', 't_1'],
+  );
+
+  const backward = reorderTabs(forward, 2, 0);
+  assert.deepEqual(
+    backward.tabs.map((t) => t.id),
+    ['t_1', 't_2', 't_3'],
+  );
+
+  assert.deepEqual(
+    reorderTabs(multi, 1, 1).tabs.map((t) => t.id),
+    ['t_1', 't_2', 't_3'],
+  );
+  assert.deepEqual(
+    reorderTabs(multi, -1, 2).tabs.map((t) => t.id),
+    ['t_1', 't_2', 't_3'],
+  );
+});
+
+test('reorderSections and reorderFields reorder within their container immutably', () => {
+  const s1 = singleTabStructure();
+  const withSections = addSection(
+    addSection(s1, 't_1', {
+      id: 's_2',
+      title: 'Two',
+      columns: 1,
+      fields: [],
+    }),
+    't_1',
+    { id: 's_3', title: 'Three', columns: 1, fields: [] },
+  );
+
+  const reorderedSections = reorderSections(withSections, 't_1', 2, 0);
+  assert.deepEqual(
+    reorderedSections.tabs[0].sections.map((s) => s.id),
+    ['s_3', 's_1', 's_2'],
+  );
+
+  const reorderedFields = reorderFields(s1, 't_1', 's_1', 0, 2);
+  assert.deepEqual(
+    reorderedFields.tabs[0].sections[0].fields.map((f) => f.id),
+    ['dex', 'initiative', 'str'],
+  );
+});
+
+// ---------------------------------------------------------------------------
+// parseTemplateStructure
+// ---------------------------------------------------------------------------
+
+test('parseTemplateStructure validates JSON syntax, schema, and duplicate field ids', () => {
+  const validRaw = JSON.stringify(singleTabStructure());
+  const ok = parseTemplateStructure(validRaw);
+  assert.equal(ok.ok, true);
+
+  const badJson = parseTemplateStructure('{bad json');
+  assert.equal(badJson.ok, false);
+  if (!badJson.ok) {
+    assert.equal(badJson.issues[0].code, 'INVALID_VALUE');
+  }
+
+  const dup = parseTemplateStructure(JSON.stringify(duplicateIdsStructure()));
+  assert.equal(dup.ok, false);
+  if (!dup.ok) {
+    assert.ok(dup.issues.some((i) => i.code === 'DUPLICATE_FIELD_ID'));
+  }
+
+  const unknownProp = parseTemplateStructure(
+    JSON.stringify({ ...singleTabStructure(), extra: true }),
+  );
+  assert.equal(unknownProp.ok, false);
 });

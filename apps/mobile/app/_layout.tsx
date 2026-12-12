@@ -5,6 +5,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { useColorScheme } from 'nativewind'; // Use o hook do nativewind para o tema
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { shouldRetryApiRequest } from '@master-sheet/api-client';
 import { AuthProvider } from '../context/AuthContext';
 import { MobileOfflineSyncBridge } from '../components/MobileSyncStatusBanner';
@@ -43,29 +44,31 @@ function RootLayoutNav() {
   const { colorScheme } = useColorScheme();
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <MobileOfflineSyncBridge />
-        {/* O ThemeProvider ajuda a manter as cores nativas do sistema em sincronia */}
-        <ThemeProvider
-          value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}
-        >
-          <Stack screenOptions={{ headerShown: false }}>
-            {/* Tela de Login definida como inicial ou independente */}
-            <Stack.Screen name="login" options={{ animation: 'fade' }} />
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <MobileOfflineSyncBridge />
+          {/* O ThemeProvider ajuda a manter as cores nativas do sistema em sincronia */}
+          <ThemeProvider
+            value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}
+          >
+            <Stack screenOptions={{ headerShown: false }}>
+              {/* Tela de Login definida como inicial ou independente */}
+              <Stack.Screen name="login" options={{ animation: 'fade' }} />
 
-            {/* O grupo de abas principal do app */}
-            <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
+              {/* O grupo de abas principal do app */}
+              <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
 
-            <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
 
-            <Stack.Screen
-              name="builder"
-              options={{ animation: 'slide_from_right' }}
-            />
-          </Stack>
-        </ThemeProvider>
-      </AuthProvider>
-    </QueryClientProvider>
+              <Stack.Screen
+                name="builder"
+                options={{ animation: 'slide_from_right' }}
+              />
+            </Stack>
+          </ThemeProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }
