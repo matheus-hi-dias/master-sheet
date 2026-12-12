@@ -65,7 +65,7 @@ Execute the Master-Sheet roadmap queue (`docs/roadmap.md`) sequentially through 
    - Archive the change by moving `openspec/changes/<slug>` to `openspec/changes/archive/YYYY-MM-DD-<slug>`.
    - Update `docs/roadmap.md`: mark the item `done` in the Execution Queue and add a concise bullet under **Current Baseline (Delivered)**.
    - Commit on the `<type>/<slug>` branch using Conventional Commits (e.g., `fix(web): ...`, `feat(api): ...`).
-   - Push the branch (`git push -u origin <branch>`) and open a Pull Request targeting `develop` using GitHub MCP `create_pull_request`.
+   - Push the branch (`git push -u origin <branch>`) and open a Pull Request explicitly targeting `develop` using GitHub MCP `create_pull_request` with `base: "develop"` (or `gh pr create --base develop`). Because `main` is the repository's default branch, omitting the base branch would wrongly target `main`.
 
 8. **GitHub CI/CD Gate & Merge to `develop`**
    - Wait for GitHub Actions (`.github/workflows/ci.yml`) to complete using a timer (`schedule`, e.g., 120–180s; never tight-loop poll) and inspect all check runs via GitHub MCP `pull_request_read` with `method: "get_check_runs"`.
@@ -81,9 +81,9 @@ Execute the Master-Sheet roadmap queue (`docs/roadmap.md`) sequentially through 
 
 **Release to `main` Policy**
 
-- Individual roadmap changes always merge into `develop` first — never open individual feature/fix PRs directly against `main`.
+- Individual roadmap changes always merge into `develop` first — never open individual feature/fix PRs directly against `main` (always pass `--base develop` / `base: "develop"`).
 - Promote `develop` -> `main` via a dedicated release Pull Request when either:
   1. **Module-scoped release:** a single module (e.g., Model Builder, Sheets, Auth, Campaigns) has accumulated enough cohesive new code/value on `develop` to justify releasing on its own; or
   2. **Multi-module batched release:** smaller changes across multiple modules are grouped together into a single release PR to `main`.
-- Every release PR (`develop` -> `main`) must pass all GitHub CI checks before merging.
+- Every release PR (`develop` -> `main`) must pass all GitHub CI checks before merging and MUST be merged using a **merge commit** (never squash/rebase, and never delete `develop`).
 - Merging a release PR into `main` triggers `.github/workflows/release-please.yml`, which opens or updates the automated Release PR (updating `CHANGELOG.md`, `.release-please-manifest.json`, all `package.json` files, and `apps/mobile/app.json`) and publishes the `vX.Y.Z` Git tag and GitHub Release once merged.
