@@ -59,6 +59,7 @@ export class AuthController {
     const defaultSegments = this.encodePathSegments(allowedUrl.pathname);
 
     if (
+      typeof redirectUrl !== 'string' ||
       !redirectUrl ||
       redirectUrl.includes('\\') ||
       redirectUrl.startsWith('//')
