@@ -86,4 +86,5 @@ Execute the Master-Sheet roadmap queue (`docs/roadmap.md`) sequentially through 
   1. **Module-scoped release:** a single module (e.g., Model Builder, Sheets, Auth, Campaigns) has accumulated enough cohesive new code/value on `develop` to justify releasing on its own; or
   2. **Multi-module batched release:** smaller changes across multiple modules are grouped together into a single release PR to `main`.
 - Every release PR (`develop` -> `main`) must pass all GitHub CI checks before merging and MUST be merged using a **merge commit** (never squash/rebase, and never delete `develop`).
+- **Human authorization required for `main`:** Agents MUST NOT merge PRs targeting `main` (`develop` -> `main` or `release-please` PRs) autonomously — only open/verify them and wait for explicit user authorization or manual merge.
 - Merging a release PR into `main` triggers `.github/workflows/release-please.yml`, which opens or updates the automated Release PR (updating `CHANGELOG.md`, `.release-please-manifest.json`, all `package.json` files, and `apps/mobile/app.json`) and publishes the `vX.Y.Z` Git tag and GitHub Release once merged.

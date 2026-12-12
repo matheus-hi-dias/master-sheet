@@ -3,6 +3,7 @@ updates:
   # Dependências globais do monorepo
   - package-ecosystem: 'npm'
     directory: '/'
+    target-branch: 'develop'
     schedule:
       interval: 'weekly'
       day: 'monday'
@@ -22,6 +23,7 @@ updates:
   # API (NestJS)
   - package-ecosystem: 'npm'
     directory: '/apps/api'
+    target-branch: 'develop'
     schedule:
       interval: 'weekly'
       day: 'monday'
@@ -41,6 +43,7 @@ updates:
   # Web (React)
   - package-ecosystem: 'npm'
     directory: '/apps/web'
+    target-branch: 'develop'
     schedule:
       interval: 'weekly'
       day: 'monday'
@@ -60,6 +63,7 @@ updates:
   # Mobile (Expo)
   - package-ecosystem: 'npm'
     directory: '/apps/mobile'
+    target-branch: 'develop'
     schedule:
       interval: 'weekly'
       day: 'monday'
@@ -79,6 +83,7 @@ updates:
   # Pacotes compartilhados
   - package-ecosystem: 'npm'
     directory: '/packages/eslint-config'
+    target-branch: 'develop'
     schedule:
       interval: 'weekly'
       day: 'monday'
@@ -97,6 +102,7 @@ updates:
 
   - package-ecosystem: 'npm'
     directory: '/packages/typescript-config'
+    target-branch: 'develop'
     schedule:
       interval: 'weekly'
       day: 'monday'
@@ -115,6 +121,7 @@ updates:
 
   - package-ecosystem: 'npm'
     directory: '/packages/design-tokens'
+    target-branch: 'develop'
     schedule:
       interval: 'weekly'
       day: 'monday'
@@ -133,6 +140,7 @@ updates:
 
   - package-ecosystem: 'npm'
     directory: '/packages/ui'
+    target-branch: 'develop'
     schedule:
       interval: 'weekly'
       day: 'monday'
@@ -151,6 +159,7 @@ updates:
 
   - package-ecosystem: 'npm'
     directory: '/packages/api-client'
+    target-branch: 'develop'
     schedule:
       interval: 'weekly'
       day: 'monday'
@@ -170,6 +179,7 @@ updates:
   # Github Actions
   - package-ecosystem: 'github-actions'
     directory: '/'
+    target-branch: 'develop'
     schedule:
       interval: 'weekly'
       day: 'monday'
