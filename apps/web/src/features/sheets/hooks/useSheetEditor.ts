@@ -17,6 +17,7 @@ import {
 import { validateSheetData } from '@master-sheet/sheet-engine/validation';
 import { apiClient } from '../../../lib/apiClient';
 import { translate } from '../../../lib/i18n/pt-BR';
+import { webOfflineQueue } from '../../../lib/offlineQueue';
 import type { SheetFormValues } from '../types/sheet.types';
 import {
   type SaveStatus,
@@ -201,11 +202,13 @@ export function useSheetEditor(id: string | undefined) {
     const pending = pendingPayloadRef.current;
     if (!pending) return;
     pendingPayloadRef.current = null;
-    void apiClient.sheets
-      .update(pending.sheetId, { data: pending.data })
-      .then((updated) => {
-        queryClient.setQueryData(['sheet', pending.sheetId], updated);
-        queryClient.invalidateQueries({ queryKey: ['sheets'] });
+    void webOfflineQueue
+      .enqueueSheetUpdate(pending.sheetId, { data: pending.data })
+      .then((outcome) => {
+        if (outcome.status === 'synced') {
+          queryClient.setQueryData(['sheet', pending.sheetId], outcome.sheet);
+          void queryClient.invalidateQueries({ queryKey: ['sheets'] });
+        }
       })
       .catch(() => {
         // Best-effort flush on navigation/unmount.
@@ -220,6 +223,48 @@ export function useSheetEditor(id: string | undefined) {
       flushPendingSave();
     };
   }, [id, flushPendingSave]);
+
+  useEffect(() => {
+    if (!id) return;
+    const unsubReconciled = webOfflineQueue.onReconciled(
+      ({ mutation, result }) => {
+        if (mutation.resourceId !== id) return;
+        queryClient.setQueryData(['sheet', id], result);
+        void queryClient.invalidateQueries({ queryKey: ['sheets'] });
+        if (
+          pendingTimerRef.current === null &&
+          inFlightDataJsonRef.current === null
+        ) {
+          lastValuesJsonRef.current = '';
+          setEditedValues(null);
+          setCharacterOverride(null);
+          clearValidation();
+          setSaveStatus('saved');
+        }
+      },
+    );
+    const unsubRejected = webOfflineQueue.onRejected(({ mutation }) => {
+      if (mutation.resourceId !== id) return;
+      lastValuesJsonRef.current = '';
+      inFlightDataJsonRef.current = null;
+      setCharacterOverride(null);
+      setEditedValues(null);
+      clearValidation();
+      setSaveStatus('error');
+      setFormRevision((rev) => rev + 1);
+    });
+    return () => {
+      unsubReconciled();
+      unsubRejected();
+    };
+  }, [
+    id,
+    queryClient,
+    setEditedValues,
+    setCharacterOverride,
+    clearValidation,
+    setSaveStatus,
+  ]);
 
   const updateMutation = useSheetUpdateMutation({
     id,
@@ -322,6 +367,10 @@ export function useSheetEditor(id: string | undefined) {
     [sheet?.template.structure, sheet?.computed, liveValues, editedValues],
   );
 
+  const retrySync = useCallback(() => {
+    void webOfflineQueue.retryNow();
+  }, []);
+
   return {
     sheet,
     isLoading,
@@ -335,5 +384,6 @@ export function useSheetEditor(id: string | undefined) {
     commitCharacterName,
     handleFormChange,
     rollableAttributes,
+    retrySync,
   };
 }

@@ -1,11 +1,12 @@
 import { useEffect, useRef, type MutableRefObject } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import type { EnqueueSheetUpdateResult } from '@master-sheet/api-client';
 import type { SheetDetail, UpdateSheetPayload } from '@master-sheet/contracts';
-import { apiClient } from '../../../lib/apiClient';
 import { formatApiError } from '../../../lib/i18n/pt-BR';
+import { webOfflineQueue } from '../../../lib/offlineQueue';
 
-export type SaveStatus = 'saved' | 'saving' | 'error';
+export type SaveStatus = 'saved' | 'saving' | 'queued' | 'error';
 
 interface UseSheetUpdateMutationOptions {
   id: string | undefined;
@@ -40,11 +41,13 @@ export function useSheetUpdateMutation({
   }, [id]);
 
   return useMutation({
-    mutationFn: (payload: UpdateSheetPayload) => {
+    mutationFn: (
+      payload: UpdateSheetPayload,
+    ): Promise<EnqueueSheetUpdateResult> => {
       if (!id) {
         return Promise.reject(new Error('ID da ficha ausente'));
       }
-      return apiClient.sheets.update(id, payload);
+      return webOfflineQueue.enqueueSheetUpdate(id, payload);
     },
     onMutate: async (payload) => {
       const targetId = id;
@@ -70,11 +73,22 @@ export function useSheetUpdateMutation({
 
       return { previous, targetId };
     },
-    onSuccess: (updated, payload, context) => {
+    onSuccess: (outcome, payload, context) => {
       const targetId = context?.targetId ?? currentIdRef.current;
-      queryClient.setQueryData(['sheet', targetId], updated);
-      queryClient.invalidateQueries({ queryKey: ['sheets'] });
+      if (outcome.status === 'synced') {
+        queryClient.setQueryData(['sheet', targetId], outcome.sheet);
+        void queryClient.invalidateQueries({ queryKey: ['sheets'] });
+      }
       if (currentIdRef.current !== targetId) {
+        return;
+      }
+      if (outcome.status === 'queued') {
+        if (payload.data !== undefined) {
+          inFlightDataJsonRef.current = null;
+        }
+        if (!hasPendingSave()) {
+          setSaveStatus('queued');
+        }
         return;
       }
       if (payload.character !== undefined) {

@@ -31,6 +31,12 @@ export default [
     },
   },
   {
+    files: ['jest.setup.js'],
+    languageOptions: {
+      globals: { ...globals.jest },
+    },
+  },
+  {
     files: ['app/_layout.tsx'],
     rules: {
       '@typescript-eslint/no-require-imports': 'off',

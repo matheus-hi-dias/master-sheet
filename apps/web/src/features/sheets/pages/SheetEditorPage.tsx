@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Dices } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Dices, RefreshCw } from 'lucide-react';
 import { SYSTEM_LABELS } from '@master-sheet/contracts';
 import type { RollableAttribute } from '@master-sheet/sheet-engine/formula';
 import { Button } from '@master-sheet/ui/button';
 import { LoadingSpinner } from '../../../components/ui/LoadingSpinner';
+import { useWebOfflineSnapshot } from '../../../lib/offlineQueue';
 import { cn } from '../../../lib/utils';
 import {
   DiceOverlayModal,
@@ -19,6 +20,10 @@ const SAVE_STATUS_CONFIG: Record<
 > = {
   saving: {
     label: 'Salvando…',
+    className: 'border-warning/40 text-warning bg-warning/10',
+  },
+  queued: {
+    label: 'Na fila (offline)',
     className: 'border-warning/40 text-warning bg-warning/10',
   },
   error: {
@@ -54,7 +59,9 @@ export function SheetEditorPage() {
     commitCharacterName,
     handleFormChange,
     rollableAttributes,
+    retrySync,
   } = useSheetEditor(id);
+  const offlineSnapshot = useWebOfflineSnapshot();
 
   const handleRoll = (attribute: RollableAttribute) => {
     const d20 = rollD20();
@@ -126,6 +133,13 @@ export function SheetEditorPage() {
           >
             {statusDisplay.label}
           </span>
+
+          {(saveStatus === 'queued' ||
+            (saveStatus === 'error' && offlineSnapshot.pendingCount > 0)) && (
+            <Button variant="outline" size="sm" onClick={retrySync}>
+              <RefreshCw size={12} /> Tentar novamente
+            </Button>
+          )}
 
           {rollableAttributes.length > 0 && (
             <Button

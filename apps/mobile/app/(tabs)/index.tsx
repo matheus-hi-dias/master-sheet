@@ -8,6 +8,7 @@ import {
   getNextPaginatedPageParam,
 } from '../../components/InfiniteFlatList';
 import { TagFilterBar } from '../../components/TagFilterBar';
+import { MobileSyncStatusBanner } from '../../components/MobileSyncStatusBanner';
 import { useTagFilter } from '../../hooks/useTagFilter';
 import { apiClient } from '../../lib/apiClient';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -76,6 +77,8 @@ export default function SheetsScreen() {
         </Text>
         <TagFilterBar filter={tagFilter} />
       </View>
+
+      <MobileSyncStatusBanner />
 
       <InfiniteFlatList
         data={sheets}

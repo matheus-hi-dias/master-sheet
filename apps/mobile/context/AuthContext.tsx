@@ -10,6 +10,7 @@ import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AuthUserResponse } from '@master-sheet/contracts';
 import { apiClient, mobileTokenProvider } from '@/lib/apiClient';
+import { mobileOfflineQueue } from '@/lib/offlineQueue';
 
 interface AuthContextType {
   isAuthenticated: boolean;
@@ -37,6 +38,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         wasAuthenticatedRef.current = true;
         setUser(session.user);
         setIsAuthenticated(true);
+        void mobileOfflineQueue.hydrate();
         return;
       }
 
@@ -47,6 +49,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (wasAuthenticated) {
         queryClient.clear();
+        void mobileOfflineQueue.clear();
         if (!loggingOutRef.current) {
           router.replace('/login');
         }
@@ -97,6 +100,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .logout(refreshToken ? { refreshToken } : {})
         .catch(() => undefined);
     } finally {
+      await mobileOfflineQueue.clear();
       await mobileTokenProvider.clearSession();
       queryClient.clear();
       loggingOutRef.current = false;

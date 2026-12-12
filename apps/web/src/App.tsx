@@ -12,6 +12,7 @@ import { SheetEditorPage } from './features/sheets/pages/SheetEditorPage';
 import { TemplatesHub } from './features/templates/pages/TemplatesHub';
 import { TemplateBuilder } from './features/builder/pages/TemplateBuilder';
 import { DashboardLayout } from './components/layout/DashboardLayout';
+import { WebOfflineSyncBridge } from './components/layout/WebSyncStatusBanner';
 import { LoadingSpinner } from './components/ui/LoadingSpinner';
 import { useAuthStore } from './store/useAuthStore';
 import { useThemeStore } from './store/useThemeStore';
@@ -136,6 +137,7 @@ function App() {
   }, []);
   return (
     <QueryClientProvider client={queryClient}>
+      <WebOfflineSyncBridge />
       <ThemeProvider>
         <BrowserRouter>
           <AppRoutes />

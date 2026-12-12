@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import { apiClient, webTokenProvider } from '../lib/apiClient';
+import { webOfflineQueue } from '../lib/offlineQueue';
 
 interface AuthState {
   isAuthenticated: boolean;
@@ -13,7 +14,17 @@ interface AuthState {
 }
 
 export const useAuthStore = create<AuthState>((set, get) => {
+  let wasAuthenticated = false;
+
   webTokenProvider.subscribe((session) => {
+    if (session) {
+      wasAuthenticated = true;
+      void webOfflineQueue.hydrate();
+    } else if (wasAuthenticated) {
+      wasAuthenticated = false;
+      void webOfflineQueue.clear();
+    }
+
     set({
       isAuthenticated: session !== null,
       accessToken: session?.access_token ?? null,
@@ -32,6 +43,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       try {
         await apiClient.auth.logout();
       } finally {
+        await webOfflineQueue.clear();
         webTokenProvider.clearSession();
       }
     },
